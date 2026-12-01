@@ -333,19 +333,115 @@ script_mod! {
                             width: Fill
                             height: Fit
                             flow: Down
-                            spacing: 12
-                            Label{text: "PRODUCT / LIVE CATALOGUE" draw_text.color: #xff2e43 draw_text.text_style.font_size: 11}
-                            product_page_image := Image{
+                            spacing: 14
+                            View{
                                 width: Fill
-                                height: 420
-                                fit: ImageFit.Smallest
+                                height: 42
+                                flow: Right
+                                spacing: 10
+                                product_back_button := Button{text: "←" width: 48 height: 42}
+                                Label{text: "PRODUCT / LIVE CATALOGUE" width: Fill draw_text.color: #xff2e43 draw_text.text_style.font_size: 11}
                             }
-                            product_page_detail := Label{
-                                text: "Select a piece from the catalogue to see its current details."
+                            product_image_frame := View{
+                                width: Fill
+                                height: 390
+                                align: Align{x: 0.5 y: 0.5}
+                                draw_bg.color: #x17181c
+                                draw_bg.border_radius: 18.0
+                                product_page_image := Image{
+                                    width: Fill
+                                    height: Fill
+                                    fit: ImageFit.Smallest
+                                }
+                            }
+                            View{
+                                width: Fill
+                                height: 78
+                                flow: Right
+                                spacing: 8
+                                product_thumb_frame_0 := View{width: 62 height: 74 draw_bg.color: #x17181c draw_bg.border_radius: 8.0 product_thumb_0 := Image{width: Fill height: Fill fit: ImageFit.Smallest}}
+                                product_thumb_frame_1 := View{width: 62 height: 74 draw_bg.color: #x17181c draw_bg.border_radius: 8.0 product_thumb_1 := Image{width: Fill height: Fill fit: ImageFit.Smallest}}
+                                product_thumb_frame_2 := View{width: 62 height: 74 draw_bg.color: #x17181c draw_bg.border_radius: 8.0 product_thumb_2 := Image{width: Fill height: Fill fit: ImageFit.Smallest}}
+                                product_thumb_frame_3 := View{width: 62 height: 74 draw_bg.color: #x17181c draw_bg.border_radius: 8.0 product_thumb_3 := Image{width: Fill height: Fill fit: ImageFit.Smallest}}
+                            }
+                            product_category_label := Label{text: "FSOCIETY COLLECTION" draw_text.color: #xff2e43 draw_text.text_style.font_size: 10}
+                            product_name_label := Label{
+                                text: "Select a piece from the catalogue"
                                 draw_text.color: #xedede8
-                                draw_text.text_style.font_size: 16
+                                draw_text.text_style.font_size: 24
                             }
-                            product_back_button := Button{text: "BACK TO THE COLLECTION" width: Fill height: 48}
+                            View{
+                                width: Fill
+                                height: 72
+                                flow: Right
+                                spacing: 12
+                                padding: Inset{left: 16 right: 16 top: 10 bottom: 10}
+                                align: Align{y: 0.5}
+                                draw_bg.color: #x1b1c21
+                                draw_bg.border_color: #x383941
+                                draw_bg.border_radius: 14.0
+                                View{
+                                    width: Fill
+                                    height: Fit
+                                    flow: Down
+                                    spacing: 3
+                                    Label{text: "LIVE PRICE" draw_text.color: #x9da3b4 draw_text.text_style.font_size: 9}
+                                    product_price_label := Label{text: "—" draw_text.color: #xff5969 draw_text.text_style.font_size: 23}
+                                }
+                                product_save_button := Button{text: "♡ SAVE" width: 86 height: 42}
+                                product_share_button := Button{text: "↗ SHARE" width: 86 height: 42}
+                            }
+                            product_description_label := Label{
+                                text: ""
+                                draw_text.color: #x9da3b4
+                                draw_text.text_style.font_size: 14
+                            }
+                            View{
+                                width: Fill
+                                height: 38
+                                flow: Right
+                                spacing: 8
+                                product_stock_label := Label{text: "Checking availability…" width: Fill draw_text.color: #x9da3b4 draw_text.text_style.font_size: 12}
+                                product_quantity_label := Label{text: "QTY" draw_text.color: #x9da3b4 draw_text.text_style.font_size: 10}
+                                product_quantity_minus := Button{text: "−" width: 40 height: 38}
+                                product_quantity_value := Label{text: "1" width: 22 draw_text.color: #xedede8 draw_text.text_style.font_size: 14}
+                                product_quantity_plus := Button{text: "+" width: 40 height: 38}
+                            }
+                            product_size_heading := Label{text: "CHOOSE A SIZE" draw_text.color: #x9da3b4 draw_text.text_style.font_size: 10}
+                            product_size_row := View{
+                                width: Fill
+                                height: 44
+                                flow: Right
+                                spacing: 6
+                                product_size_xs := Button{text: "XS" width: Fill height: 42}
+                                product_size_s := Button{text: "S" width: Fill height: 42}
+                                product_size_m := Button{text: "M" width: Fill height: 42}
+                                product_size_l := Button{text: "L" width: Fill height: 42}
+                                product_size_xl := Button{text: "XL" width: Fill height: 42}
+                                product_size_xxl := Button{text: "XXL" width: Fill height: 42}
+                            }
+                            product_size_status := Label{text: "" draw_text.color: #x9da3b4 draw_text.text_style.font_size: 11}
+                            product_action_status := Label{text: "" draw_text.color: #x9da3b4 draw_text.text_style.font_size: 11}
+                            View{
+                                width: Fill
+                                height: 52
+                                flow: Right
+                                spacing: 10
+                                product_add_to_bag_button := Button{
+                                    text: "ADD TO BAG"
+                                    width: Fill
+                                    height: 52
+                                    draw_bg +: {color: #xff2e43 color_hover: #xff5063 color_down: #x9f1f2e border_color: #xff2e43 border_radius: 26.0}
+                                    draw_text +: {color: #x0b0b0e color_hover: #x0b0b0e color_down: #xedede8 text_style +: {font_size: 12.0}}
+                                }
+                                product_view_bag_button := Button{
+                                    text: "VIEW BAG"
+                                    width: Fill
+                                    height: 52
+                                    draw_bg +: {color: #x24252a color_hover: #x303137 color_down: #x7a1420 border_color: #x414249 border_color_hover: #xff2e43 border_radius: 26.0}
+                                    draw_text +: {color: #xedede8 text_style +: {font_size: 12.0}}
+                                }
+                            }
                         }
 
                         checkout_screen := View{
@@ -357,11 +453,22 @@ script_mod! {
                             draw_bg.color: #x17181c
                             draw_bg.border_radius: 20.0
                             Label{text: "BAG / CHECKOUT" draw_text.color: #xff2e43 draw_text.text_style.font_size: 11}
-                            Label{text: "Your bag is ready when you are." draw_text.color: #xedede8 draw_text.text_style.font_size: 24}
-                            Label{
-                                text: "Choose a piece from the live collection to start a merchandise quote. Payment is not taken in the app."
+                            bag_heading := Label{text: "Your bag is ready when you are." draw_text.color: #xedede8 draw_text.text_style.font_size: 24}
+                            bag_intro := Label{
+                                text: "Add a piece from the live collection to start a merchandise quote. Payment is not taken in the app."
                                 draw_text.color: #x9da3b4
                                 draw_text.text_style.font_size: 14
+                            }
+                            bag_contents := Label{text: "Your bag is empty." draw_text.color: #xedede8 draw_text.text_style.font_size: 14}
+                            bag_quote_total := Label{text: "" draw_text.color: #xff5969 draw_text.text_style.font_size: 20}
+                            bag_status := Label{text: "" draw_text.color: #x9da3b4 draw_text.text_style.font_size: 12}
+                            View{
+                                width: Fill
+                                height: 48
+                                flow: Right
+                                spacing: 10
+                                bag_request_quote_button := Button{text: "UPDATE QUOTE" width: Fill height: 46}
+                                bag_clear_button := Button{text: "CLEAR BAG" width: Fill height: 46}
                             }
                             checkout_back_button := Button{text: "CONTINUE SHOPPING" width: Fill height: 48}
                         }
@@ -563,6 +670,13 @@ impl Widget for FireflyFieldWidget {
     }
 }
 
+#[derive(Clone)]
+struct BagItem {
+    product: fsociety_api::Product,
+    quantity: u32,
+    size: Option<fsociety_api::ProductSize>,
+}
+
 #[derive(Script, ScriptHook)]
 pub struct App {
     #[live]
@@ -611,6 +725,20 @@ pub struct App {
     reality_concept_total: u64,
     #[rust]
     active_concept_domain: Option<String>,
+    #[rust]
+    current_product: Option<fsociety_api::Product>,
+    #[rust]
+    selected_product_size: Option<fsociety_api::ProductSize>,
+    #[rust]
+    product_image_index: usize,
+    #[rust]
+    product_quantity: u32,
+    #[rust]
+    saved_products: Vec<String>,
+    #[rust]
+    bag_items: Vec<BagItem>,
+    #[rust]
+    bag_quote: Option<fsociety_api::CartQuote>,
 }
 
 impl App {
@@ -636,6 +764,194 @@ impl App {
         if !self.navigate_back(cx) {
             self.set_route(cx, routes::Route::Shop);
         }
+    }
+
+    fn product_thumbnail_tap(&self, cx: &mut Cx, event: &Event) -> Option<usize> {
+        for (index, image_id) in [
+            ids!(product_thumb_0), ids!(product_thumb_1),
+            ids!(product_thumb_2), ids!(product_thumb_3),
+        ].iter().enumerate() {
+            let Some(product) = self.current_product.as_ref() else { return None; };
+            if index >= product.images.len() { continue; }
+            let area = self.ui.widget(cx, *image_id).area();
+            if let Hit::FingerUp(up) = event.hits(cx, area) {
+                let dx = up.abs.x - up.abs_start.x;
+                let dy = up.abs.y - up.abs_start.y;
+                if up.is_over && !up.is_sweep && !up.cancelled && dx * dx + dy * dy < 144.0 {
+                    return Some(index);
+                }
+            }
+        }
+        None
+    }
+
+    fn render_product(&mut self, cx: &mut Cx) {
+        let Some(product) = self.current_product.clone() else { return; };
+        let in_stock_variants = product.variants.iter().filter(|variant| variant.active && variant.stock > 0).collect::<Vec<_>>();
+        let has_variants = !product.variants.is_empty();
+        let selected_stock = self.selected_product_size.as_ref().and_then(|size| {
+            product.variants.iter().find(|variant| variant.active && &variant.size == size).map(|variant| variant.stock)
+        });
+        let available_stock = selected_stock.unwrap_or(product.stock);
+        self.product_quantity = self.product_quantity.clamp(1, available_stock.max(1));
+
+        self.ui.label(cx, ids!(product_category_label)).set_text(cx, &product.category.name.to_uppercase());
+        self.ui.label(cx, ids!(product_name_label)).set_text(cx, &product.name);
+        self.ui.label(cx, ids!(product_price_label)).set_text(cx, &format!("{} {}", product.currency, product.price));
+        self.ui.label(cx, ids!(product_description_label)).set_text(cx, product.description.as_deref().filter(|text| !text.trim().is_empty()).unwrap_or("A considered piece from the FSOCIETY collection."));
+        let stock_text = if available_stock == 0 { "SOLD OUT".to_owned() } else { format!("IN STOCK  ·  {available_stock} AVAILABLE") };
+        self.ui.label(cx, ids!(product_stock_label)).set_text(cx, &stock_text);
+        self.ui.label(cx, ids!(product_quantity_value)).set_text(cx, &self.product_quantity.to_string());
+        self.ui.widget(cx, ids!(product_quantity_minus)).set_disabled(cx, self.product_quantity <= 1);
+        self.ui.widget(cx, ids!(product_quantity_plus)).set_disabled(cx, self.product_quantity >= available_stock);
+        self.ui.widget(cx, ids!(product_add_to_bag_button)).set_disabled(cx, available_stock == 0 || (has_variants && self.selected_product_size.is_none()));
+        self.ui.widget(cx, ids!(product_view_bag_button)).set_disabled(cx, false);
+
+        let saved = self.saved_products.iter().any(|id| id == &product.id);
+        self.ui.widget(cx, ids!(product_save_button)).set_text(cx, if saved { "♥ SAVED" } else { "♡ SAVE" });
+        self.ui.widget(cx, ids!(product_save_button)).set_disabled(cx, false);
+        self.ui.widget(cx, ids!(product_share_button)).set_disabled(cx, false);
+        self.ui.widget(cx, ids!(product_size_heading)).set_visible(cx, has_variants);
+        self.ui.view(cx, ids!(product_size_row)).set_visible(cx, has_variants);
+        let sizes = [
+            (fsociety_api::ProductSize::Xs, ids!(product_size_xs)),
+            (fsociety_api::ProductSize::S, ids!(product_size_s)),
+            (fsociety_api::ProductSize::M, ids!(product_size_m)),
+            (fsociety_api::ProductSize::L, ids!(product_size_l)),
+            (fsociety_api::ProductSize::Xl, ids!(product_size_xl)),
+            (fsociety_api::ProductSize::Xxl, ids!(product_size_xxl)),
+        ];
+        for (size, id) in sizes {
+            let variant = product.variants.iter().find(|variant| variant.size == size);
+            let available = variant.map(|variant| variant.active && variant.stock > 0).unwrap_or(false);
+            let selected = self.selected_product_size.as_ref() == Some(&size);
+            let button = self.ui.widget(cx, id);
+            button.set_visible(cx, available);
+            button.set_disabled(cx, !available);
+            button.set_text(cx, if selected { &format!("✓ {}", size_label(&size)) } else { size_label(&size) });
+        }
+        let size_status = if !has_variants {
+            "Size details are available from the store.".to_owned()
+        } else if let Some(size) = self.selected_product_size.as_ref() {
+            let remaining = in_stock_variants.iter().find(|variant| &variant.size == size).map(|variant| variant.stock).unwrap_or(0);
+            format!("{} selected · {remaining} available", size_label(size))
+        } else if in_stock_variants.is_empty() {
+            "No sizes are currently available.".to_owned()
+        } else {
+            "Choose your size to add this piece to the bag.".to_owned()
+        };
+        self.ui.label(cx, ids!(product_size_status)).set_text(cx, &size_status);
+
+    }
+
+    fn load_product_gallery(&mut self, cx: &mut Cx) {
+        let Some(product) = self.current_product.as_ref() else { return; };
+        self.ui.view(cx, ids!(product_image_frame)).set_visible(cx, !product.images.is_empty());
+        if product.images.is_empty() {
+            self.ui.label(cx, ids!(product_action_status)).set_text(cx, "Product images are not available yet.");
+        }
+        let frame_ids = [ids!(product_thumb_frame_0), ids!(product_thumb_frame_1), ids!(product_thumb_frame_2), ids!(product_thumb_frame_3)];
+        let thumb_ids = [ids!(product_thumb_0), ids!(product_thumb_1), ids!(product_thumb_2), ids!(product_thumb_3)];
+        for index in 0..4 {
+            let Some(image) = product.images.get(index) else {
+                self.ui.view(cx, frame_ids[index]).set_visible(cx, false);
+                continue;
+            };
+            self.ui.view(cx, frame_ids[index]).set_visible(cx, true);
+            if let Err(error) = self.ui.image(cx, thumb_ids[index]).load_image_http_by_url_async(cx, &image.url) {
+                self.ui.label(cx, ids!(product_action_status)).set_text(cx, &format!("Image unavailable: {error}"));
+            }
+        }
+        if let Some(image) = product.images.get(self.product_image_index) {
+            if let Err(error) = self.ui.image(cx, ids!(product_page_image)).load_image_http_by_url_async(cx, &image.url) {
+                self.ui.label(cx, ids!(product_action_status)).set_text(cx, &format!("Image unavailable: {error}"));
+            }
+        }
+    }
+
+    fn render_bag(&mut self, cx: &mut Cx) {
+        let count = self.bag_items.iter().map(|item| item.quantity).sum::<u32>();
+        self.ui.widget(cx, ids!(bag_button)).set_text(cx, &format!("Bag {count}"));
+        if self.bag_items.is_empty() {
+            self.ui.label(cx, ids!(bag_heading)).set_text(cx, "Your bag is ready when you are.");
+            self.ui.label(cx, ids!(bag_intro)).set_text(cx, "Add a piece from the live collection to start a merchandise quote. Payment is not taken in the app.");
+            self.ui.label(cx, ids!(bag_contents)).set_text(cx, "Your bag is empty. Add a piece from the collection to get started.");
+            self.ui.label(cx, ids!(bag_quote_total)).set_text(cx, "");
+            self.ui.label(cx, ids!(bag_status)).set_text(cx, "");
+            self.ui.widget(cx, ids!(bag_request_quote_button)).set_disabled(cx, true);
+            self.ui.widget(cx, ids!(bag_clear_button)).set_disabled(cx, true);
+            return;
+        }
+        self.ui.label(cx, ids!(bag_heading)).set_text(cx, "Your FSOCIETY pieces.");
+        self.ui.label(cx, ids!(bag_intro)).set_text(cx, "Review your pieces and get a current merchandise quote. Payment is not taken in the app.");
+        let lines = self.bag_items.iter().map(|item| {
+            let size = item.size.as_ref().map(|size| format!(" · {}", size_label(size))).unwrap_or_default();
+            format!("{}\n{}  {} {}{}", item.product.name, item.quantity, item.product.currency, item.product.price, size)
+        }).collect::<Vec<_>>().join("\n\n");
+        self.ui.label(cx, ids!(bag_contents)).set_text(cx, &lines);
+        if let Some(quote) = self.bag_quote.as_ref() {
+            self.ui.label(cx, ids!(bag_quote_total)).set_text(cx, &format!("{} {}", quote.currency, quote.merchandise_subtotal));
+        } else {
+            self.ui.label(cx, ids!(bag_quote_total)).set_text(cx, "LIVE PRICE QUOTE");
+        }
+        self.ui.widget(cx, ids!(bag_request_quote_button)).set_disabled(cx, false);
+        self.ui.widget(cx, ids!(bag_clear_button)).set_disabled(cx, false);
+    }
+
+    fn request_bag_quote(&mut self, cx: &mut Cx) {
+        if self.bag_items.is_empty() { return; }
+        self.bag_quote = None;
+        self.ui.label(cx, ids!(bag_status)).set_text(cx, "Checking current prices with FSOCIETY…");
+        self.ui.label(cx, ids!(bag_quote_total)).set_text(cx, "UPDATING QUOTE");
+        let request = fsociety_api::CartQuoteRequest {
+            items: self.bag_items.iter().map(|item| fsociety_api::QuoteLineRequest {
+                product_id: item.product.id.clone(),
+                quantity: item.quantity,
+                size: item.size.clone(),
+            }).collect(),
+        };
+        if let Some(worker) = self.data.as_ref() {
+            if let Err(error) = worker.quote(request) {
+                self.ui.label(cx, ids!(bag_status)).set_text(cx, &format!("Live quote unavailable: {error}"));
+            }
+        }
+    }
+
+    fn add_current_product_to_bag(&mut self, cx: &mut Cx) -> bool {
+        let Some(product) = self.current_product.clone() else {
+            self.ui.label(cx, ids!(product_action_status)).set_text(cx, "Product details are still loading.");
+            return false;
+        };
+        if product.stock == 0 && product.variants.is_empty() {
+            self.ui.label(cx, ids!(product_action_status)).set_text(cx, "This piece is currently sold out.");
+            return false;
+        }
+        if !product.variants.is_empty() && self.selected_product_size.is_none() {
+            self.ui.label(cx, ids!(product_action_status)).set_text(cx, "Choose an available size first.");
+            return false;
+        }
+        let size_stock = self.selected_product_size.as_ref().and_then(|size| {
+            product.variants.iter().find(|variant| variant.active && &variant.size == size).map(|variant| variant.stock)
+        }).unwrap_or(product.stock);
+        if size_stock == 0 {
+            self.ui.label(cx, ids!(product_action_status)).set_text(cx, "That size is no longer available.");
+            return false;
+        }
+        let item_index = self.bag_items.iter().position(|item| item.product.id == product.id && item.size == self.selected_product_size);
+        if let Some(index) = item_index {
+            if self.bag_items[index].quantity.saturating_add(self.product_quantity) > size_stock {
+                self.ui.label(cx, ids!(product_action_status)).set_text(cx, "Your bag already has the remaining stock for this size.");
+                return false;
+            }
+            self.bag_items[index].quantity += self.product_quantity;
+        } else {
+            self.bag_items.push(BagItem { product, quantity: self.product_quantity.min(size_stock), size: self.selected_product_size.clone() });
+        }
+        self.bag_quote = None;
+        self.ui.label(cx, ids!(product_action_status)).set_text(cx, "Added to your bag · live price check in progress.");
+        self.render_bag(cx);
+        self.request_bag_quote(cx);
+        true
     }
 
     fn catalogue_image_tap(&self, cx: &mut Cx, event: &Event) -> Option<routes::Route> {
@@ -851,13 +1167,31 @@ impl App {
                 }
             }
             routes::Route::Product(slug) => {
+                self.current_product = None;
+                self.selected_product_size = None;
+                self.product_image_index = 0;
+                self.product_quantity = 1;
+                self.ui.label(cx, ids!(product_name_label)).set_text(cx, "Loading piece…");
+                self.ui.label(cx, ids!(product_action_status)).set_text(cx, "Loading live product details…");
+                self.ui.view(cx, ids!(product_image_frame)).set_visible(cx, false);
+                self.ui.widget(cx, ids!(product_add_to_bag_button)).set_disabled(cx, true);
+                self.ui.widget(cx, ids!(product_save_button)).set_disabled(cx, true);
+                self.ui.widget(cx, ids!(product_share_button)).set_disabled(cx, true);
+                self.ui.widget(cx, ids!(product_quantity_minus)).set_disabled(cx, true);
+                self.ui.widget(cx, ids!(product_quantity_plus)).set_disabled(cx, true);
+                self.ui.widget(cx, ids!(product_size_heading)).set_visible(cx, false);
+                self.ui.view(cx, ids!(product_size_row)).set_visible(cx, false);
+                self.ui.view(cx, ids!(product_thumb_frame_0)).set_visible(cx, false);
+                self.ui.view(cx, ids!(product_thumb_frame_1)).set_visible(cx, false);
+                self.ui.view(cx, ids!(product_thumb_frame_2)).set_visible(cx, false);
+                self.ui.view(cx, ids!(product_thumb_frame_3)).set_visible(cx, false);
                 if let Some(worker) = self.data.as_ref() {
-                    self.ui.label(cx, ids!(product_page_detail)).set_text(cx, "Loading product details…");
                     if let Err(error) = worker.product(slug) {
-                        self.ui.label(cx, ids!(product_page_detail)).set_text(cx, &error);
+                        self.ui.label(cx, ids!(product_action_status)).set_text(cx, &error);
                     }
                 }
             }
+            routes::Route::Checkout => self.render_bag(cx),
             _ => {}
         }
     }
@@ -1003,21 +1337,57 @@ impl App {
                     self.ui.widget(cx, ids!(catalogue_previous)).set_disabled(cx, true);
                     self.ui.widget(cx, ids!(catalogue_next)).set_disabled(cx, true);
                 }
-                data::DataEvent::Product { slug, result: Ok(product) } if matches!(&self.route, Some(routes::Route::Product(current)) if current == &slug) => {
-                    let sizes = product.variants.iter().filter(|variant| variant.active && variant.stock > 0)
-                        .map(|variant| format!("{} ({})", size_label(&variant.size), variant.stock)).collect::<Vec<_>>().join("  ·  ");
-                    let description = product.description.as_deref().unwrap_or("No description is available for this piece yet.");
-                    let availability = if product.stock == 0 { "Sold out" } else { "Available" };
-                    let sizes = if sizes.is_empty() { "See store for current sizes" } else { &sizes };
-                    let details = format!("{}\n{} {}  ·  {}\n{}\n{} · {} in stock\nSizes: {}", product.name, product.currency, product.price, product.category.name, description, availability, product.stock, sizes);
-                    self.ui.label(cx, ids!(product_page_detail)).set_text(cx, &details);
-                    if let Some(image) = product.images.iter().min_by_key(|image| image.position) {
-                        let _ = self.ui.image(cx, ids!(product_page_image)).load_image_http_by_url_async(cx, &image.url);
-                    }
+                data::DataEvent::Product { slug, result: Ok(mut product) } if matches!(&self.route, Some(routes::Route::Product(current)) if current == &slug) => {
+                    product.images.sort_by_key(|image| image.position);
+                    self.selected_product_size = product.variants.iter()
+                        .filter(|variant| variant.active && variant.stock > 0)
+                        .min_by_key(|variant| match &variant.size {
+                            fsociety_api::ProductSize::Xs => 0,
+                            fsociety_api::ProductSize::S => 1,
+                            fsociety_api::ProductSize::M => 2,
+                            fsociety_api::ProductSize::L => 3,
+                            fsociety_api::ProductSize::Xl => 4,
+                            fsociety_api::ProductSize::Xxl => 5,
+                        })
+                        .map(|variant| variant.size.clone());
+                    self.current_product = Some(product);
+                    self.product_image_index = 0;
+                    self.product_quantity = 1;
+                    self.ui.label(cx, ids!(product_action_status)).set_text(cx, "");
+                    self.render_product(cx);
+                    self.load_product_gallery(cx);
                 }
                 data::DataEvent::Product { slug, result: Err(error) } if matches!(&self.route, Some(routes::Route::Product(current)) if current == &slug) => {
-                    let message = format!("Product unavailable: {error}");
-                    self.ui.label(cx, ids!(product_page_detail)).set_text(cx, &message);
+                    self.current_product = None;
+                    self.ui.view(cx, ids!(product_image_frame)).set_visible(cx, false);
+                    self.ui.view(cx, ids!(product_thumb_frame_0)).set_visible(cx, false);
+                    self.ui.view(cx, ids!(product_thumb_frame_1)).set_visible(cx, false);
+                    self.ui.view(cx, ids!(product_thumb_frame_2)).set_visible(cx, false);
+                    self.ui.view(cx, ids!(product_thumb_frame_3)).set_visible(cx, false);
+                    self.ui.label(cx, ids!(product_name_label)).set_text(cx, "Product unavailable");
+                    self.ui.label(cx, ids!(product_action_status)).set_text(cx, &format!("This piece could not be loaded: {error}"));
+                    self.ui.widget(cx, ids!(product_add_to_bag_button)).set_disabled(cx, true);
+                    self.ui.widget(cx, ids!(product_save_button)).set_disabled(cx, true);
+                    self.ui.widget(cx, ids!(product_share_button)).set_disabled(cx, true);
+                }
+                data::DataEvent::Quote(Ok(quote)) => {
+                    if self.bag_items.is_empty() {
+                        self.bag_quote = None;
+                        self.render_bag(cx);
+                    } else {
+                        self.bag_quote = Some(quote);
+                        self.render_bag(cx);
+                        self.ui.label(cx, ids!(bag_status)).set_text(cx, "Live merchandise quote updated.");
+                    }
+                }
+                data::DataEvent::Quote(Err(error)) => {
+                    self.bag_quote = None;
+                    if self.bag_items.is_empty() {
+                        self.render_bag(cx);
+                    } else {
+                        self.ui.label(cx, ids!(bag_quote_total)).set_text(cx, "LIVE PRICE QUOTE UNAVAILABLE");
+                        self.ui.label(cx, ids!(bag_status)).set_text(cx, &format!("The items are still saved in this session. Quote unavailable: {error}"));
+                    }
                 }
                 data::DataEvent::Categories(Ok(categories)) => {
                     self.catalogue_categories = categories;
@@ -1053,7 +1423,7 @@ impl App {
                     Some(routes::Route::Home | routes::Route::Shop) => self.ui.label(cx, ids!(product_status)).set_text(cx, &error),
                     Some(routes::Route::Reality | routes::Route::Topics) => self.ui.label(cx, ids!(reality_status)).set_text(cx, &error),
                     Some(routes::Route::TopicDetail(_) | routes::Route::Concepts) => self.ui.label(cx, ids!(concept_status)).set_text(cx, &error),
-                    Some(routes::Route::Product(_)) => self.ui.label(cx, ids!(product_page_detail)).set_text(cx, &error),
+                    Some(routes::Route::Product(_)) => self.ui.label(cx, ids!(product_action_status)).set_text(cx, &error),
                     Some(routes::Route::ConceptDetail(_)) => self.ui.label(cx, ids!(concept_detail_text)).set_text(cx, &error),
                     _ => {}
                 },
@@ -1073,6 +1443,7 @@ impl MatchEvent for App {
         self.poll_timer = cx.start_interval(0.2);
         self.next_frame = cx.new_next_frame();
         self.render_category_buttons(cx);
+        self.render_bag(cx);
         if let Some(worker) = self.data.as_ref() {
             let _ = worker.categories();
         }
@@ -1191,6 +1562,64 @@ impl MatchEvent for App {
         if self.ui.button(cx, ids!(product_back_button)).clicked(actions)
             || self.ui.button(cx, ids!(checkout_back_button)).clicked(actions) {
             self.back_to_collection(cx);
+        }
+
+        let sizes = [
+            (ids!(product_size_xs), fsociety_api::ProductSize::Xs),
+            (ids!(product_size_s), fsociety_api::ProductSize::S),
+            (ids!(product_size_m), fsociety_api::ProductSize::M),
+            (ids!(product_size_l), fsociety_api::ProductSize::L),
+            (ids!(product_size_xl), fsociety_api::ProductSize::Xl),
+            (ids!(product_size_xxl), fsociety_api::ProductSize::Xxl),
+        ];
+        if let Some((_, selected)) = sizes.iter().find(|(id, _)| self.ui.button(cx, *id).clicked(actions)) {
+            self.selected_product_size = Some(selected.clone());
+            self.product_quantity = 1;
+            self.ui.label(cx, ids!(product_action_status)).set_text(cx, "");
+            self.render_product(cx);
+        }
+        if self.ui.button(cx, ids!(product_quantity_minus)).clicked(actions) {
+            self.product_quantity = self.product_quantity.saturating_sub(1).max(1);
+            self.render_product(cx);
+        } else if self.ui.button(cx, ids!(product_quantity_plus)).clicked(actions) {
+            if let Some(product) = self.current_product.as_ref() {
+                let stock = self.selected_product_size.as_ref().and_then(|size| product.variants.iter().find(|variant| variant.active && &variant.size == size).map(|variant| variant.stock)).unwrap_or(product.stock);
+                self.product_quantity = self.product_quantity.saturating_add(1).min(stock.max(1));
+                self.render_product(cx);
+            }
+        }
+        if self.ui.button(cx, ids!(product_save_button)).clicked(actions) {
+            if let Some(product) = self.current_product.as_ref() {
+                if let Some(index) = self.saved_products.iter().position(|id| id == &product.id) {
+                    self.saved_products.remove(index);
+                } else {
+                    self.saved_products.push(product.id.clone());
+                }
+                self.render_product(cx);
+            }
+        }
+        if self.ui.button(cx, ids!(product_share_button)).clicked(actions) {
+            if let Some(product) = self.current_product.as_ref() {
+                let share_text = format!(
+                    "{} · {} {}\nhttps://fsociety-63.vercel.app/product/{}",
+                    product.name, product.currency, product.price, product.slug,
+                );
+                cx.share_text(&share_text);
+            }
+        }
+        if self.ui.button(cx, ids!(product_add_to_bag_button)).clicked(actions) {
+            self.add_current_product_to_bag(cx);
+        }
+        if self.ui.button(cx, ids!(product_view_bag_button)).clicked(actions) {
+            self.navigate_to(cx, routes::Route::Checkout);
+        }
+        if self.ui.button(cx, ids!(bag_request_quote_button)).clicked(actions) {
+            self.request_bag_quote(cx);
+        }
+        if self.ui.button(cx, ids!(bag_clear_button)).clicked(actions) {
+            self.bag_items.clear();
+            self.bag_quote = None;
+            self.render_bag(cx);
         }
         if self.ui.button(cx, ids!(reality_back_button)).clicked(actions) {
             if !self.navigate_back(cx) { self.set_route(cx, routes::Route::Reality); }
@@ -1313,6 +1742,14 @@ impl AppMain for App {
         }
         if let Some(route) = self.catalogue_image_tap(cx, event) {
             self.navigate_to(cx, route);
+        }
+        if let Some(index) = self.product_thumbnail_tap(cx, event) {
+            self.product_image_index = index;
+            if let Some(url) = self.current_product.as_ref().and_then(|product| product.images.get(index)).map(|image| image.url.clone()) {
+                if let Err(error) = self.ui.image(cx, ids!(product_page_image)).load_image_http_by_url_async(cx, &url) {
+                    self.ui.label(cx, ids!(product_action_status)).set_text(cx, &format!("Image unavailable: {error}"));
+                }
+            }
         }
         if let Event::NextFrame(next) = event {
             if next.set.contains(&self.next_frame) {

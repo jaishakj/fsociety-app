@@ -293,7 +293,7 @@ pub struct Concept { pub id: String, pub slug: String, pub title: String, pub su
 #[derive(Clone, Debug, Deserialize)]
 pub struct ConceptListResponse { pub items: Vec<ConceptSummary>, pub total: u64, pub page: u32, pub page_size: u32 }
 
-#[derive(Clone, Debug, Deserialize, Serialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize, Serialize)]
 #[serde(rename_all = "UPPERCASE")]
 pub enum ProductSize { Xs, S, M, L, Xl, Xxl }
 
