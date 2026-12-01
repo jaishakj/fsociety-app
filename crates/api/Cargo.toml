@@ -14,5 +14,5 @@ serde_json.workspace = true
 thiserror = "2.0"
 
 [target.'cfg(target_os = "android")'.dependencies]
-keyring = { version = "4.2.0", default-features = false, features = ["cli"] }
+keyring = { version = "4.2.0", default-features = false, features = ["cli", "v1"] }
 

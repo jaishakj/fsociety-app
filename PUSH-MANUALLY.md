@@ -3,8 +3,8 @@
 The initial project is already on `main` at `jaishakj/fsociety-app`. From this checkout, review the workflow, package manifest, generated icons, and notes, then run:
 
 ```sh
-git add .github/workflows/android.yml apps/mobile/Cargo.toml apps/mobile/resources docs/mobile/01-toolkit-decision.md PUSH-MANUALLY.md
-git commit -m "fix: prepare Android wrapper manifest and CI dependencies"
+git add crates/api/Cargo.toml docs/mobile/01-toolkit-decision.md PUSH-MANUALLY.md
+git commit -m "fix: enable keyring entry API for Android"
 git push
 ```
 
