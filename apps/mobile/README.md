@@ -41,6 +41,14 @@ FSOCIETY_API_URL=https://example.invalid/api/v1 bash apps/mobile/scripts/build-a
 
 This app calls the existing backend; it does not create or change backend data contracts. It must preserve the website's checkout state, which only quotes merchandise and does not place an order or take payment.
 
+## Current implementation and validation
+
+The current native screen includes the FSOCIETY wordmark/favicon, the collection landing screen, a GPU-rendered 18-light background, API-backed product/category/topic text, a product detail screen with the API image, the two original website mascot images, mascot tap feedback and gentle rotation, an account information screen, and a bag information screen. The mascots were copied from the public website repository (`apps/web/public/mascot-base.png`, `reality-mascot-base.png`, and `reality-gear.png`); their transparent source images are preserved in `assets/`, with precomposed mobile images alongside them. Launcher icon files are derived from the website favicon and touch icon.
+
+This is an implementation slice, not a complete storefront. The account and bag screens are informational placeholders. Sign-in/sign-up/profile persistence, cart editing and quote submission, category filters, full topic/concept navigation, and complete parity with the website's canvas mascots (gaze tracking, blinking, ear motion, and animated gear) are not wired into these screens yet. The current mascot motion is a small whole-image sway and a tap reaction. Product/API image loading and UI behavior still need a successful Android build and device verification.
+
+The last known successful hosted Android build was the earlier repository revision `9ae609dfcddfe2d7c4893e829e5696260a7006f8`; it does not verify the current unpushed edits. See `../../docs/mobile/parity.md` for the current checklist.
+
 ## Validation
 
 Run the Rust unit suite and dependency audit:
@@ -52,8 +60,4 @@ cargo tree --workspace --target aarch64-linux-android
 
 The dependency tree must contain no WebView/browser or JavaScript engine crates. Motion and visual parity are `unverified` until checked on a real arm64 Android device; see `../../docs/mobile/parity.md`.
 
-In the current staging environment these commands have not completed: `cargo`/`rustc` are not installed. The hosted workflow runs the unit suite, dependency audit, and both APK builds when the branch is pushed. Treat its result as the first compile validation, not as device verification.
-
-## Source status
-
-This repository's app implementation is under construction. Do not interpret this README as evidence that an APK has already built or that the phone UI has been device-verified.
+For the current local changes, `cargo test --workspace` could not start because `cargo` is not installed on this host. No compile, APK, or device verification has been performed for these edits. Push the changes from your checkout to run the hosted workflow; a green workflow will establish compilation and APK packaging, while an installed-device check is still needed for runtime behavior.
