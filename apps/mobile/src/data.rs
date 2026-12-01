@@ -100,11 +100,20 @@ fn run(requests: mpsc::Receiver<Request>, events: mpsc::SyncSender<DataEvent>) {
     let api = match ApiClient::new(None) {
         Ok(api) => api,
         Err(error) => {
-            let _ = events.send(DataEvent::Products(Err(error.to_string())));
+            let message = format!("API client initialization failed: {error}");
+            // Keep the request channel alive and report the actual setup error
+            // for each operation instead of replacing it with a generic
+            // "worker unavailable" message.
+            while let Ok(request) = requests.recv() {
+                if events.send(failed_request(request, message.clone())).is_err() { return; }
+            }
             return;
         }
     };
-    let auth = AuthSession::new(api.clone()).ok();
+    // Public catalogue requests must not depend on Android Keystore setup.
+    // Initialize secure storage only when an auth operation actually needs it,
+    // so a native-store failure cannot take down product browsing.
+    let mut auth: Option<AuthSession> = None;
     while let Ok(request) = requests.recv() {
         let event = match request {
             Request::Products(filters) => DataEvent::Products(api.products(&filters).map_err(err)),
@@ -114,45 +123,36 @@ fn run(requests: mpsc::Receiver<Request>, events: mpsc::SyncSender<DataEvent>) {
             Request::Concepts(filters) => DataEvent::Concepts(api.concepts(&filters).map_err(err)),
             Request::Concept(slug) => DataEvent::Concept(api.concept(&slug).map_err(err)),
             Request::Related(slug) => DataEvent::Related(api.related_concepts(&slug).map_err(err)),
-            Request::SignIn { email, password } => DataEvent::SignedIn(auth
-                .as_ref().ok_or_else(auth_unavailable)
+            Request::SignIn { email, password } => DataEvent::SignedIn(auth_session(&mut auth, &api)
                 .and_then(|auth| auth.sign_in(&email, &password).map_err(err))),
-            Request::SignUp(input) => DataEvent::SignedUp(auth
-                .as_ref().ok_or_else(auth_unavailable)
+            Request::SignUp(input) => DataEvent::SignedUp(auth_session(&mut auth, &api)
                 .and_then(|auth| auth.sign_up(&input.email, &input.password, input.display_name).map_err(err))),
-            Request::Account => DataEvent::Account(auth
-                .as_ref().ok_or_else(auth_unavailable)
+            Request::Account => DataEvent::Account(auth_session(&mut auth, &api)
                 .and_then(|auth| auth.get_token().map_err(err))
                 .and_then(|token| token.ok_or_else(|| "Please sign in to continue.".to_owned()))
                 .and_then(|_| api.me().map_err(err))),
-            Request::Profile => DataEvent::Profile(auth
-                .as_ref().ok_or_else(auth_unavailable)
+            Request::Profile => DataEvent::Profile(auth_session(&mut auth, &api)
                 .and_then(|auth| auth.get_token().map_err(err))
                 .and_then(|token| token.ok_or_else(|| "Please sign in to continue.".to_owned()))
                 .and_then(|_| api.shipping_profile().map_err(err))),
-            Request::SaveProfile(profile) => DataEvent::ProfileSaved(auth
-                .as_ref().ok_or_else(auth_unavailable)
+            Request::SaveProfile(profile) => DataEvent::ProfileSaved(auth_session(&mut auth, &api)
                 .and_then(|auth| auth.get_token().map_err(err))
                 .and_then(|token| token.ok_or_else(|| "Please sign in to continue.".to_owned()))
                 .and_then(|_| api.save_shipping_profile(&profile).map_err(err))),
             Request::Quote(request) => DataEvent::Quote(api.quote(&request).map_err(err)),
-            Request::CustomerCart => DataEvent::CustomerCart(auth
-                .as_ref().ok_or_else(auth_unavailable)
+            Request::CustomerCart => DataEvent::CustomerCart(auth_session(&mut auth, &api)
                 .and_then(|auth| auth.get_token().map_err(err))
                 .and_then(|token| token.ok_or_else(|| "Please sign in to continue.".to_owned()))
                 .and_then(|_| api.customer_cart().map_err(err))),
-            Request::ReplaceCart(request) => DataEvent::CartReplaced(auth
-                .as_ref().ok_or_else(auth_unavailable)
+            Request::ReplaceCart(request) => DataEvent::CartReplaced(auth_session(&mut auth, &api)
                 .and_then(|auth| auth.get_token().map_err(err))
                 .and_then(|token| token.ok_or_else(|| "Please sign in to continue.".to_owned()))
                 .and_then(|_| api.replace_customer_cart(&request).map_err(err))),
-            Request::ClearCart => DataEvent::CartCleared(auth
-                .as_ref().ok_or_else(auth_unavailable)
+            Request::ClearCart => DataEvent::CartCleared(auth_session(&mut auth, &api)
                 .and_then(|auth| auth.get_token().map_err(err))
                 .and_then(|token| token.ok_or_else(|| "Please sign in to continue.".to_owned()))
                 .and_then(|_| api.clear_customer_cart().map_err(err))),
-            Request::SignOut => DataEvent::SignedOut(auth
-                .as_ref().ok_or_else(auth_unavailable)
+            Request::SignOut => DataEvent::SignedOut(auth_session(&mut auth, &api)
                 .and_then(|auth| auth.sign_out().map_err(err))),
         };
         if events.send(event).is_err() { return; }
@@ -160,4 +160,35 @@ fn run(requests: mpsc::Receiver<Request>, events: mpsc::SyncSender<DataEvent>) {
 }
 
 fn err(error: impl ToString) -> String { error.to_string() }
-fn auth_unavailable() -> String { "Secure sign-in storage could not be initialized.".to_owned() }
+
+fn auth_session<'a>(auth: &'a mut Option<AuthSession>, api: &ApiClient) -> Result<&'a AuthSession, String> {
+    if auth.is_none() {
+        let initialized = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| AuthSession::new(api.clone())))
+            .map_err(|_| "Secure sign-in storage failed during initialization.".to_owned())?
+            .map_err(err)?;
+        *auth = Some(initialized);
+    }
+    auth.as_ref().ok_or_else(|| "Secure sign-in storage could not be initialized.".to_owned())
+}
+
+fn failed_request(request: Request, message: String) -> DataEvent {
+    match request {
+        Request::Products(_) => DataEvent::Products(Err(message)),
+        Request::Product(_) => DataEvent::Product(Err(message)),
+        Request::Categories => DataEvent::Categories(Err(message)),
+        Request::Topics => DataEvent::Topics(Err(message)),
+        Request::Concepts(_) => DataEvent::Concepts(Err(message)),
+        Request::Concept(_) => DataEvent::Concept(Err(message)),
+        Request::Related(_) => DataEvent::Related(Err(message)),
+        Request::SignIn { .. } => DataEvent::SignedIn(Err(message)),
+        Request::SignUp(_) => DataEvent::SignedUp(Err(message)),
+        Request::Account => DataEvent::Account(Err(message)),
+        Request::Profile => DataEvent::Profile(Err(message)),
+        Request::SaveProfile(_) => DataEvent::ProfileSaved(Err(message)),
+        Request::Quote(_) => DataEvent::Quote(Err(message)),
+        Request::CustomerCart => DataEvent::CustomerCart(Err(message)),
+        Request::ReplaceCart(_) => DataEvent::CartReplaced(Err(message)),
+        Request::ClearCart => DataEvent::CartCleared(Err(message)),
+        Request::SignOut => DataEvent::SignedOut(Err(message)),
+    }
+}

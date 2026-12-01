@@ -197,18 +197,24 @@ script_mod! {
                                 draw_text.color: #xedede8
                                 draw_text.text_style.font_size: 25
                             }
-                            View{
+                            featured_product_showcase := View{
                                 width: Fill
-                                height: 250
-                                draw_bg.color: #x17181c
-                                draw_bg.border_radius: 18.0
-                                featured_product_image := Image{
+                                height: Fit
+                                flow: Down
+                                spacing: 10
+                                View{
                                     width: Fill
-                                    height: Fill
-                                    src: crate_resource("self:resources/hero-model.png")
+                                    height: 250
+                                    draw_bg.color: #x17181c
+                                    draw_bg.border_radius: 18.0
+                                    featured_product_image := Image{
+                                        width: Fill
+                                        height: Fill
+                                        src: crate_resource("self:resources/hero-model.png")
+                                    }
                                 }
+                                featured_open_button := Button{text: "VIEW THE LATEST PIECE" width: Fill height: 46}
                             }
-                            featured_open_button := Button{text: "VIEW THE LATEST PIECE" width: Fill height: 46}
                             product_status := Label{
                                 text: "Connecting to the FSOCIETY collection…"
                                 draw_text.color: #x9da3b4
@@ -538,6 +544,7 @@ impl App {
         self.ui.label(cx, ids!(hero_description)).set_text(cx, description);
         self.ui.view(cx, ids!(home_screen)).set_visible(cx, matches!(&route, routes::Route::Home | routes::Route::Shop));
         self.ui.view(cx, ids!(home_mascot_screen)).set_visible(cx, matches!(&route, routes::Route::Home));
+        self.ui.view(cx, ids!(featured_product_showcase)).set_visible(cx, matches!(&route, routes::Route::Home));
         self.ui.view(cx, ids!(product_screen)).set_visible(cx, matches!(&route, routes::Route::Product(_)));
         self.ui.view(cx, ids!(checkout_screen)).set_visible(cx, matches!(&route, routes::Route::Checkout));
         self.ui.view(cx, ids!(account_screen)).set_visible(cx, matches!(&route, routes::Route::Account | routes::Route::SignIn | routes::Route::SignUp | routes::Route::AccountSetup));
