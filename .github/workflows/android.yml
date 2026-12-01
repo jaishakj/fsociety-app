@@ -1,0 +1,44 @@
+name: Android APK
+
+on:
+  push:
+    branches: [main, "codex/**"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test-and-build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: Swatinem/rust-cache@v2
+      - name: Install Makepad Android builder
+        run: cargo install --git https://github.com/makepad/makepad.git --rev 506ec05105b9adb08d1d21f9879df181b5244ea7 cargo-makepad
+      - name: Run Rust unit tests
+        run: cargo test --workspace
+      - name: Check dependency tree for forbidden browser runtimes
+        shell: bash
+        run: |
+          cargo tree --workspace --target aarch64-linux-android | tee dependency-tree.txt
+          if grep -Eiq '(webview|tauri|wry|javascriptcore|quickjs|v8|deno_core)' dependency-tree.txt; then
+            echo "A forbidden browser or JavaScript runtime crate is present" >&2
+            exit 1
+          fi
+      - name: Build arm64 debug APK
+        run: bash apps/mobile/scripts/build-android.sh debug
+      - name: Build arm64 release APK
+        run: bash apps/mobile/scripts/build-android.sh release
+      - uses: actions/upload-artifact@v4
+        with:
+          name: fsociety-android-arm64
+          path: apps/mobile/dist/*.apk
+          if-no-files-found: error
+          retention-days: 30
