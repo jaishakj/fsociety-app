@@ -70,7 +70,7 @@ script_mod! {
                         Image{
                             width: 26
                             height: 26
-                            src: dep("crate://self/resources/favicon.svg")
+                            src: crate_resource("self:resources/favicon.svg")
                         }
                         Label{
                             text: "FSOCIETY"
@@ -130,7 +130,7 @@ script_mod! {
                                 hero_mascot_image := Image{
                                     width: 240
                                     height: 320
-                                    src: dep("crate://self/resources/mascot-idle.png")
+                                    src: crate_resource("self:resources/mascot-idle.png")
                                 }
                             }
                             Label{
@@ -205,7 +205,7 @@ script_mod! {
                                 featured_product_image := Image{
                                     width: Fill
                                     height: Fill
-                                    src: dep("crate://self/resources/hero-model.png")
+                                    src: crate_resource("self:resources/hero-model.png")
                                 }
                             }
                             featured_open_button := Button{text: "VIEW THE LATEST PIECE" width: Fill height: 46}
@@ -241,7 +241,7 @@ script_mod! {
                             product_page_image := Image{
                                 width: Fill
                                 height: 420
-                                src: dep("crate://self/resources/hero-model.png")
+                                src: crate_resource("self:resources/hero-model.png")
                             }
                             product_page_detail := Label{
                                 text: "Select a piece from the catalogue to see its current details."
@@ -312,7 +312,7 @@ script_mod! {
                                 reality_mascot_image := Image{
                                     width: 208
                                     height: 360
-                                    src: dep("crate://self/resources/reality-mascot-idle.png")
+                                    src: crate_resource("self:resources/reality-mascot-idle.png")
                                 }
                             }
 

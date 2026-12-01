@@ -5,7 +5,7 @@ This checklist separates assets copied from the website from behaviors that stil
 | Area | Current native work | Status / next verification |
 | --- | --- | --- |
 | Brand and launcher | Website favicon-derived Makepad icon files; native FSOCIETY header | Files are in Makepad's `resources/` bundle; verify launcher appearance on device |
-| Home hero | Native text, collection CTA, original site hero image | References use `crate://self/resources/`; verify image decoding and layout on device |
+| Home hero | Native text, collection CTA, original site hero image | References use Makepad `crate_resource("self:resources/…")`; verify image decoding and layout on device |
 | Ambient effects | GPU shader field intended to draw 18 drifting lights | Implemented in source; confirm shader compilation, pause/resume, and frame pacing on device |
 | Hope mascot artwork | Original `mascot-base.png` copied; mobile composite adds eye pupils | Bundled from `resources/`; verify scaling and transparency on device |
 | Hope mascot interaction | Whole-image idle sway and tap-triggered rotation/status text | Partial; original web eye tracking, blinking, and springy ears are not ported |
@@ -22,6 +22,7 @@ This checklist separates assets copied from the website from behaviors that stil
 ## Fixes made after the device screenshots
 
 - The static UI image URIs pointed at `crate://self/assets/...`, while Makepad packages the mobile crate's `resources/` directory. The image files are now copied into `apps/mobile/resources/`, and the UI resolves them from there.
+- The first resource-path correction still used the wrong handle constructor. The pinned Makepad image examples use `crate_resource("self:resources/…")`; the UI now uses that constructor and the source check rejects the old `dep("crate://…")` form.
 - A previous screen edit accidentally gave the Reality panel the Home mascot's live ID. The screens now have distinct IDs, and the Home mascot is placed in the Home hero; the Reality mascot stays on Reality.
 - The firefly shader returned amber RGB with varying alpha through an opaque quad, which rendered as a solid gold panel on Android. It now outputs the page background color plus the light contribution with opaque alpha.
 - `apps/mobile/scripts/check-assets.py` checks local resource resolution and unique/referenced live UI IDs.
