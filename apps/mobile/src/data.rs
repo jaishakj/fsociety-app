@@ -31,12 +31,12 @@ enum Request {
 
 #[derive(Debug)]
 pub enum DataEvent {
-    Products(Result<ProductListResponse, String>),
-    Product(Result<Product, String>),
+    Products { filters: ProductFilters, result: Result<ProductListResponse, String> },
+    Product { slug: String, result: Result<Product, String> },
     Categories(Result<Vec<Category>, String>),
     Topics(Result<Vec<Domain>, String>),
-    Concepts(Result<ConceptListResponse, String>),
-    Concept(Result<Concept, String>),
+    Concepts { filters: ConceptFilters, result: Result<ConceptListResponse, String> },
+    Concept { slug: String, result: Result<Concept, String> },
     Related(Result<Vec<ConceptRelation>, String>),
     SignedIn(Result<User, String>),
     SignedUp(Result<User, String>),
@@ -48,6 +48,7 @@ pub enum DataEvent {
     CartReplaced(Result<CustomerCart, String>),
     CartCleared(Result<(), String>),
     SignedOut(Result<(), String>),
+    WorkerError(String),
 }
 
 pub struct DataWorker {
@@ -97,13 +98,20 @@ impl Default for DataWorker {
 }
 
 fn run(requests: mpsc::Receiver<Request>, events: mpsc::SyncSender<DataEvent>) {
-    let api = match ApiClient::new(None) {
-        Ok(api) => api,
-        Err(error) => {
+    let api = match std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| ApiClient::new(None))) {
+        Ok(Ok(api)) => api,
+        Ok(Err(error)) => {
             let message = format!("API client initialization failed: {error}");
             // Keep the request channel alive and report the actual setup error
             // for each operation instead of replacing it with a generic
             // "worker unavailable" message.
+            while let Ok(request) = requests.recv() {
+                if events.send(failed_request(request, message.clone())).is_err() { return; }
+            }
+            return;
+        }
+        Err(payload) => {
+            let message = format!("API client initialization panicked: {}", panic_message(payload.as_ref()));
             while let Ok(request) = requests.recv() {
                 if events.send(failed_request(request, message.clone())).is_err() { return; }
             }
@@ -115,13 +123,16 @@ fn run(requests: mpsc::Receiver<Request>, events: mpsc::SyncSender<DataEvent>) {
     // so a native-store failure cannot take down product browsing.
     let mut auth: Option<AuthSession> = None;
     while let Ok(request) = requests.recv() {
-        let event = match request {
-            Request::Products(filters) => DataEvent::Products(api.products(&filters).map_err(err)),
-            Request::Product(slug) => DataEvent::Product(api.product(&slug).map_err(err)),
+        // Keep one malformed or platform-specific request from killing the I/O
+        // thread. Without this boundary every later request only reports that
+        // the worker disconnected, hiding the first useful failure.
+        let event = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| match request {
+            Request::Products(filters) => DataEvent::Products { result: api.products(&filters).map_err(err), filters },
+            Request::Product(slug) => DataEvent::Product { result: api.product(&slug).map_err(err), slug },
             Request::Categories => DataEvent::Categories(api.categories().map_err(err)),
             Request::Topics => DataEvent::Topics(api.topics().map_err(err)),
-            Request::Concepts(filters) => DataEvent::Concepts(api.concepts(&filters).map_err(err)),
-            Request::Concept(slug) => DataEvent::Concept(api.concept(&slug).map_err(err)),
+            Request::Concepts(filters) => DataEvent::Concepts { result: api.concepts(&filters).map_err(err), filters },
+            Request::Concept(slug) => DataEvent::Concept { result: api.concept(&slug).map_err(err), slug },
             Request::Related(slug) => DataEvent::Related(api.related_concepts(&slug).map_err(err)),
             Request::SignIn { email, password } => DataEvent::SignedIn(auth_session(&mut auth, &api)
                 .and_then(|auth| auth.sign_in(&email, &password).map_err(err))),
@@ -154,12 +165,18 @@ fn run(requests: mpsc::Receiver<Request>, events: mpsc::SyncSender<DataEvent>) {
                 .and_then(|_| api.clear_customer_cart().map_err(err))),
             Request::SignOut => DataEvent::SignedOut(auth_session(&mut auth, &api)
                 .and_then(|auth| auth.sign_out().map_err(err))),
-        };
+        })).unwrap_or_else(|payload| DataEvent::WorkerError(format!("API request panicked; the worker recovered: {}", panic_message(payload.as_ref()))));
         if events.send(event).is_err() { return; }
     }
 }
 
 fn err(error: impl ToString) -> String { error.to_string() }
+
+fn panic_message(payload: &(dyn std::any::Any + Send)) -> &str {
+    payload.downcast_ref::<&str>().copied()
+        .or_else(|| payload.downcast_ref::<String>().map(String::as_str))
+        .unwrap_or("unknown panic")
+}
 
 fn auth_session<'a>(auth: &'a mut Option<AuthSession>, api: &ApiClient) -> Result<&'a AuthSession, String> {
     if auth.is_none() {
@@ -173,12 +190,12 @@ fn auth_session<'a>(auth: &'a mut Option<AuthSession>, api: &ApiClient) -> Resul
 
 fn failed_request(request: Request, message: String) -> DataEvent {
     match request {
-        Request::Products(_) => DataEvent::Products(Err(message)),
-        Request::Product(_) => DataEvent::Product(Err(message)),
+        Request::Products(filters) => DataEvent::Products { filters, result: Err(message) },
+        Request::Product(slug) => DataEvent::Product { slug, result: Err(message) },
         Request::Categories => DataEvent::Categories(Err(message)),
         Request::Topics => DataEvent::Topics(Err(message)),
-        Request::Concepts(_) => DataEvent::Concepts(Err(message)),
-        Request::Concept(_) => DataEvent::Concept(Err(message)),
+        Request::Concepts(filters) => DataEvent::Concepts { filters, result: Err(message) },
+        Request::Concept(slug) => DataEvent::Concept { slug, result: Err(message) },
         Request::Related(_) => DataEvent::Related(Err(message)),
         Request::SignIn { .. } => DataEvent::SignedIn(Err(message)),
         Request::SignUp(_) => DataEvent::SignedUp(Err(message)),
