@@ -828,7 +828,12 @@ impl App {
             let button = self.ui.widget(cx, id);
             button.set_visible(cx, available);
             button.set_disabled(cx, !available);
-            button.set_text(cx, if selected { &format!("✓ {}", size_label(&size)) } else { size_label(&size) });
+            let button_text = if selected {
+                format!("✓ {}", size_label(&size))
+            } else {
+                size_label(&size).to_owned()
+            };
+            button.set_text(cx, &button_text);
         }
         let size_status = if !has_variants {
             "Size details are available from the store.".to_owned()
