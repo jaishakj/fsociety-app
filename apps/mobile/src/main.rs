@@ -214,20 +214,83 @@ script_mod! {
                                 draw_text.color: #x9da3b4
                                 draw_text.text_style.font_size: 13
                             }
-                            product_list := Label{
-                                text: ""
-                                draw_text.color: #xedede8
-                                draw_text.text_style.font_size: 14
-                            }
-                            product_detail := Label{
-                                text: ""
-                                draw_text.color: #x9da3b4
-                                draw_text.text_style.font_size: 13
-                            }
                             category_list := Label{
                                 text: ""
                                 draw_text.color: #x9da3b4
                                 draw_text.text_style.font_size: 12
+                            }
+                            catalogue_row_1 := View{
+                                width: Fill
+                                height: Fit
+                                flow: Right
+                                spacing: 10
+                                catalogue_card_0 := View{
+                                    width: Fill
+                                    height: Fit
+                                    flow: Down
+                                    spacing: 7
+                                    padding: Inset{left: 8 right: 8 top: 8 bottom: 10}
+                                    draw_bg.color: #x17181c
+                                    draw_bg.border_radius: 14.0
+                                    catalogue_image_0 := Image{width: Fill height: 184 src: crate_resource("self:resources/hero-model.png")}
+                                    catalogue_name_0 := Label{text: "Loading piece…" draw_text.color: #xedede8 draw_text.text_style.font_size: 13}
+                                    catalogue_meta_0 := Label{text: "" draw_text.color: #x9da3b4 draw_text.text_style.font_size: 11}
+                                    catalogue_open_0 := Button{text: "VIEW DETAILS" width: Fill height: 40}
+                                }
+                                catalogue_card_1 := View{
+                                    width: Fill
+                                    height: Fit
+                                    flow: Down
+                                    spacing: 7
+                                    padding: Inset{left: 8 right: 8 top: 8 bottom: 10}
+                                    draw_bg.color: #x17181c
+                                    draw_bg.border_radius: 14.0
+                                    catalogue_image_1 := Image{width: Fill height: 184 src: crate_resource("self:resources/hero-model.png")}
+                                    catalogue_name_1 := Label{text: "Loading piece…" draw_text.color: #xedede8 draw_text.text_style.font_size: 13}
+                                    catalogue_meta_1 := Label{text: "" draw_text.color: #x9da3b4 draw_text.text_style.font_size: 11}
+                                    catalogue_open_1 := Button{text: "VIEW DETAILS" width: Fill height: 40}
+                                }
+                            }
+                            catalogue_row_2 := View{
+                                width: Fill
+                                height: Fit
+                                flow: Right
+                                spacing: 10
+                                catalogue_card_2 := View{
+                                    width: Fill
+                                    height: Fit
+                                    flow: Down
+                                    spacing: 7
+                                    padding: Inset{left: 8 right: 8 top: 8 bottom: 10}
+                                    draw_bg.color: #x17181c
+                                    draw_bg.border_radius: 14.0
+                                    catalogue_image_2 := Image{width: Fill height: 184 src: crate_resource("self:resources/hero-model.png")}
+                                    catalogue_name_2 := Label{text: "Loading piece…" draw_text.color: #xedede8 draw_text.text_style.font_size: 13}
+                                    catalogue_meta_2 := Label{text: "" draw_text.color: #x9da3b4 draw_text.text_style.font_size: 11}
+                                    catalogue_open_2 := Button{text: "VIEW DETAILS" width: Fill height: 40}
+                                }
+                                catalogue_card_3 := View{
+                                    width: Fill
+                                    height: Fit
+                                    flow: Down
+                                    spacing: 7
+                                    padding: Inset{left: 8 right: 8 top: 8 bottom: 10}
+                                    draw_bg.color: #x17181c
+                                    draw_bg.border_radius: 14.0
+                                    catalogue_image_3 := Image{width: Fill height: 184 src: crate_resource("self:resources/hero-model.png")}
+                                    catalogue_name_3 := Label{text: "Loading piece…" draw_text.color: #xedede8 draw_text.text_style.font_size: 13}
+                                    catalogue_meta_3 := Label{text: "" draw_text.color: #x9da3b4 draw_text.text_style.font_size: 11}
+                                    catalogue_open_3 := Button{text: "VIEW DETAILS" width: Fill height: 40}
+                                }
+                            }
+                            View{
+                                width: Fill
+                                height: 48
+                                flow: Right
+                                spacing: 10
+                                catalogue_previous := Button{text: "PREVIOUS" width: Fill height: 44}
+                                catalogue_page_label := Label{text: "Page 1" width: Fill draw_text.color: #xedede8 draw_text.text_style.font_size: 12}
+                                catalogue_next := Button{text: "NEXT" width: Fill height: 44}
                             }
                         }
                         }
@@ -434,9 +497,32 @@ pub struct App {
     reality_boop_started: Option<f64>,
     #[rust]
     featured_slug: Option<String>,
+    #[rust]
+    catalogue_page: u32,
+    #[rust]
+    catalogue_total: u64,
+    #[rust]
+    catalogue_products: Vec<String>,
 }
 
 impl App {
+    fn request_catalogue_page(&mut self, cx: &mut Cx, page: u32) {
+        const PAGE_SIZE: u32 = 4;
+        self.catalogue_page = page.max(1);
+        self.catalogue_products.clear();
+        self.ui.view(cx, ids!(catalogue_row_1)).set_visible(cx, false);
+        self.ui.view(cx, ids!(catalogue_row_2)).set_visible(cx, false);
+        self.ui.label(cx, ids!(product_status)).set_text(cx, &format!("Loading products · page {}…", self.catalogue_page));
+        self.ui.label(cx, ids!(catalogue_page_label)).set_text(cx, &format!("PAGE {}", self.catalogue_page));
+        if let Some(worker) = self.data.as_ref() {
+            if let Err(error) = worker.products(fsociety_api::ProductFilters {
+                page: Some(self.catalogue_page), page_size: Some(PAGE_SIZE), sort: Some("newest".to_owned()), ..Default::default()
+            }) {
+                self.ui.label(cx, ids!(product_status)).set_text(cx, &format!("Catalogue unavailable: {error}"));
+            }
+        }
+    }
+
     fn set_route(&mut self, cx: &mut Cx, route: routes::Route) {
         let (title, eyebrow, description) = match &route {
             routes::Route::Home => ("HIT HARD.", "HOME / NEW COLLECTION", "Dresses built for the person who refuses to blend in."),
@@ -458,30 +544,28 @@ impl App {
         self.ui.view(cx, ids!(reality_screen)).set_visible(cx, matches!(&route, routes::Route::Reality | routes::Route::Topics | routes::Route::Concepts | routes::Route::TopicDetail(_) | routes::Route::ConceptDetail(_)));
         self.route = Some(route.clone());
 
-        if let Some(worker) = self.data.as_ref() {
-            match route {
-                routes::Route::Home | routes::Route::Shop => {
-                    self.ui.label(cx, ids!(product_status)).set_text(cx, "Loading current products from the FSOCIETY API…");
-                    if let Err(error) = worker.products(fsociety_api::ProductFilters {
-                        page: Some(1), page_size: Some(8), sort: Some("newest".to_owned()), ..Default::default()
-                    }) {
-                        self.ui.label(cx, ids!(product_status)).set_text(cx, &error);
-                    }
-                }
-                routes::Route::Reality => {
+        match route {
+            routes::Route::Home | routes::Route::Shop => {
+                let page = self.catalogue_page.max(1);
+                self.request_catalogue_page(cx, page);
+            }
+            routes::Route::Reality => {
+                if let Some(worker) = self.data.as_ref() {
                     self.ui.label(cx, ids!(reality_status)).set_text(cx, "Loading Reality topics…");
                     if let Err(error) = worker.topics() {
                         self.ui.label(cx, ids!(reality_status)).set_text(cx, &error);
                     }
                 }
-                routes::Route::Product(slug) => {
+            }
+            routes::Route::Product(slug) => {
+                if let Some(worker) = self.data.as_ref() {
                     self.ui.label(cx, ids!(product_page_detail)).set_text(cx, "Loading product details…");
                     if let Err(error) = worker.product(slug) {
                         self.ui.label(cx, ids!(product_page_detail)).set_text(cx, &error);
                     }
                 }
-                _ => {}
             }
+            _ => {}
         }
     }
 
@@ -498,20 +582,83 @@ impl App {
         for event in events {
             match event {
                 data::DataEvent::Products(Ok(response)) => {
+                    const PAGE_SIZE: usize = 4;
                     let count = response.items.len();
-                    let listings = response.items.iter().take(8).map(|product| {
-                        format_product_card(&product.name, &product.currency, &product.price.to_string(), &product.category.name, product.description.as_deref())
-                    }).collect::<Vec<_>>().join("\n\n");
-                    self.ui.label(cx, ids!(product_status)).set_text(cx, &format!("{count} products loaded · {} listed", response.total));
-                    self.ui.label(cx, ids!(product_list)).set_text(cx, &listings);
+                    self.catalogue_page = response.page.max(1);
+                    self.catalogue_total = response.total;
+                    self.catalogue_products.clear();
+                    self.ui.label(cx, ids!(catalogue_page_label)).set_text(cx, &format!("PAGE {} / {}", response.page, response.total.div_ceil(PAGE_SIZE as u64)));
+                    let first_number = if count == 0 { 0 } else { ((response.page.saturating_sub(1)) as usize * PAGE_SIZE) + 1 };
+                    let last_number = first_number + count.saturating_sub(1);
+                    let status = if count == 0 {
+                        "No products match this catalogue page.".to_owned()
+                    } else {
+                        format!("Showing {first_number}–{last_number} of {} products · live catalogue", response.total)
+                    };
+                    self.ui.label(cx, ids!(product_status)).set_text(cx, &status);
                     self.featured_slug = response.items.first().map(|product| product.slug.clone());
                     if let Some(image) = response.items.first().and_then(|product| product.images.iter().min_by_key(|image| image.position)) {
                         if let Err(error) = self.ui.image(cx, ids!(featured_product_image)).load_image_http_by_url_async(cx, &image.url) {
                             self.ui.label(cx, ids!(product_status)).set_text(cx, &format!("Products loaded; image could not start: {error}"));
                         }
                     }
+                    self.ui.view(cx, ids!(catalogue_row_1)).set_visible(cx, count > 0);
+                    self.ui.view(cx, ids!(catalogue_row_2)).set_visible(cx, count > 2);
+                    self.ui.view(cx, ids!(catalogue_card_0)).set_visible(cx, count > 0);
+                    self.ui.view(cx, ids!(catalogue_card_1)).set_visible(cx, count > 1);
+                    self.ui.view(cx, ids!(catalogue_card_2)).set_visible(cx, count > 2);
+                    self.ui.view(cx, ids!(catalogue_card_3)).set_visible(cx, count > 3);
+                    for (index, product) in response.items.iter().take(PAGE_SIZE).enumerate() {
+                        self.catalogue_products.push(product.slug.clone());
+                        let name = product.name.as_str();
+                        let meta = format!("{} {}  ·  {}\n{}", product.currency, product.price, product.category.name, if product.stock == 0 { "SOLD OUT".to_owned() } else { format!("{} IN STOCK", product.stock) });
+                        match index {
+                            0 => {
+                                self.ui.label(cx, ids!(catalogue_name_0)).set_text(cx, name);
+                                self.ui.label(cx, ids!(catalogue_meta_0)).set_text(cx, &meta);
+                                if let Some(image) = product.images.iter().min_by_key(|image| image.position) {
+                                    if let Err(error) = self.ui.image(cx, ids!(catalogue_image_0)).load_image_http_by_url_async(cx, &image.url) {
+                                        self.ui.label(cx, ids!(product_status)).set_text(cx, &format!("Products loaded; image unavailable: {error}"));
+                                    }
+                                }
+                            }
+                            1 => {
+                                self.ui.label(cx, ids!(catalogue_name_1)).set_text(cx, name);
+                                self.ui.label(cx, ids!(catalogue_meta_1)).set_text(cx, &meta);
+                                if let Some(image) = product.images.iter().min_by_key(|image| image.position) {
+                                    if let Err(error) = self.ui.image(cx, ids!(catalogue_image_1)).load_image_http_by_url_async(cx, &image.url) {
+                                        self.ui.label(cx, ids!(product_status)).set_text(cx, &format!("Products loaded; image unavailable: {error}"));
+                                    }
+                                }
+                            }
+                            2 => {
+                                self.ui.label(cx, ids!(catalogue_name_2)).set_text(cx, name);
+                                self.ui.label(cx, ids!(catalogue_meta_2)).set_text(cx, &meta);
+                                if let Some(image) = product.images.iter().min_by_key(|image| image.position) {
+                                    if let Err(error) = self.ui.image(cx, ids!(catalogue_image_2)).load_image_http_by_url_async(cx, &image.url) {
+                                        self.ui.label(cx, ids!(product_status)).set_text(cx, &format!("Products loaded; image unavailable: {error}"));
+                                    }
+                                }
+                            }
+                            3 => {
+                                self.ui.label(cx, ids!(catalogue_name_3)).set_text(cx, name);
+                                self.ui.label(cx, ids!(catalogue_meta_3)).set_text(cx, &meta);
+                                if let Some(image) = product.images.iter().min_by_key(|image| image.position) {
+                                    if let Err(error) = self.ui.image(cx, ids!(catalogue_image_3)).load_image_http_by_url_async(cx, &image.url) {
+                                        self.ui.label(cx, ids!(product_status)).set_text(cx, &format!("Products loaded; image unavailable: {error}"));
+                                    }
+                                }
+                            }
+                            _ => {}
+                        }
+                    }
                 }
-                data::DataEvent::Products(Err(error)) => self.ui.label(cx, ids!(product_status)).set_text(cx, &format!("Catalogue unavailable: {error}")),
+                data::DataEvent::Products(Err(error)) => {
+                    self.catalogue_products.clear();
+                    self.ui.view(cx, ids!(catalogue_row_1)).set_visible(cx, false);
+                    self.ui.view(cx, ids!(catalogue_row_2)).set_visible(cx, false);
+                    self.ui.label(cx, ids!(product_status)).set_text(cx, &format!("Catalogue unavailable: {error}"));
+                }
                 data::DataEvent::Product(Ok(product)) => {
                     let sizes = product.variants.iter().filter(|variant| variant.active && variant.stock > 0)
                         .map(|variant| format!("{} ({})", size_label(&variant.size), variant.stock)).collect::<Vec<_>>().join("  ·  ");
@@ -519,7 +666,6 @@ impl App {
                     let availability = if product.stock == 0 { "Sold out" } else { "Available" };
                     let sizes = if sizes.is_empty() { "See store for current sizes" } else { &sizes };
                     let details = format!("{}\n{} {}  ·  {}\n{}\n{} · {} in stock\nSizes: {}", product.name, product.currency, product.price, product.category.name, description, availability, product.stock, sizes);
-                    self.ui.label(cx, ids!(product_detail)).set_text(cx, &details);
                     self.ui.label(cx, ids!(product_page_detail)).set_text(cx, &details);
                     if let Some(image) = product.images.iter().min_by_key(|image| image.position) {
                         let _ = self.ui.image(cx, ids!(product_page_image)).load_image_http_by_url_async(cx, &image.url);
@@ -527,7 +673,6 @@ impl App {
                 }
                 data::DataEvent::Product(Err(error)) => {
                     let message = format!("Product unavailable: {error}");
-                    self.ui.label(cx, ids!(product_detail)).set_text(cx, &message);
                     self.ui.label(cx, ids!(product_page_detail)).set_text(cx, &message);
                 }
                 data::DataEvent::Categories(Ok(categories)) => {
@@ -566,6 +711,25 @@ impl MatchEvent for App {
             Some(routes::Route::Shop)
         } else if self.ui.button(cx, ids!(featured_open_button)).clicked(actions) {
             self.featured_slug.clone().map(routes::Route::Product)
+        } else if self.ui.button(cx, ids!(catalogue_open_0)).clicked(actions) {
+            self.catalogue_products.get(0).cloned().map(routes::Route::Product)
+        } else if self.ui.button(cx, ids!(catalogue_open_1)).clicked(actions) {
+            self.catalogue_products.get(1).cloned().map(routes::Route::Product)
+        } else if self.ui.button(cx, ids!(catalogue_open_2)).clicked(actions) {
+            self.catalogue_products.get(2).cloned().map(routes::Route::Product)
+        } else if self.ui.button(cx, ids!(catalogue_open_3)).clicked(actions) {
+            self.catalogue_products.get(3).cloned().map(routes::Route::Product)
+        } else if self.ui.button(cx, ids!(catalogue_previous)).clicked(actions) {
+            if self.catalogue_page > 1 {
+                self.request_catalogue_page(cx, self.catalogue_page - 1);
+            }
+            None
+        } else if self.ui.button(cx, ids!(catalogue_next)).clicked(actions) {
+            let pages = self.catalogue_total.div_ceil(4) as u32;
+            if self.catalogue_page < pages {
+                self.request_catalogue_page(cx, self.catalogue_page + 1);
+            }
+            None
         } else if self.ui.button(cx, ids!(product_back_button)).clicked(actions) {
             Some(routes::Route::Shop)
         } else if self.ui.button(cx, ids!(checkout_back_button)).clicked(actions) {
