@@ -210,13 +210,11 @@ script_mod! {
                                 spacing: 10
                                 View{
                                     width: Fill
-                                    height: 250
-                                    draw_bg.color: #x17181c
-                                    draw_bg.border_radius: 18.0
+                                    height: Fit
                                     featured_product_image := Image{
                                         width: Fill
-                                        height: Fill
-                                        fit: ImageFit.CropToFill
+                                        height: Fit
+                                        fit: ImageFit.Horizontal
                                     }
                                 }
                                 featured_open_button := Button{text: "VIEW THE LATEST PIECE" width: Fill height: 46}
@@ -263,12 +261,9 @@ script_mod! {
                                     height: Fit
                                     flow: Down
                                     spacing: 7
-                                    padding: Inset{left: 8 right: 8 top: 8 bottom: 10}
-                                    draw_bg.color: #x17181c
-                                    draw_bg.border_radius: 14.0
-                                    catalogue_image_0 := Image{width: Fill height: 184 fit: ImageFit.Smallest}
-                                    catalogue_name_0 := Label{text: "Loading piece…" draw_text.color: #xedede8 draw_text.text_style.font_size: 13}
-                                    catalogue_meta_0 := Label{text: "" draw_text.color: #x9da3b4 draw_text.text_style.font_size: 11}
+                                    catalogue_image_0 := Image{width: Fill height: Fit fit: ImageFit.Horizontal}
+                                    catalogue_name_0 := Label{text: "Loading piece…" width: Fill draw_text.color: #xedede8 draw_text.text_style.font_size: 13}
+                                    catalogue_meta_0 := Label{text: "" width: Fill draw_text.color: #x9da3b4 draw_text.text_style.font_size: 11}
                                     catalogue_open_0 := Button{text: "VIEW DETAILS" width: Fill height: 40}
                                 }
                                 catalogue_card_1 := View{
@@ -276,12 +271,9 @@ script_mod! {
                                     height: Fit
                                     flow: Down
                                     spacing: 7
-                                    padding: Inset{left: 8 right: 8 top: 8 bottom: 10}
-                                    draw_bg.color: #x17181c
-                                    draw_bg.border_radius: 14.0
-                                    catalogue_image_1 := Image{width: Fill height: 184 fit: ImageFit.Smallest}
-                                    catalogue_name_1 := Label{text: "Loading piece…" draw_text.color: #xedede8 draw_text.text_style.font_size: 13}
-                                    catalogue_meta_1 := Label{text: "" draw_text.color: #x9da3b4 draw_text.text_style.font_size: 11}
+                                    catalogue_image_1 := Image{width: Fill height: Fit fit: ImageFit.Horizontal}
+                                    catalogue_name_1 := Label{text: "Loading piece…" width: Fill draw_text.color: #xedede8 draw_text.text_style.font_size: 13}
+                                    catalogue_meta_1 := Label{text: "" width: Fill draw_text.color: #x9da3b4 draw_text.text_style.font_size: 11}
                                     catalogue_open_1 := Button{text: "VIEW DETAILS" width: Fill height: 40}
                                 }
                             }
@@ -295,12 +287,9 @@ script_mod! {
                                     height: Fit
                                     flow: Down
                                     spacing: 7
-                                    padding: Inset{left: 8 right: 8 top: 8 bottom: 10}
-                                    draw_bg.color: #x17181c
-                                    draw_bg.border_radius: 14.0
-                                    catalogue_image_2 := Image{width: Fill height: 184 fit: ImageFit.Smallest}
-                                    catalogue_name_2 := Label{text: "Loading piece…" draw_text.color: #xedede8 draw_text.text_style.font_size: 13}
-                                    catalogue_meta_2 := Label{text: "" draw_text.color: #x9da3b4 draw_text.text_style.font_size: 11}
+                                    catalogue_image_2 := Image{width: Fill height: Fit fit: ImageFit.Horizontal}
+                                    catalogue_name_2 := Label{text: "Loading piece…" width: Fill draw_text.color: #xedede8 draw_text.text_style.font_size: 13}
+                                    catalogue_meta_2 := Label{text: "" width: Fill draw_text.color: #x9da3b4 draw_text.text_style.font_size: 11}
                                     catalogue_open_2 := Button{text: "VIEW DETAILS" width: Fill height: 40}
                                 }
                                 catalogue_card_3 := View{
@@ -308,12 +297,9 @@ script_mod! {
                                     height: Fit
                                     flow: Down
                                     spacing: 7
-                                    padding: Inset{left: 8 right: 8 top: 8 bottom: 10}
-                                    draw_bg.color: #x17181c
-                                    draw_bg.border_radius: 14.0
-                                    catalogue_image_3 := Image{width: Fill height: 184 fit: ImageFit.Smallest}
-                                    catalogue_name_3 := Label{text: "Loading piece…" draw_text.color: #xedede8 draw_text.text_style.font_size: 13}
-                                    catalogue_meta_3 := Label{text: "" draw_text.color: #x9da3b4 draw_text.text_style.font_size: 11}
+                                    catalogue_image_3 := Image{width: Fill height: Fit fit: ImageFit.Horizontal}
+                                    catalogue_name_3 := Label{text: "Loading piece…" width: Fill draw_text.color: #xedede8 draw_text.text_style.font_size: 13}
+                                    catalogue_meta_3 := Label{text: "" width: Fill draw_text.color: #x9da3b4 draw_text.text_style.font_size: 11}
                                     catalogue_open_3 := Button{text: "VIEW DETAILS" width: Fill height: 40}
                                 }
                             }
@@ -344,14 +330,12 @@ script_mod! {
                             }
                             product_image_frame := View{
                                 width: Fill
-                                height: 390
-                                align: Align{x: 0.5 y: 0.5}
-                                draw_bg.color: #x17181c
-                                draw_bg.border_radius: 18.0
+                                height: Fit
+                                draw_bg.color: #xf3f2ef
                                 product_page_image := Image{
                                     width: Fill
-                                    height: Fill
-                                    fit: ImageFit.Smallest
+                                    height: Fit
+                                    fit: ImageFit.Horizontal
                                 }
                             }
                             View{
@@ -359,14 +343,15 @@ script_mod! {
                                 height: 78
                                 flow: Right
                                 spacing: 8
-                                product_thumb_frame_0 := View{width: 62 height: 74 draw_bg.color: #x17181c draw_bg.border_radius: 8.0 product_thumb_0 := Image{width: Fill height: Fill fit: ImageFit.Smallest}}
-                                product_thumb_frame_1 := View{width: 62 height: 74 draw_bg.color: #x17181c draw_bg.border_radius: 8.0 product_thumb_1 := Image{width: Fill height: Fill fit: ImageFit.Smallest}}
-                                product_thumb_frame_2 := View{width: 62 height: 74 draw_bg.color: #x17181c draw_bg.border_radius: 8.0 product_thumb_2 := Image{width: Fill height: Fill fit: ImageFit.Smallest}}
-                                product_thumb_frame_3 := View{width: 62 height: 74 draw_bg.color: #x17181c draw_bg.border_radius: 8.0 product_thumb_3 := Image{width: Fill height: Fill fit: ImageFit.Smallest}}
+                                product_thumb_frame_0 := View{width: 62 height: 78 draw_bg.color: #xf3f2ef draw_bg.border_radius: 4.0 product_thumb_0 := Image{width: Fill height: Fill fit: ImageFit.Smallest}}
+                                product_thumb_frame_1 := View{width: 62 height: 78 draw_bg.color: #xf3f2ef draw_bg.border_radius: 4.0 product_thumb_1 := Image{width: Fill height: Fill fit: ImageFit.Smallest}}
+                                product_thumb_frame_2 := View{width: 62 height: 78 draw_bg.color: #xf3f2ef draw_bg.border_radius: 4.0 product_thumb_2 := Image{width: Fill height: Fill fit: ImageFit.Smallest}}
+                                product_thumb_frame_3 := View{width: 62 height: 78 draw_bg.color: #xf3f2ef draw_bg.border_radius: 4.0 product_thumb_3 := Image{width: Fill height: Fill fit: ImageFit.Smallest}}
                             }
                             product_category_label := Label{text: "FSOCIETY COLLECTION" draw_text.color: #xff2e43 draw_text.text_style.font_size: 10}
                             product_name_label := Label{
                                 text: "Select a piece from the catalogue"
+                                width: Fill
                                 draw_text.color: #xedede8
                                 draw_text.text_style.font_size: 24
                             }
@@ -393,6 +378,7 @@ script_mod! {
                             }
                             product_description_label := Label{
                                 text: ""
+                                width: Fill
                                 draw_text.color: #x9da3b4
                                 draw_text.text_style.font_size: 14
                             }
