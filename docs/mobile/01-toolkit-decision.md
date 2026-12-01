@@ -27,8 +27,10 @@ The local host has `adb`, but no `cargo`, `rustc`, `rustup`, Java, Gradle, Andro
 
 `cargo test --workspace` was attempted again after the shared-store update and failed before compilation because PowerShell cannot find `cargo`. Manifest parsing succeeds; this is not a Rust test result.
 
-## First hosted CI failure (2026-12-01)
+## Hosted Android build failures
 
-The first GitHub Actions run failed in Makepad's Linux host dependency `wayland-sys`: `pkg-config` could not find `wayland-client.pc`. This is a missing runner system dependency, not a Rust source diagnostic. The workflow now installs Makepad's Ubuntu Linux development packages (including `libwayland-dev`, `wayland-protocols`, X11, EGL/GLES, DRM/GBM, and audio headers) before Cargo runs. The changed workflow has not yet been pushed or rerun, so the fix remains unverified.
+The first GitHub Actions run failed in Makepad's Linux host dependency `wayland-sys`: `pkg-config` could not find `wayland-client.pc`. The workflow now installs Makepad's Ubuntu Linux development packages (including `libwayland-dev`, `wayland-protocols`, X11, EGL/GLES, DRM/GBM, and audio headers) before Cargo runs.
+
+After the Linux dependency fix, the workflow passed unit tests and Android toolchain installation, then failed when Makepad generated its standalone Android wrapper manifest. `apps/mobile/Cargo.toml` used `edition.workspace = true`, `license.workspace = true`, and `rust-version.workspace = true`; the generated wrapper does not include the root workspace metadata. Those three values are now explicit in the mobile package manifest. The log also warned that Makepad app icons were missing, so 32, 64, and 128 pixel PNGs plus an ICO are now generated under `apps/mobile/resources` from the site's existing 512 pixel icon. The manifest and icon fixes have not yet been rerun.
 
 The Android workflow is repository build infrastructure added because the local host cannot compile Android; application implementation remains under `apps/mobile` and port notes under `docs/mobile`. The build script is under `apps/mobile/scripts` to respect the original write boundary.

@@ -1,10 +1,10 @@
-# Push the Android CI dependency fix
+# Push the Android build fixes
 
-The initial project is already on `main` at `jaishakj/fsociety-app`. From this checkout, review the workflow and notes, then run:
+The initial project is already on `main` at `jaishakj/fsociety-app`. From this checkout, review the workflow, package manifest, generated icons, and notes, then run:
 
 ```sh
-git add .github/workflows/android.yml docs/mobile/01-toolkit-decision.md PUSH-MANUALLY.md
-git commit -m "ci: install Makepad Linux build dependencies"
+git add .github/workflows/android.yml apps/mobile/Cargo.toml apps/mobile/resources docs/mobile/01-toolkit-decision.md PUSH-MANUALLY.md
+git commit -m "fix: prepare Android wrapper manifest and CI dependencies"
 git push
 ```
 
