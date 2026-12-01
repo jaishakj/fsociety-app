@@ -23,8 +23,12 @@ References: [Makepad README](https://github.com/makepad/makepad/blob/506ec05105b
 
 ## Build access blocker
 
-The local host has `adb`, but no `cargo`, `rustc`, `rustup`, Java, Gradle, Android SDK, or NDK. Direct downloads fail TLS in the shell environment. A GitHub Actions workflow has been added to the local staging tree to run Rust tests and build arm64 debug/release APKs once pushed. The connected GitHub app can read the target repository, but its initial write was rejected with `403 Resource not accessible by integration`; the repository is empty. The user said they would add repository access; the latest installation listing still omits `jaishakj/fsociety-app`.
+The local host has `adb`, but no `cargo`, `rustc`, `rustup`, Java, Gradle, Android SDK, or NDK. Direct downloads fail TLS in the shell environment. The user has pushed the initial project to `jaishakj/fsociety-app`; the connected GitHub app can read the repository but writes still fail with `403 Resource not accessible by integration`. Changes to the workflow must be pushed by the user from their checkout.
 
 `cargo test --workspace` was attempted again after the shared-store update and failed before compilation because PowerShell cannot find `cargo`. Manifest parsing succeeds; this is not a Rust test result.
 
-The user has said they will add repo access. Once visible, use the authorized write path and run the Android lane. The Android workflow is repository build infrastructure added because the local host cannot compile Android; application implementation remains under `apps/mobile` and port notes under `docs/mobile`. The build script is under `apps/mobile/scripts` to respect the original write boundary.
+## First hosted CI failure (2026-12-01)
+
+The first GitHub Actions run failed in Makepad's Linux host dependency `wayland-sys`: `pkg-config` could not find `wayland-client.pc`. This is a missing runner system dependency, not a Rust source diagnostic. The workflow now installs Makepad's Ubuntu Linux development packages (including `libwayland-dev`, `wayland-protocols`, X11, EGL/GLES, DRM/GBM, and audio headers) before Cargo runs. The changed workflow has not yet been pushed or rerun, so the fix remains unverified.
+
+The Android workflow is repository build infrastructure added because the local host cannot compile Android; application implementation remains under `apps/mobile` and port notes under `docs/mobile`. The build script is under `apps/mobile/scripts` to respect the original write boundary.
