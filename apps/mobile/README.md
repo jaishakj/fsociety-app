@@ -43,7 +43,7 @@ This app calls the existing backend; it does not create or change backend data c
 
 ## Current implementation and validation
 
-The current native screen includes the FSOCIETY wordmark/favicon, the collection landing screen, a GPU-rendered 18-light background, API-backed product/category/topic text, a product detail screen with the API image, the two original website mascot images, mascot tap feedback and gentle rotation, an account information screen, and a bag information screen. The mascots were copied from the public website repository (`apps/web/public/mascot-base.png`, `reality-mascot-base.png`, and `reality-gear.png`); their transparent source images are preserved in `assets/`, with precomposed mobile images alongside them. Launcher icon files are derived from the website favicon and touch icon.
+The current native screen includes the FSOCIETY wordmark/favicon, the collection landing screen, a GPU-rendered 18-light background, API-backed product/category/topic text, a product detail screen with the API image, the two original website mascot images, mascot tap feedback and gentle rotation, an account information screen, and a bag information screen. The mascots were copied from the public website repository (`apps/web/public/mascot-base.png`, `reality-mascot-base.png`, and `reality-gear.png`); their transparent source images are preserved in `assets/`, and the images used by Makepad are copied into `resources/` so the Android bundle can resolve them. Launcher icon files are derived from the website favicon and touch icon.
 
 This is an implementation slice, not a complete storefront. The account and bag screens are informational placeholders. Sign-in/sign-up/profile persistence, cart editing and quote submission, category filters, full topic/concept navigation, and complete parity with the website's canvas mascots (gaze tracking, blinking, ear motion, and animated gear) are not wired into these screens yet. The current mascot motion is a small whole-image sway and a tap reaction. Product/API image loading and UI behavior still need a successful Android build and device verification.
 
@@ -59,5 +59,11 @@ cargo tree --workspace --target aarch64-linux-android
 ```
 
 The dependency tree must contain no WebView/browser or JavaScript engine crates. Motion and visual parity are `unverified` until checked on a real arm64 Android device; see `../../docs/mobile/parity.md`.
+
+Check static Makepad asset references with:
+
+```sh
+python apps/mobile/scripts/check-assets.py
+```
 
 For the current local changes, `cargo test --workspace` could not start because `cargo` is not installed on this host. No compile, APK, or device verification has been performed for these edits. Push the changes from your checkout to run the hosted workflow; a green workflow will establish compilation and APK packaging, while an installed-device check is still needed for runtime behavior.

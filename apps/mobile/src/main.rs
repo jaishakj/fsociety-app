@@ -26,8 +26,16 @@ script_mod! {
             let d = length((local - center) * vec2(aspect * grid.y / grid.x, 1.0))
             let halo = 1.0 - smoothstep(0.008, 0.09, d)
             let core = 1.0 - smoothstep(0.0, 0.012, d)
-            let alpha = clamp(halo * 0.20 + core * 0.65, 0.0, 0.72)
-            return vec4(1.0, 0.72, 0.39, alpha)
+            let glow = clamp(halo * 0.20 + core * 0.65, 0.0, 0.72)
+            // DrawQuad is opaque here, so blend the lights into the page color
+            // instead of returning amber RGB with a transparent alpha. The
+            // latter paints the whole field as a flat gold rectangle on Android.
+            return vec4(
+                0.043 + glow * 1.30,
+                0.043 + glow * 0.75,
+                0.055 + glow * 0.40,
+                1.0
+            )
         }
     }
 
@@ -62,7 +70,7 @@ script_mod! {
                         Image{
                             width: 26
                             height: 26
-                            src: dep("crate://self/assets/favicon.svg")
+                            src: dep("crate://self/resources/favicon.svg")
                         }
                         Label{
                             text: "FSOCIETY"
@@ -87,26 +95,10 @@ script_mod! {
                             height: Fit
                             flow: Down
                             spacing: 16
-                            View{
-                                width: Fill
-                                height: 330
-                                draw_bg.color: #x17181c
-                                draw_bg.border_radius: 24.0
-                                hero_image := Image{
-                                    width: Fill
-                                    height: Fill
-                                    src: dep("crate://self/assets/hero-model.png")
-                                }
-                            }
-                            Label{
-                                text: "HOME / NEW COLLECTION"
-                                draw_text.color: #ff2e43
-                                draw_text.text_style.font_size: 11
-                            }
                             page_title := Label{
-                                text: "Home"
-                                draw_text.color: #x9da3b4
-                                draw_text.text_style.font_size: 12
+                                text: "HOME / NEW COLLECTION"
+                                draw_text.color: #xff2e43
+                                draw_text.text_style.font_size: 11
                             }
                             hero_title := Label{
                                 text: "HIT HARD."
@@ -118,6 +110,55 @@ script_mod! {
                                 draw_text.color: #x9da3b4
                                 draw_text.text_style.font_size: 15
                             }
+                        home_mascot_screen := View{
+                            width: Fill
+                            height: Fit
+                            flow: Down
+                            spacing: 10
+                            padding: Inset{top: 18 bottom: 18 left: 16 right: 16}
+                            draw_bg.color: #x17181c
+                            draw_bg.border_radius: 20.0
+                            Label{
+                                text: "MEET THE FSOCIETY MASCOT"
+                                draw_text.color: #xff2e43
+                                draw_text.text_style.font_size: 10
+                            }
+                            View{
+                                width: Fill
+                                height: 320
+                                align: Align{x: 0.5}
+                                hero_mascot_image := Image{
+                                    width: 240
+                                    height: 320
+                                    src: dep("crate://self/resources/mascot-idle.png")
+                                }
+                            }
+                            Label{
+                                text: "HOPE / Tap to say hello"
+                                draw_text.color: #xedede8
+                                draw_text.text_style.font_size: 16
+                            }
+                            mascot_status := Label{
+                                text: "A little love goes a long way."
+                                draw_text.color: #x9da3b4
+                                draw_text.text_style.font_size: 12
+                            }
+                            boop_button := Button{
+                                text: "BOOP HOPE"
+                                width: Fill
+                                height: 46
+                                draw_bg +: {
+                                    color: #x24252a
+                                    color_hover: #x303137
+                                    color_down: #x7a1420
+                                    border_color: #x414249
+                                    border_color_hover: #xff2e43
+                                    border_color_down: #xff2e43
+                                    border_radius: 23.0
+                                }
+                            }
+                        }
+
                             shop_cta := Button{
                                 text: "SHOP THE COLLECTION"
                                 width: Fill
@@ -164,7 +205,7 @@ script_mod! {
                                 featured_product_image := Image{
                                     width: Fill
                                     height: Fill
-                                    src: dep("crate://self/assets/hero-model.png")
+                                    src: dep("crate://self/resources/hero-model.png")
                                 }
                             }
                             featured_open_button := Button{text: "VIEW THE LATEST PIECE" width: Fill height: 46}
@@ -200,7 +241,7 @@ script_mod! {
                             product_page_image := Image{
                                 width: Fill
                                 height: 420
-                                src: dep("crate://self/assets/hero-model.png")
+                                src: dep("crate://self/resources/hero-model.png")
                             }
                             product_page_detail := Label{
                                 text: "Select a piece from the catalogue to see its current details."
@@ -245,55 +286,6 @@ script_mod! {
                             }
                         }
 
-                        home_mascot_screen := View{
-                            width: Fill
-                            height: Fit
-                            flow: Down
-                            spacing: 10
-                            padding: Inset{top: 18 bottom: 18 left: 16 right: 16}
-                            draw_bg.color: #x17181c
-                            draw_bg.border_radius: 20.0
-                            Label{
-                                text: "MEET THE FSOCIETY MASCOT"
-                                draw_text.color: #xff2e43
-                                draw_text.text_style.font_size: 10
-                            }
-                            View{
-                                width: Fill
-                                height: 320
-                                align: Align{x: 0.5}
-                                hero_mascot_image := Image{
-                                    width: 240
-                                    height: 320
-                                    src: dep("crate://self/assets/mascot-idle.png")
-                                }
-                            }
-                            Label{
-                                text: "HOPE / Tap to say hello"
-                                draw_text.color: #xedede8
-                                draw_text.text_style.font_size: 16
-                            }
-                            mascot_status := Label{
-                                text: "A little love goes a long way."
-                                draw_text.color: #x9da3b4
-                                draw_text.text_style.font_size: 12
-                            }
-                            boop_button := Button{
-                                text: "BOOP HOPE"
-                                width: Fill
-                                height: 46
-                                draw_bg +: {
-                                    color: #x24252a
-                                    color_hover: #x303137
-                                    color_down: #x7a1420
-                                    border_color: #x414249
-                                    border_color_hover: #xff2e43
-                                    border_color_down: #xff2e43
-                                    border_radius: 23.0
-                                }
-                            }
-                        }
-
                         reality_screen := View{
                             width: Fill
                             height: Fit
@@ -307,6 +299,12 @@ script_mod! {
                                 draw_text.color: #xff2e43
                                 draw_text.text_style.font_size: 10
                             }
+
+                            Label{
+                                text: "Explore how people and the world actually work."
+                                draw_text.color: #xedede8
+                                draw_text.text_style.font_size: 16
+                            }
                             View{
                                 width: Fill
                                 height: 360
@@ -314,19 +312,10 @@ script_mod! {
                                 reality_mascot_image := Image{
                                     width: 208
                                     height: 360
-                                    src: dep("crate://self/assets/reality-mascot-idle.png")
+                                    src: dep("crate://self/resources/reality-mascot-idle.png")
                                 }
                             }
-                            Label{
-                                text: "Explore how people and the world actually work."
-                                draw_text.color: #xedede8
-                                draw_text.text_style.font_size: 16
-                            }
-                            Label{
-                                text: "Tap Reality below to load topics from the live API."
-                                draw_text.color: #x9da3b4
-                                draw_text.text_style.font_size: 12
-                            }
+
                             reality_status := Label{
                                 text: "Reality topics will appear here."
                                 draw_text.color: #x9da3b4
