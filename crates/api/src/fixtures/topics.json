@@ -1,0 +1,68 @@
+[
+  {
+    "id": "89f9fa7f-554c-4d8c-9c58-186280af892d",
+    "name": "Beliefs & Philosophy",
+    "slug": "beliefs-and-philosophy",
+    "description": "How people make sense of meaning, ethics, and existence, presented without picking a side."
+  },
+  {
+    "id": "efc89787-2706-483e-863a-3d9a85ab99ed",
+    "name": "Decision Making",
+    "slug": "decision-making",
+    "description": "How people choose, and why it often goes wrong."
+  },
+  {
+    "id": "c241734e-b48c-4498-84d6-959e9295e708",
+    "name": "Future & Technology",
+    "slug": "future-and-technology",
+    "description": "Where technology and civilization may be headed, and the open questions along the way."
+  },
+  {
+    "id": "b62b08e7-9006-4a28-8f2c-8efbc87706c1",
+    "name": "Human Psychology",
+    "slug": "human-psychology",
+    "description": "How the mind actually works: biases, motivation, emotion, and group behavior."
+  },
+  {
+    "id": "143f7ac5-c95d-4531-894b-2d54944b17e2",
+    "name": "Human Sexuality, Attraction & Status",
+    "slug": "human-sexuality-attraction-and-status",
+    "description": "Evidence-based coverage of attraction and status, with limitations and alternative explanations stated, not treated as universal law."
+  },
+  {
+    "id": "bc914480-689d-49e4-b4ab-568ec71bc3d0",
+    "name": "Neurodiversity & Human Differences",
+    "slug": "neurodiversity-and-human-differences",
+    "description": "Evidence-based coverage of neurological and cognitive difference, without treating it as a defect or a superpower."
+  },
+  {
+    "id": "467106a7-2885-4907-8400-2024f99faa9b",
+    "name": "Psychology",
+    "slug": "psychology",
+    "description": "How the mind actually works."
+  },
+  {
+    "id": "aef12bbf-4a0e-40b3-9654-db0d066ecc68",
+    "name": "Relationships & Raising Children",
+    "slug": "relationships-and-raising-children",
+    "description": "How healthy relationships and child development actually work."
+  },
+  {
+    "id": "8b792c1f-6d4d-4505-ba73-e239f4076484",
+    "name": "Science & Reality",
+    "slug": "science-and-reality",
+    "description": "How we know what's true, and what the best current evidence says about the physical world."
+  },
+  {
+    "id": "63063ade-6481-4314-963a-baa96e5a8498",
+    "name": "Social Behavior & Influence",
+    "slug": "social-behavior-and-influence",
+    "description": "How people affect each other: persuasion, trust, cooperation, and norms."
+  },
+  {
+    "id": "c6d94926-23f8-4cce-9194-15a3a1053e92",
+    "name": "Society & Civilization",
+    "slug": "society-and-civilization",
+    "description": "How societies organize, govern, and distribute power and resources."
+  }
+]

@@ -1,0 +1,377 @@
+use crate::app::App;
+use crate::ids;
+use crate::{data, images, routes};
+use makepad_widgets::makepad_platform::makepad_live_id::LiveId;
+use makepad_widgets::*;
+use makepad_widgets::{ButtonWidgetRefExt, LabelWidgetRefExt, MatchEvent};
+use std::path::PathBuf;
+
+impl MatchEvent for App {
+    fn handle_startup(&mut self, cx: &mut Cx) {
+        self.data = Some(data::DataWorker::new());
+        let cache_dir = cx
+            .get_data_dir()
+            .map(PathBuf::from)
+            .unwrap_or_else(|| std::env::temp_dir().join("fsociety-mobile-cache"));
+        let (image_loader, image_events) = images::ImageLoader::new(cache_dir.join("images"));
+        self.image_loader = Some(image_loader);
+        self.image_events = Some(image_events);
+        self.persistent_state_path = Some(cache_dir.join("storefront-state.json"));
+        self.persistent_state = self
+            .persistent_state_path
+            .as_ref()
+            .map(|path| fsociety_store::load_json(path.as_path()))
+            .unwrap_or_default();
+        self.render_category_buttons(cx);
+        self.render_bag(cx);
+        if let Some(worker) = self.data.as_ref() {
+            let _ = worker.categories();
+        }
+        self.set_route(cx, routes::Route::Home);
+    }
+
+    fn handle_signal(&mut self, cx: &mut Cx) {
+        self.drain_api_events(cx);
+        self.drain_image_events(cx);
+        self.maybe_load_more_products(cx);
+    }
+
+    fn handle_actions(&mut self, cx: &mut Cx, actions: &Actions) {
+        if self
+            .ui
+            .button(cx, ids!(catalogue_retry_button))
+            .clicked(actions)
+        {
+            if let Some(page) = self.catalogue_retry_page {
+                self.request_catalogue_page(cx, page);
+            }
+        }
+
+        let category_index = if self
+            .ui
+            .button(cx, ids!(category_all_button))
+            .clicked(actions)
+        {
+            Some(None)
+        } else {
+            let buttons = [
+                self.ui.button(cx, ids!(category_button_0)),
+                self.ui.button(cx, ids!(category_button_1)),
+                self.ui.button(cx, ids!(category_button_2)),
+                self.ui.button(cx, ids!(category_button_3)),
+                self.ui.button(cx, ids!(category_button_4)),
+                self.ui.button(cx, ids!(category_button_5)),
+                self.ui.button(cx, ids!(category_button_6)),
+            ];
+            buttons
+                .iter()
+                .position(|button| button.clicked(actions))
+                .map(Some)
+        };
+        if let Some(category_index) = category_index {
+            self.selected_category = category_index.and_then(|index| {
+                self.catalogue_categories
+                    .get(index)
+                    .map(|category| category.slug.clone())
+            });
+            self.render_category_buttons(cx);
+            self.request_catalogue_page(cx, 1);
+        }
+
+        if self
+            .ui
+            .button(cx, ids!(topics_previous_button))
+            .clicked(actions)
+            && self.reality_topic_page > 1
+        {
+            self.reality_topic_page -= 1;
+            self.render_topic_page(cx);
+        } else if self
+            .ui
+            .button(cx, ids!(topics_next_button))
+            .clicked(actions)
+        {
+            let pages = self.reality_topics.len().max(1).div_ceil(8) as u32;
+            if self.reality_topic_page < pages {
+                self.reality_topic_page += 1;
+                self.render_topic_page(cx);
+            }
+        }
+
+        if self
+            .ui
+            .button(cx, ids!(concepts_previous_button))
+            .clicked(actions)
+            && self.reality_concept_page > 1
+        {
+            self.request_concept_page(cx, self.reality_concept_page - 1);
+        } else if self
+            .ui
+            .button(cx, ids!(concepts_next_button))
+            .clicked(actions)
+        {
+            let pages = self.reality_concept_total.div_ceil(8) as u32;
+            if self.reality_concept_page < pages {
+                self.request_concept_page(cx, self.reality_concept_page + 1);
+            }
+        }
+
+        let topic_buttons = [
+            self.ui.button(cx, ids!(reality_topic_button_0)),
+            self.ui.button(cx, ids!(reality_topic_button_1)),
+            self.ui.button(cx, ids!(reality_topic_button_2)),
+            self.ui.button(cx, ids!(reality_topic_button_3)),
+            self.ui.button(cx, ids!(reality_topic_button_4)),
+            self.ui.button(cx, ids!(reality_topic_button_5)),
+            self.ui.button(cx, ids!(reality_topic_button_6)),
+            self.ui.button(cx, ids!(reality_topic_button_7)),
+        ];
+        let selected_topic = topic_buttons
+            .iter()
+            .position(|button| button.clicked(actions))
+            .and_then(|slot| {
+                self.reality_topics
+                    .get((self.reality_topic_page as usize - 1) * 8 + slot)
+            })
+            .map(|topic| routes::Route::TopicDetail(topic.slug.clone()));
+
+        let concept_buttons = [
+            self.ui.button(cx, ids!(concept_button_0)),
+            self.ui.button(cx, ids!(concept_button_1)),
+            self.ui.button(cx, ids!(concept_button_2)),
+            self.ui.button(cx, ids!(concept_button_3)),
+            self.ui.button(cx, ids!(concept_button_4)),
+            self.ui.button(cx, ids!(concept_button_5)),
+            self.ui.button(cx, ids!(concept_button_6)),
+            self.ui.button(cx, ids!(concept_button_7)),
+        ];
+        let selected_concept = concept_buttons
+            .iter()
+            .position(|button| button.clicked(actions))
+            .and_then(|index| self.reality_concepts.get(index))
+            .map(|concept| routes::Route::ConceptDetail(concept.slug.clone()));
+
+        let selected_tab = if self.ui.button(cx, ids!(home_button)).clicked(actions) {
+            Some(routes::Tab::Home)
+        } else if self.ui.button(cx, ids!(shop_button)).clicked(actions) {
+            Some(routes::Tab::Shop)
+        } else if self.ui.button(cx, ids!(reality_button)).clicked(actions) {
+            Some(routes::Tab::Reality)
+        } else if self.ui.button(cx, ids!(account_button)).clicked(actions) {
+            Some(routes::Tab::Account)
+        } else {
+            None
+        };
+        if let Some(tab) = selected_tab {
+            self.select_tab(cx, tab);
+        }
+
+        let selected_catalogue_product = super::catalogue::catalogue_card_paths()
+            .iter()
+            .enumerate()
+            .find(|(_, card)| self.ui.button(cx, &card.open).clicked(actions))
+            .and_then(|(index, _)| self.catalogue_products.get(index))
+            .cloned()
+            .map(routes::Route::Product);
+        let selected_home_dress = super::catalogue::home_dress_card_paths()
+            .iter()
+            .enumerate()
+            .find(|(_, card)| self.ui.button(cx, &card.open).clicked(actions))
+            .and_then(|(index, _)| self.home_dress_items.get(index))
+            .map(|product| routes::Route::Product(product.slug.clone()));
+        let selected_related_product = super::catalogue::related_product_card_paths()
+            .iter()
+            .enumerate()
+            .find(|(_, card)| self.ui.button(cx, &card.open).clicked(actions))
+            .and_then(|(index, _)| self.related_products.get(index))
+            .map(|product| routes::Route::Product(product.slug.clone()));
+
+        let next_route = if self.ui.button(cx, ids!(shop_cta)).clicked(actions)
+            || self.ui.button(cx, ids!(search_button)).clicked(actions)
+        {
+            Some(routes::Route::Shop)
+        } else if self
+            .ui
+            .button(cx, ids!(featured_open_button))
+            .clicked(actions)
+        {
+            self.featured_slug.clone().map(routes::Route::Product)
+        } else if let Some(route) = selected_catalogue_product
+            .or(selected_home_dress)
+            .or(selected_related_product)
+        {
+            Some(route)
+        } else if self.ui.button(cx, ids!(bag_button)).clicked(actions) {
+            Some(routes::Route::Checkout)
+        } else if self
+            .ui
+            .button(cx, ids!(all_concepts_button))
+            .clicked(actions)
+        {
+            Some(routes::Route::Concepts)
+        } else {
+            None
+        };
+        if let Some(route) = selected_topic.or(selected_concept).or(next_route) {
+            self.navigate_to(cx, route);
+        }
+
+        if self
+            .ui
+            .button(cx, ids!(product_back_button))
+            .clicked(actions)
+            || self
+                .ui
+                .button(cx, ids!(checkout_back_button))
+                .clicked(actions)
+        {
+            self.back_to_collection(cx);
+        }
+
+        let sizes = [
+            (ids!(product_size_xs), fsociety_api::ProductSize::Xs),
+            (ids!(product_size_s), fsociety_api::ProductSize::S),
+            (ids!(product_size_m), fsociety_api::ProductSize::M),
+            (ids!(product_size_l), fsociety_api::ProductSize::L),
+            (ids!(product_size_xl), fsociety_api::ProductSize::Xl),
+            (ids!(product_size_xxl), fsociety_api::ProductSize::Xxl),
+        ];
+        if let Some((_, selected)) = sizes
+            .iter()
+            .find(|(id, _)| self.ui.button(cx, *id).clicked(actions))
+        {
+            self.selected_product_size = Some(selected.clone());
+            self.product_quantity = 1;
+            self.ui
+                .label(cx, ids!(product_action_status))
+                .set_text(cx, "");
+            self.render_product(cx);
+        }
+        if self
+            .ui
+            .button(cx, ids!(product_quantity_minus))
+            .clicked(actions)
+        {
+            self.product_quantity = self.product_quantity.saturating_sub(1).max(1);
+            self.render_product(cx);
+        } else if self
+            .ui
+            .button(cx, ids!(product_quantity_plus))
+            .clicked(actions)
+        {
+            if let Some(product) = self.current_product.as_ref() {
+                let stock = product.stock;
+                self.product_quantity = self
+                    .product_quantity
+                    .saturating_add(1)
+                    .min(stock.clamp(1, 99));
+                self.render_product(cx);
+            }
+        }
+        if self
+            .ui
+            .button(cx, ids!(product_save_button))
+            .clicked(actions)
+        {
+            if let Some(product) = self.current_product.as_ref() {
+                let item = fsociety_store::WishlistItem {
+                    id: product.id.clone(),
+                    slug: product.slug.clone(),
+                    name: product.name.clone(),
+                    price: product.price.to_string(),
+                    currency: product.currency.clone(),
+                    image: product
+                        .images
+                        .iter()
+                        .min_by_key(|image| image.position)
+                        .map(|image| image.url.clone()),
+                    category_slug: product.category.slug.clone(),
+                    category_name: product.category.name.clone(),
+                };
+                self.persistent_state.wishlist.toggle(item);
+                self.persist_state();
+                self.render_product(cx);
+            }
+        }
+        if self
+            .ui
+            .button(cx, ids!(product_share_button))
+            .clicked(actions)
+        {
+            if let Some(product) = self.current_product.as_ref() {
+                let share_text = format!(
+                    "{} · {} {}\nhttps://fsociety-63.vercel.app/product/{}",
+                    product.name, product.currency, product.price, product.slug,
+                );
+                cx.share_text(&share_text);
+            }
+        }
+        if self
+            .ui
+            .button(cx, ids!(product_add_to_bag_button))
+            .clicked(actions)
+        {
+            self.add_current_product_to_bag(cx);
+        }
+        if self
+            .ui
+            .button(cx, ids!(product_view_bag_button))
+            .clicked(actions)
+        {
+            self.navigate_to(cx, routes::Route::Checkout);
+        }
+        if self.ui.button(cx, ids!(bag_clear_button)).clicked(actions) {
+            self.persistent_state.cart.items.clear();
+            self.persist_state();
+            self.render_bag(cx);
+        }
+        if self
+            .ui
+            .button(cx, ids!(reality_back_button))
+            .clicked(actions)
+            && !self.navigate_back(cx)
+        {
+            self.navigate_to(cx, routes::Route::Reality);
+        }
+        if self
+            .ui
+            .button(cx, ids!(concept_detail_back_button))
+            .clicked(actions)
+            && !self.navigate_back(cx)
+        {
+            self.navigate_to(cx, routes::Route::Concepts);
+        }
+
+        if self.ui.button(cx, ids!(boop_button)).clicked(actions) {
+            self.boop_count += 1;
+            let message = match self.boop_count % 3 {
+                1 => "Hope sends you a little love.",
+                2 => "Hope heard you. Tap again for a surprise.",
+                _ => "Okay, okay — Hope is a little dizzy.",
+            };
+            self.ui.label(cx, ids!(mascot_status)).set_text(cx, message);
+            self.hero_boop_started = None;
+            self.hero_boop_pending = true;
+            self.next_frame = cx.new_next_frame();
+        }
+
+        if self
+            .ui
+            .button(cx, ids!(reality_boop_button))
+            .clicked(actions)
+        {
+            self.reality_boop_count += 1;
+            let message = if self.reality_boop_count.is_multiple_of(3) {
+                "System overheat. Take a breath."
+            } else {
+                "A little more reality, a little less autopilot."
+            };
+            self.ui
+                .label(cx, ids!(reality_mascot_status))
+                .set_text(cx, message);
+            self.reality_boop_started = None;
+            self.reality_boop_pending = true;
+            self.next_frame = cx.new_next_frame();
+        }
+    }
+}

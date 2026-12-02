@@ -1,188 +1,283 @@
-//! Bounded asynchronous image loader. Network access and image decoding stay
-//! off the UI thread; successful files are cached in app-private storage.
+//! Bounded asynchronous image fetcher with a small LRU memory cache and a
+//! capped app-private disk cache. Makepad decodes the returned bytes off the UI
+//! thread and can size the decode to the image widget's measured bounds.
 
-use image::ImageFormat;
+use makepad_widgets::makepad_platform::thread::SignalToUI;
 use std::{
-    collections::{hash_map::DefaultHasher, HashMap},
+    collections::{hash_map::DefaultHasher, HashMap, HashSet},
     fs,
     hash::{Hash, Hasher},
     io::Write,
     path::{Path, PathBuf},
-    sync::{mpsc, Arc, Mutex},
+    sync::{
+        atomic::{AtomicUsize, Ordering},
+        mpsc, Arc, Mutex,
+    },
     thread,
+    time::Duration,
 };
 
-#[derive(Clone, Debug)]
-pub struct DecodedImage {
-    pub width: u32,
-    pub height: u32,
-    /// Row-major, 8-bit RGBA pixels.
-    pub rgba: Arc<[u8]>,
-}
+const WORKER_COUNT: usize = 2;
+const MEMORY_CACHE_BUDGET: usize = 64 * 1024 * 1024;
+const DISK_CACHE_BUDGET: u64 = 128 * 1024 * 1024;
+const MAX_IMAGE_BYTES: u64 = 16 * 1024 * 1024;
 
 #[derive(Debug)]
 pub struct ImageResult {
     pub url: String,
-    pub image: Result<Arc<DecodedImage>, String>,
+    pub bytes: Result<Arc<[u8]>, String>,
 }
 
 struct Request {
     url: String,
 }
 
+struct MemoryEntry {
+    bytes: Arc<[u8]>,
+    last_used: u64,
+}
+
+struct MemoryCache {
+    entries: HashMap<String, MemoryEntry>,
+    used_bytes: usize,
+    budget_bytes: usize,
+    clock: u64,
+}
+
+impl MemoryCache {
+    fn new(budget_bytes: usize) -> Self {
+        Self {
+            entries: HashMap::new(),
+            used_bytes: 0,
+            budget_bytes,
+            clock: 0,
+        }
+    }
+
+    fn get(&mut self, key: &str) -> Option<Arc<[u8]>> {
+        self.clock = self.clock.wrapping_add(1);
+        let entry = self.entries.get_mut(key)?;
+        entry.last_used = self.clock;
+        Some(Arc::clone(&entry.bytes))
+    }
+
+    fn insert(&mut self, key: String, bytes: Arc<[u8]>) {
+        let size = bytes.len();
+        if size > self.budget_bytes {
+            return;
+        }
+        if let Some(removed) = self.entries.remove(&key) {
+            self.used_bytes = self.used_bytes.saturating_sub(removed.bytes.len());
+        }
+        self.clock = self.clock.wrapping_add(1);
+        self.used_bytes = self.used_bytes.saturating_add(size);
+        self.entries.insert(
+            key,
+            MemoryEntry {
+                bytes,
+                last_used: self.clock,
+            },
+        );
+        while self.used_bytes > self.budget_bytes {
+            let Some(oldest) = self
+                .entries
+                .iter()
+                .min_by_key(|(_, entry)| entry.last_used)
+                .map(|(key, _)| key.clone())
+            else {
+                break;
+            };
+            if let Some(removed) = self.entries.remove(&oldest) {
+                self.used_bytes = self.used_bytes.saturating_sub(removed.bytes.len());
+            }
+        }
+    }
+}
+
+#[derive(Default)]
+struct SharedState {
+    memory: Option<MemoryCache>,
+    in_flight: HashSet<String>,
+}
+
 #[derive(Clone)]
 pub struct ImageLoader {
-    requests: mpsc::SyncSender<Request>,
-    memory: Arc<Mutex<HashMap<String, Arc<DecodedImage>>>>,
+    requests: Vec<mpsc::Sender<Request>>,
+    next_worker: Arc<AtomicUsize>,
+    state: Arc<Mutex<SharedState>>,
+    results: mpsc::Sender<ImageResult>,
 }
 
 impl ImageLoader {
-    /// Create a two-worker loader with at most 16 queued requests. `cache_dir`
-    /// must be the app-private Android files directory (or a subdirectory).
+    /// Create two background fetch workers. `cache_dir` must point into the
+    /// app's private cache directory.
     pub fn new(cache_dir: PathBuf) -> (Self, mpsc::Receiver<ImageResult>) {
-        let (request_tx, request_rx) = mpsc::sync_channel::<Request>(16);
-        let (result_tx, result_rx) = mpsc::sync_channel(16);
-        let request_rx = Arc::new(Mutex::new(request_rx));
-        let memory = Arc::new(Mutex::new(HashMap::new()));
-
-        for _ in 0..2 {
-            let requests = Arc::clone(&request_rx);
+        let (result_tx, result_rx) = mpsc::channel();
+        let state = Arc::new(Mutex::new(SharedState {
+            memory: Some(MemoryCache::new(MEMORY_CACHE_BUDGET)),
+            in_flight: HashSet::new(),
+        }));
+        let mut workers = Vec::with_capacity(WORKER_COUNT);
+        for worker_index in 0..WORKER_COUNT {
+            let (request_tx, request_rx) = mpsc::channel();
             let results = result_tx.clone();
             let cache_dir = cache_dir.clone();
-            let memory = Arc::clone(&memory);
+            let state = Arc::clone(&state);
             thread::Builder::new()
-                .name("fsociety-image".to_owned())
-                .spawn(move || worker(requests, results, cache_dir, memory))
+                .name(format!("fsociety-image-{worker_index}"))
+                .spawn(move || worker(request_rx, results, cache_dir, state))
                 .expect("image worker thread creation failed");
+            workers.push(request_tx);
         }
-
-        (Self { requests: request_tx, memory }, result_rx)
+        (
+            Self {
+                requests: workers,
+                next_worker: Arc::new(AtomicUsize::new(0)),
+                state,
+                results: result_tx,
+            },
+            result_rx,
+        )
     }
 
-    /// Queue a URL for fetch/decode. Results arrive on the receiver returned by
-    /// `new`; the caller should drain it from its normal UI event loop.
+    /// Queue a URL once even when several cards request the same image. Cached
+    /// bytes are returned immediately through the result receiver.
     pub fn load(&self, url: impl Into<String>) -> Result<(), String> {
-        self.requests.try_send(Request { url: url.into() }).map_err(|error| match error {
-            mpsc::TrySendError::Full(_) => "image request queue is full".to_owned(),
-            mpsc::TrySendError::Disconnected(_) => "image workers are unavailable".to_owned(),
-        })
+        let url = url.into();
+        let cached = {
+            let mut state = self
+                .state
+                .lock()
+                .map_err(|_| "image cache is unavailable".to_owned())?;
+            if let Some(bytes) = state.memory.as_mut().and_then(|cache| cache.get(&url)) {
+                Some(bytes)
+            } else if !state.in_flight.insert(url.clone()) {
+                return Ok(());
+            } else {
+                None
+            }
+        };
+        if let Some(bytes) = cached {
+            self.publish(ImageResult {
+                url,
+                bytes: Ok(bytes),
+            })?;
+            return Ok(());
+        }
+
+        let index = self.next_worker.fetch_add(1, Ordering::Relaxed) % self.requests.len();
+        if self.requests[index]
+            .send(Request { url: url.clone() })
+            .is_err()
+        {
+            if let Ok(mut state) = self.state.lock() {
+                state.in_flight.remove(&url);
+            }
+            return Err("image workers are unavailable".to_owned());
+        }
+        Ok(())
+    }
+
+    fn publish(&self, result: ImageResult) -> Result<(), String> {
+        self.results
+            .send(result)
+            .map_err(|_| "image event receiver is unavailable".to_owned())?;
+        SignalToUI::set_ui_signal();
+        Ok(())
     }
 }
 
 fn worker(
-    requests: Arc<Mutex<mpsc::Receiver<Request>>>,
-    results: mpsc::SyncSender<ImageResult>,
+    requests: mpsc::Receiver<Request>,
+    results: mpsc::Sender<ImageResult>,
     cache_dir: PathBuf,
-    memory: Arc<Mutex<HashMap<String, Arc<DecodedImage>>>>,
+    state: Arc<Mutex<SharedState>>,
 ) {
-    let client = match reqwest::blocking::Client::builder()
-        .connect_timeout(std::time::Duration::from_secs(10))
-        .timeout(std::time::Duration::from_secs(30))
+    let client = reqwest::blocking::Client::builder()
+        .connect_timeout(Duration::from_secs(4))
+        .timeout(Duration::from_secs(8))
         .build()
-    {
-        Ok(client) => client,
-        Err(error) => {
-            let _ = results.send(ImageResult { url: String::new(), image: Err(error.to_string()) });
-            return;
-        }
-    };
+        .map_err(|error| error.to_string());
 
-    loop {
-        // Hold the receiver mutex only while taking one job; decoding and I/O
-        // can proceed concurrently on the other worker.
-        let request = match requests.lock() {
-            Ok(rx) => match rx.recv() {
-                Ok(request) => request,
-                Err(_) => return,
-            },
-            Err(_) => return,
+    while let Ok(request) = requests.recv() {
+        let result = match &client {
+            Ok(client) => fetch_bytes(client, &request.url, &cache_dir),
+            Err(error) => Err(error.clone()),
         };
-
-        let image = memory
-            .lock()
-            .ok()
-            .and_then(|cache| cache.get(&request.url).cloned())
-            .map(Ok)
-            .unwrap_or_else(|| fetch_decode(&client, &request.url, &cache_dir));
-
-        if let Ok(image) = &image {
-            if let Ok(mut cache) = memory.lock() {
-                if cache.len() >= 48 && !cache.contains_key(&request.url) {
-                    if let Some(oldest) = cache.keys().next().cloned() {
-                        cache.remove(&oldest);
-                    }
+        if let Ok(bytes) = &result {
+            if let Ok(mut state) = state.lock() {
+                if let Some(cache) = state.memory.as_mut() {
+                    cache.insert(request.url.clone(), Arc::clone(bytes));
                 }
-                cache.insert(request.url.clone(), Arc::clone(image));
             }
         }
-        if results.send(ImageResult { url: request.url, image }).is_err() {
+        if let Ok(mut state) = state.lock() {
+            state.in_flight.remove(&request.url);
+        }
+        if results
+            .send(ImageResult {
+                url: request.url,
+                bytes: result,
+            })
+            .is_err()
+        {
             return;
         }
+        SignalToUI::set_ui_signal();
     }
 }
 
-fn fetch_decode(
+fn fetch_bytes(
     client: &reqwest::blocking::Client,
     url: &str,
     cache_dir: &Path,
-) -> Result<Arc<DecodedImage>, String> {
+) -> Result<Arc<[u8]>, String> {
     let path = cache_path(cache_dir, url);
-    if let Ok(bytes) = fs::read(&path) {
-        if let Ok(image) = decode_bytes(&bytes) {
-            return Ok(image);
+    if let Ok(metadata) = fs::metadata(&path) {
+        if metadata.len() <= MAX_IMAGE_BYTES {
+            if let Ok(bytes) = fs::read(&path) {
+                return Ok(Arc::from(bytes));
+            }
         }
         let _ = fs::remove_file(&path);
     }
-    let bytes = match fs::read(&path) {
-        Ok(bytes) => bytes,
-        Err(_) => {
-            let response = client.get(url).send().map_err(|error| error.to_string())?;
-            if !response.status().is_success() {
-                return Err(format!("image request returned HTTP {}", response.status()));
-            }
-            if response.content_length().is_some_and(|length| length > 16 * 1024 * 1024) {
-                return Err("product image exceeds the 16 MiB download limit".to_owned());
-            }
-            let bytes = response.bytes().map_err(|error| error.to_string())?.to_vec();
-            if bytes.len() > 16 * 1024 * 1024 {
-                return Err("product image exceeds the 16 MiB download limit".to_owned());
-            }
-            if let Some(parent) = path.parent() {
-                if fs::create_dir_all(parent).is_ok() {
-                    let temporary = path.with_extension("tmp");
-                    if let Ok(mut file) = fs::File::create(&temporary) {
-                        if file.write_all(&bytes).is_ok()
-                            && file.sync_all().is_ok()
-                        {
-                            if fs::rename(&temporary, &path).is_ok() {
-                                trim_disk_cache(parent, 128);
-                            } else {
-                                let _ = fs::remove_file(temporary);
-                            }
-                        }
-                    }
+
+    let response = client
+        .get(url)
+        .send()
+        .map_err(|error| format!("image request failed: {error}"))?;
+    if !response.status().is_success() {
+        return Err(format!("image server returned HTTP {}", response.status()));
+    }
+    if response
+        .content_length()
+        .is_some_and(|length| length > MAX_IMAGE_BYTES)
+    {
+        return Err("product image exceeds the 16 MiB download limit".to_owned());
+    }
+    let bytes = response
+        .bytes()
+        .map_err(|error| format!("image download could not finish: {error}"))?;
+    if bytes.len() as u64 > MAX_IMAGE_BYTES {
+        return Err("product image exceeds the 16 MiB download limit".to_owned());
+    }
+    let bytes: Arc<[u8]> = Arc::from(bytes.to_vec());
+    if let Some(parent) = path.parent() {
+        if fs::create_dir_all(parent).is_ok() {
+            let temporary = path.with_extension("tmp");
+            if let Ok(mut file) = fs::File::create(&temporary) {
+                if file.write_all(&bytes).is_ok()
+                    && file.sync_all().is_ok()
+                    && fs::rename(&temporary, &path).is_ok()
+                {
+                    trim_disk_cache(parent, DISK_CACHE_BUDGET);
+                } else {
+                    let _ = fs::remove_file(temporary);
                 }
             }
-            bytes
         }
-    };
-
-    decode_bytes(&bytes)
-}
-
-fn decode_bytes(bytes: &[u8]) -> Result<Arc<DecodedImage>, String> {
-    let format = image::guess_format(bytes).map_err(|error| error.to_string())?;
-    if !matches!(format, ImageFormat::Jpeg | ImageFormat::Png | ImageFormat::WebP) {
-        return Err(format!("unsupported product image format: {format:?}"));
     }
-    let bitmap = image::load_from_memory_with_format(bytes, format)
-        .map_err(|error| error.to_string())?
-        .to_rgba8();
-    Ok(Arc::new(DecodedImage {
-        width: bitmap.width(),
-        height: bitmap.height(),
-        rgba: Arc::from(bitmap.into_raw()),
-    }))
+    Ok(bytes)
 }
 
 fn cache_path(root: &Path, url: &str) -> PathBuf {
@@ -191,30 +286,44 @@ fn cache_path(root: &Path, url: &str) -> PathBuf {
     root.join(format!("{:016x}.image", hasher.finish()))
 }
 
-fn trim_disk_cache(root: &Path, keep: usize) {
-    let Ok(entries) = fs::read_dir(root) else { return };
+fn trim_disk_cache(root: &Path, budget_bytes: u64) {
+    let Ok(entries) = fs::read_dir(root) else {
+        return;
+    };
     let mut files: Vec<_> = entries
         .flatten()
         .filter_map(|entry| {
             let path = entry.path();
-            if path.extension().is_none_or(|extension| extension.to_string_lossy() != "image") {
+            if path
+                .extension()
+                .is_none_or(|extension| extension.to_string_lossy() != "image")
+            {
                 return None;
             }
-            let modified = entry.metadata().and_then(|metadata| metadata.modified()).ok()?;
-            Some((path, modified))
+            let metadata = entry.metadata().ok()?;
+            Some((path, metadata.modified().ok()?, metadata.len()))
         })
         .collect();
-    if files.len() <= keep { return; }
-    files.sort_by_key(|(_, modified)| *modified);
-    let excess = files.len().saturating_sub(keep);
-    for (path, _) in files.into_iter().take(excess) {
-        let _ = fs::remove_file(path);
+    let mut total_bytes: u64 = files.iter().map(|(_, _, size)| *size).sum();
+    if total_bytes <= budget_bytes {
+        return;
+    }
+    files.sort_by_key(|(_, modified, _)| *modified);
+    for (path, _, size) in files {
+        if total_bytes <= budget_bytes {
+            break;
+        }
+        if fs::remove_file(path).is_ok() {
+            total_bytes = total_bytes.saturating_sub(size);
+        }
     }
 }
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+    use super::{cache_path, MemoryCache};
+    use std::path::Path;
+    use std::sync::Arc;
 
     #[test]
     fn cache_path_is_stable_and_scoped_to_the_private_directory() {
@@ -226,17 +335,25 @@ mod tests {
     }
 
     #[test]
-    fn decoder_produces_rgba_pixels_off_the_ui_thread() {
-        let bitmap = image::RgbaImage::from_pixel(2, 1, image::Rgba([10, 20, 30, 255]));
-        let mut encoded = std::io::Cursor::new(Vec::new());
-        image::DynamicImage::ImageRgba8(bitmap)
-            .write_to(&mut encoded, ImageFormat::Png)
-            .unwrap();
-        let format = image::guess_format(encoded.get_ref()).unwrap();
-        let decoded = image::load_from_memory_with_format(encoded.get_ref(), format)
-            .unwrap()
-            .to_rgba8();
-        assert_eq!((decoded.width(), decoded.height()), (2, 1));
-        assert_eq!(decoded.as_raw(), &[10, 20, 30, 255, 10, 20, 30, 255]);
+    fn memory_cache_evicts_least_recently_used_bytes_at_its_budget() {
+        let mut cache = MemoryCache::new(8);
+        cache.insert("a".to_owned(), Arc::from([1, 2, 3, 4]));
+        cache.insert("b".to_owned(), Arc::from([5, 6, 7, 8]));
+        assert!(cache.get("a").is_some());
+        cache.insert("c".to_owned(), Arc::from([9, 10, 11, 12]));
+
+        assert!(cache.get("a").is_some());
+        assert!(cache.get("b").is_none());
+        assert!(cache.get("c").is_some());
+        assert!(cache.used_bytes <= cache.budget_bytes);
+    }
+
+    #[test]
+    fn a_single_image_larger_than_the_memory_budget_is_not_cached() {
+        let mut cache = MemoryCache::new(3);
+        cache.insert("large".to_owned(), Arc::from([1, 2, 3, 4]));
+
+        assert!(cache.get("large").is_none());
+        assert_eq!(cache.used_bytes, 0);
     }
 }

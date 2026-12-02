@@ -128,12 +128,22 @@ impl FireflySpec {
         let local = (elapsed - self.delay).max(0.0);
         let iteration = (local / duration).floor() as u64;
         let mut phase = (local % duration) / duration;
-        if iteration % 2 == 1 { phase = 1.0 - phase; }
+        if iteration % 2 == 1 {
+            phase = 1.0 - phase;
+        }
 
         let (from, to, segment_progress) = if phase <= 0.48 {
-            ((0.12, 0.0, 0.0, 0.72), (0.68, 0.55, 0.7, 1.08), phase / 0.48)
+            (
+                (0.12, 0.0, 0.0, 0.72),
+                (0.68, 0.55, 0.7, 1.08),
+                phase / 0.48,
+            )
         } else {
-            ((0.68, 0.55, 0.7, 1.08), (0.28, 1.0, 1.0, 0.84), (phase - 0.48) / 0.52)
+            (
+                (0.68, 0.55, 0.7, 1.08),
+                (0.28, 1.0, 1.0, 0.84),
+                (phase - 0.48) / 0.52,
+            )
         };
         let p = Ease::CssEaseInOut.sample(segment_progress);
         let mix = |a: f32, b: f32| a + (b - a) * p;
@@ -173,7 +183,11 @@ pub struct Tween {
 impl Tween {
     pub fn sample(self, time: f32) -> f32 {
         let p = if self.duration <= 0.0 {
-            if time >= self.start { 1.0 } else { 0.0 }
+            if time >= self.start {
+                1.0
+            } else {
+                0.0
+            }
         } else {
             (time - self.start) / self.duration
         };
@@ -198,7 +212,13 @@ impl Timeline {
             Position::Seconds(seconds) => seconds.max(0.0),
             Position::Relative(offset) => (self.cursor + offset).max(0.0),
         };
-        let tween = Tween { start, duration: duration.max(0.0), from, to, ease };
+        let tween = Tween {
+            start,
+            duration: duration.max(0.0),
+            from,
+            to,
+            ease,
+        };
         self.cursor = self.cursor.max(tween.end());
         self.tweens.push(tween);
         self.tweens.sort_by(|a, b| a.start.total_cmp(&b.start));
@@ -207,7 +227,11 @@ impl Timeline {
     /// Return the latest starting tween's value. Overlapping tweens are retained;
     /// the caller may query a specific track separately when it needs channels.
     pub fn sample(&self, time: f32) -> Option<f32> {
-        self.tweens.iter().rev().find(|tween| time >= tween.start).map(|tween| tween.sample(time))
+        self.tweens
+            .iter()
+            .rev()
+            .find(|tween| time >= tween.start)
+            .map(|tween| tween.sample(time))
     }
 
     pub fn tweens(&self) -> &[Tween] {
@@ -215,7 +239,10 @@ impl Timeline {
     }
 
     pub fn duration(&self) -> f32 {
-        self.tweens.iter().map(|tween| tween.end()).fold(0.0, f32::max)
+        self.tweens
+            .iter()
+            .map(|tween| tween.end())
+            .fold(0.0, f32::max)
     }
 }
 
@@ -249,7 +276,13 @@ pub fn intro_showreel(time: f32, skipped: bool) -> ShowreelFrame {
     for (index, start) in scene_starts.into_iter().enumerate() {
         let incoming = tween(t, start, 0.75, 0.0, 1.0, Ease::Power3Out);
         let outgoing = tween(t, start + 3.2, 0.58, 1.0, 0.0, Ease::Power1Out);
-        let fade = if t < start { 0.0 } else if t < start + 3.2 { incoming } else { outgoing };
+        let fade = if t < start {
+            0.0
+        } else if t < start + 3.2 {
+            incoming
+        } else {
+            outgoing
+        };
         let direction = if index % 2 == 0 { 1.0 } else { -1.0 };
         let image_progress = Ease::Linear.sample((t - start) / 4.0);
         let image_x_percent = if t <= start + 3.2 {
@@ -282,11 +315,22 @@ pub fn intro_showreel(time: f32, skipped: bool) -> ShowreelFrame {
         outro_opacity: outro_progress,
         outro_scale: 0.97 + 0.03 * outro_progress,
     };
-    if skipped { ShowreelFrame { visible: false, ..frame } } else { frame }
+    if skipped {
+        ShowreelFrame {
+            visible: false,
+            ..frame
+        }
+    } else {
+        frame
+    }
 }
 
 fn tween(time: f32, start: f32, duration: f32, from: f32, to: f32, ease: Ease) -> f32 {
-    let progress = if time < start { 0.0 } else { (time - start) / duration };
+    let progress = if time < start {
+        0.0
+    } else {
+        (time - start) / duration
+    };
     from + (to - from) * ease.sample(progress)
 }
 
@@ -380,7 +424,11 @@ mod tests {
 
     #[test]
     fn spring_uses_stiffness_damping_and_mass() {
-        let spring = Spring { stiffness: 380.0, damping: 30.0, mass: 0.5 };
+        let spring = Spring {
+            stiffness: 380.0,
+            damping: 30.0,
+            mass: 0.5,
+        };
         let (x1, v1) = spring.step(0.0, 0.0, 1.0, 1.0 / 60.0);
         let (x2, _) = spring.step(x1, v1, 1.0, 1.0 / 60.0);
         assert!(x1 > 0.0);
@@ -401,31 +449,64 @@ mod tests {
 
     #[test]
     fn touch_tilt_clamps_at_the_web_hero_limits() {
-        assert_eq!(TouchTilt::from_normalized_touch(1.5, -2.0), TouchTilt {
-            rotate_y_degrees: 6.0, rotate_x_degrees: 6.0, text_x: -12.0,
-        });
+        assert_eq!(
+            TouchTilt::from_normalized_touch(1.5, -2.0),
+            TouchTilt {
+                rotate_y_degrees: 6.0,
+                rotate_x_degrees: 6.0,
+                text_x: -12.0,
+            }
+        );
     }
 
     #[test]
     fn firefly_layout_matches_source_and_pause_freezes_the_field() {
         let first = FireflySpec::at(0);
-        assert_eq!(first, FireflySpec {
-            x_percent: 4.0, y_percent: 5.0, drift_x: -32.0, drift_y: -27.0,
-            duration: 13.0, delay: 0.0, size: 2.0, glow: 8.0,
-        });
+        assert_eq!(
+            first,
+            FireflySpec {
+                x_percent: 4.0,
+                y_percent: 5.0,
+                drift_x: -32.0,
+                drift_y: -27.0,
+                duration: 13.0,
+                delay: 0.0,
+                size: 2.0,
+                glow: 8.0,
+            }
+        );
         assert_eq!(firefly_field(2.0, Some(0.0)), firefly_field(0.0, None));
         assert_eq!(firefly_field(0.0, None).len(), 18);
     }
 
     #[test]
     fn diwali_countdown_splits_time_and_clamps_at_expiry() {
-        let now = FixedOffset::east_opt(19_800).unwrap().with_ymd_and_hms(2026, 11, 7, 23, 59, 0).unwrap();
+        let now = FixedOffset::east_opt(19_800)
+            .unwrap()
+            .with_ymd_and_hms(2026, 11, 7, 23, 59, 0)
+            .unwrap();
         let countdown = diwali_countdown("2026-11-08T00:00:00+05:30", now).unwrap();
-        assert_eq!(countdown, Countdown { expired: false, days: 0, hours: 0, minutes: 1, seconds: 0 });
+        assert_eq!(
+            countdown,
+            Countdown {
+                expired: false,
+                days: 0,
+                hours: 0,
+                minutes: 1,
+                seconds: 0
+            }
+        );
         let after = now + chrono::Duration::minutes(2);
-        assert_eq!(diwali_countdown("2026-11-08T00:00:00+05:30", after).unwrap(), Countdown {
-            expired: true, days: 0, hours: 0, minutes: 0, seconds: 0,
-        });
+        assert_eq!(
+            diwali_countdown("2026-11-08T00:00:00+05:30", after).unwrap(),
+            Countdown {
+                expired: true,
+                days: 0,
+                hours: 0,
+                minutes: 0,
+                seconds: 0,
+            }
+        );
         assert!(diwali_countdown("not a date", now).is_none());
     }
 }

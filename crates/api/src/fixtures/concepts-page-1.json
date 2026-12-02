@@ -1,0 +1,22 @@
+{
+  "items": [
+    {
+      "id": "37841fde-89d8-4f7f-8229-b5a5e53ded79",
+      "slug": "adhd",
+      "title": "ADHD",
+      "summary": "A neurodevelopmental condition involving persistent differences in attention regulation, impulse control, and activity level that meaningfully impact daily functioning.",
+      "difficulty": "beginner",
+      "evidence_level": "well_established",
+      "estimated_reading_minutes": 6,
+      "domain": {
+        "id": "bc914480-689d-49e4-b4ab-568ec71bc3d0",
+        "name": "Neurodiversity & Human Differences",
+        "slug": "neurodiversity-and-human-differences",
+        "description": "Evidence-based coverage of neurological and cognitive difference, without treating it as a defect or a superpower."
+      }
+    }
+  ],
+  "total": 144,
+  "page": 1,
+  "page_size": 1
+}
