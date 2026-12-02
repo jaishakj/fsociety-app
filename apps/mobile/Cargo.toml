@@ -11,6 +11,6 @@ fsociety-fx = { path = "../../crates/fx" }
 fsociety-api = { path = "../../crates/api" }
 fsociety-store = { path = "../../crates/store" }
 fsociety-theme = { path = "../../crates/theme" }
-rust_decimal.workspace = true
+rust_decimal = { version = "1.40", features = ["serde"] }
 reqwest = { version = "0.12", default-features = false, features = ["blocking", "rustls-tls"] }
 

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Check Makepad image resource handles and live UI IDs in the mobile app."""
+"""Check mobile resources, UI IDs, inline colors, and wrapper manifest constraints."""
 
 from pathlib import Path
 from collections import Counter
@@ -10,6 +10,7 @@ import sys
 ROOT = Path(__file__).resolve().parents[3]
 SOURCE_ROOT = ROOT / "apps" / "mobile" / "src"
 RESOURCE_ROOT = ROOT / "apps" / "mobile" / "resources"
+MOBILE_MANIFEST = ROOT / "apps" / "mobile" / "Cargo.toml"
 
 
 def main() -> int:
@@ -32,6 +33,11 @@ def main() -> int:
     duplicate_ids = sorted(name for name, count in Counter(ids).items() if count > 1)
     referenced_ids = set(re.findall(r"ids!\((\w+)\)", source))
     unassigned_ids = sorted(referenced_ids - set(ids))
+    manifest = MOBILE_MANIFEST.read_text(encoding="utf-8")
+    workspace_inheritance = re.findall(
+        r"(?m)^\s*[A-Za-z0-9_-]+(?:\.[A-Za-z0-9_-]+)?\s*=\s*(?:true|\{[^}\n]*\bworkspace\s*=\s*true)",
+        manifest,
+    )
 
     if stale:
         print("Use crate_resource(\"self:resources/…\") for bundled Makepad images:", file=sys.stderr)
@@ -53,10 +59,21 @@ def main() -> int:
         print("Referenced live UI ids have no assignment:", file=sys.stderr)
         for name in unassigned_ids:
             print(f"  {name}", file=sys.stderr)
-    if stale or raw_colors or missing or duplicate_ids or unassigned_ids:
+    if workspace_inheritance:
+        print(
+            "Avoid workspace-inherited fields in apps/mobile/Cargo.toml: "
+            "Makepad's generated Android wrapper has its own workspace manifest.",
+            file=sys.stderr,
+        )
+        for field in workspace_inheritance:
+            print(f"  {field.strip()}", file=sys.stderr)
+    if stale or raw_colors or missing or duplicate_ids or unassigned_ids or workspace_inheritance:
         return 1
 
-    print(f"Validated {len(references)} Makepad resources, {len(ids)} unique live UI ids, and no inline colors:")
+    print(
+        f"Validated {len(references)} Makepad resources, {len(ids)} unique live UI ids, "
+        "no inline colors, and no workspace-inherited mobile manifest fields:"
+    )
     for name in references:
         print(f"  apps/mobile/resources/{name}")
     return 0

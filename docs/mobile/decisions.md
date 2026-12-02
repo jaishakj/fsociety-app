@@ -34,3 +34,14 @@ credentials. Prices are retained as decimal strings and totals are recalculated
 with `rust_decimal`. There is no debounce yet; writes happen only after a bag
 or saved-item mutation. Corrupt JSON falls back to an empty state and is covered
 by a store test.
+
+## 2026-12-02: mobile dependencies must not inherit workspace entries
+
+The pinned `cargo-makepad` Android builder creates a standalone wrapper
+manifest from `apps/mobile/Cargo.toml` and appends an empty `[workspace]`; it
+copies only root `[patch.*]` sections, not `[workspace.dependencies]`. Thus
+`rust_decimal.workspace = true` failed during the APK build before compilation.
+The mobile package now declares the same compatible `rust_decimal` version and
+Serde feature directly. The resource/ID checker rejects workspace-inherited
+fields in the mobile manifest to catch this wrapper-specific constraint before
+the Android build step.
