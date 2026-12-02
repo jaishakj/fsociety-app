@@ -14,6 +14,7 @@ pub(in crate::app) struct ProductCardPaths {
     pub card: Vec<LiveId>,
     pub image: Vec<LiveId>,
     pub name: Vec<LiveId>,
+    pub price: Vec<LiveId>,
     pub meta: Vec<LiveId>,
     pub open: Vec<LiveId>,
 }
@@ -30,26 +31,34 @@ fn child_path(parent: &str, child: &str) -> Vec<LiveId> {
     vec![live_id(parent), live_id(child)]
 }
 
+fn stock_summary(stock: u32) -> String {
+    match stock {
+        0 => "SOLD OUT".to_owned(),
+        1..=3 => format!("ONLY {stock} LEFT"),
+        _ => "IN STOCK".to_owned(),
+    }
+}
+
+fn is_details_button_tap(app: &App, cx: &mut Cx, event: &Event, card: &ProductCardPaths) -> bool {
+    if let Hit::FingerUp(up) = event.hits(cx, app.ui.widget(cx, &card.open).area()) {
+        let dx = up.abs.x - up.abs_start.x;
+        let dy = up.abs.y - up.abs_start.y;
+        return up.is_over && !up.cancelled && dx * dx + dy * dy < 144.0;
+    }
+    false
+}
+
 pub(in crate::app) fn catalogue_card_paths() -> Vec<ProductCardPaths> {
     (0..CATALOGUE_CAPACITY)
         .map(|index| {
-            if index < 4 {
-                ProductCardPaths {
-                    card: path(&format!("catalogue_card_{index}")),
-                    image: path(&format!("catalogue_image_{index}")),
-                    name: path(&format!("catalogue_name_{index}")),
-                    meta: path(&format!("catalogue_meta_{index}")),
-                    open: path(&format!("catalogue_open_{index}")),
-                }
-            } else {
-                let parent = format!("catalogue_card_{index}");
-                ProductCardPaths {
-                    card: path(&parent),
-                    image: child_path(&parent, "catalogue_image"),
-                    name: child_path(&parent, "catalogue_name"),
-                    meta: child_path(&parent, "catalogue_meta"),
-                    open: child_path(&parent, "catalogue_open"),
-                }
+            let parent = format!("catalogue_card_{index}");
+            ProductCardPaths {
+                card: path(&parent),
+                image: child_path(&parent, "catalogue_image"),
+                name: child_path(&parent, "catalogue_name"),
+                price: child_path(&parent, "catalogue_price"),
+                meta: child_path(&parent, "catalogue_meta"),
+                open: child_path(&parent, "catalogue_open"),
             }
         })
         .collect()
@@ -63,6 +72,7 @@ pub(in crate::app) fn home_dress_card_paths() -> Vec<ProductCardPaths> {
                 card: path(&parent),
                 image: child_path(&parent, "catalogue_image"),
                 name: child_path(&parent, "catalogue_name"),
+                price: child_path(&parent, "catalogue_price"),
                 meta: child_path(&parent, "catalogue_meta"),
                 open: child_path(&parent, "catalogue_open"),
             }
@@ -78,6 +88,7 @@ pub(in crate::app) fn related_product_card_paths() -> Vec<ProductCardPaths> {
                 card: path(&parent),
                 image: child_path(&parent, "catalogue_image"),
                 name: child_path(&parent, "catalogue_name"),
+                price: child_path(&parent, "catalogue_price"),
                 meta: child_path(&parent, "catalogue_meta"),
                 open: child_path(&parent, "catalogue_open"),
             }
@@ -102,7 +113,13 @@ impl App {
                 if index >= self.catalogue_products.len() {
                     break;
                 }
-                if let Hit::FingerUp(up) = event.hits(cx, self.ui.widget(cx, &card.image).area()) {
+                // The child button has its own action in handle_actions. Let
+                // that route the tap so the whole-card hit cannot push the
+                // same product twice onto the navigation stack.
+                if is_details_button_tap(self, cx, event, card) {
+                    continue;
+                }
+                if let Hit::FingerUp(up) = event.hits(cx, self.ui.widget(cx, &card.card).area()) {
                     let dx = up.abs.x - up.abs_start.x;
                     let dy = up.abs.y - up.abs_start.y;
                     if up.is_over && !up.cancelled && dx * dx + dy * dy < 144.0 {
@@ -119,7 +136,10 @@ impl App {
                 let Some(product) = self.home_dress_items.get(index) else {
                     continue;
                 };
-                if let Hit::FingerUp(up) = event.hits(cx, self.ui.widget(cx, &card.image).area()) {
+                if is_details_button_tap(self, cx, event, card) {
+                    continue;
+                }
+                if let Hit::FingerUp(up) = event.hits(cx, self.ui.widget(cx, &card.card).area()) {
                     let dx = up.abs.x - up.abs_start.x;
                     let dy = up.abs.y - up.abs_start.y;
                     if up.is_over && !up.cancelled && dx * dx + dy * dy < 144.0 {
@@ -133,7 +153,10 @@ impl App {
             let Some(product) = self.related_products.get(index) else {
                 continue;
             };
-            if let Hit::FingerUp(up) = event.hits(cx, self.ui.widget(cx, &card.image).area()) {
+            if is_details_button_tap(self, cx, event, card) {
+                continue;
+            }
+            if let Hit::FingerUp(up) = event.hits(cx, self.ui.widget(cx, &card.card).area()) {
                 let dx = up.abs.x - up.abs_start.x;
                 let dy = up.abs.y - up.abs_start.y;
                 if up.is_over && !up.cancelled && dx * dx + dy * dy < 144.0 {
@@ -184,18 +207,13 @@ impl App {
                 continue;
             };
             self.ui.label(cx, &card.name).set_text(cx, &product.name);
-            let stock = if product.stock == 0 {
-                "SOLD OUT".to_owned()
-            } else {
-                format!("{} IN STOCK", product.stock)
-            };
-            self.ui.label(cx, &card.meta).set_text(
-                cx,
-                &format!(
-                    "{} {}  ·  {}\n{stock}",
-                    product.currency, product.price, product.category.name
-                ),
-            );
+            let stock = stock_summary(product.stock);
+            self.ui
+                .label(cx, &card.price)
+                .set_text(cx, &format!("{} {}", product.currency, product.price));
+            self.ui
+                .label(cx, &card.meta)
+                .set_text(cx, &format!("{}  ·  {stock}", product.category.name));
             let image_url = product
                 .images
                 .iter()
@@ -211,6 +229,16 @@ impl App {
                 .view(cx, row)
                 .set_visible(cx, start < self.catalogue_items.len());
         }
+        let show_initial_skeleton = self.catalogue_items.is_empty()
+            && self.catalogue_loading_page.is_some()
+            && matches!(&self.route, Some(routes::Route::Shop));
+        self.ui
+            .view(cx, ids!(shop_loading_skeleton))
+            .set_visible(cx, show_initial_skeleton);
+        for skeleton_id in [ids!(shop_skeleton_0), ids!(shop_skeleton_1)] {
+            let skeleton = self.ui.widget(cx, skeleton_id);
+            crate::ui::set_fireflies_active(cx, &skeleton, show_initial_skeleton);
+        }
     }
 
     pub(in crate::app) fn render_home_dress_products(&mut self, cx: &mut Cx) {
@@ -223,14 +251,16 @@ impl App {
                 continue;
             };
             self.ui.label(cx, &card.name).set_text(cx, &product.name);
-            let stock = if product.stock == 0 {
-                "SOLD OUT".to_owned()
-            } else {
-                format!("{} IN STOCK", product.stock)
-            };
+            self.ui
+                .label(cx, &card.price)
+                .set_text(cx, &format!("{} {}", product.currency, product.price));
             self.ui.label(cx, &card.meta).set_text(
                 cx,
-                &format!("{} {}  ·  {}", product.currency, product.price, stock),
+                &format!(
+                    "{}  ·  {}",
+                    product.category.name,
+                    stock_summary(product.stock)
+                ),
             );
             let image_url = product
                 .images
@@ -249,6 +279,14 @@ impl App {
                 "Curated from the live FSOCIETY collection."
             },
         );
+        let is_loading = !self.home_dress_loaded;
+        self.ui
+            .view(cx, ids!(home_dress_loading_skeleton))
+            .set_visible(cx, is_loading);
+        for skeleton_id in [ids!(home_dress_skeleton_0), ids!(home_dress_skeleton_1)] {
+            let skeleton = self.ui.widget(cx, skeleton_id);
+            crate::ui::set_fireflies_active(cx, &skeleton, is_loading);
+        }
     }
 
     pub(in crate::app) fn request_home_dress_products(&mut self, cx: &mut Cx) {
@@ -258,6 +296,13 @@ impl App {
         self.ui
             .label(cx, ids!(home_dress_status))
             .set_text(cx, "Loading the latest dresses…");
+        self.ui
+            .view(cx, ids!(home_dress_loading_skeleton))
+            .set_visible(cx, true);
+        for skeleton_id in [ids!(home_dress_skeleton_0), ids!(home_dress_skeleton_1)] {
+            let skeleton = self.ui.widget(cx, skeleton_id);
+            crate::ui::set_fireflies_active(cx, &skeleton, true);
+        }
         if let Some(worker) = self.data.as_ref() {
             if let Err(error) = worker.products(fsociety_api::ProductFilters {
                 page: Some(1),
@@ -269,6 +314,13 @@ impl App {
                 self.ui
                     .label(cx, ids!(home_dress_status))
                     .set_text(cx, &format!("Dress edit unavailable: {error}"));
+                self.ui
+                    .view(cx, ids!(home_dress_loading_skeleton))
+                    .set_visible(cx, false);
+                for skeleton_id in [ids!(home_dress_skeleton_0), ids!(home_dress_skeleton_1)] {
+                    let skeleton = self.ui.widget(cx, skeleton_id);
+                    crate::ui::set_fireflies_active(cx, &skeleton, false);
+                }
             }
         }
     }
@@ -310,6 +362,15 @@ impl App {
             .widget(cx, ids!(catalogue_retry_button))
             .set_visible(cx, false);
         self.catalogue_loading_page = Some(page.max(1));
+        let show_initial_skeleton =
+            self.catalogue_items.is_empty() && matches!(&self.route, Some(routes::Route::Shop));
+        self.ui
+            .view(cx, ids!(shop_loading_skeleton))
+            .set_visible(cx, show_initial_skeleton);
+        for skeleton_id in [ids!(shop_skeleton_0), ids!(shop_skeleton_1)] {
+            let skeleton = self.ui.widget(cx, skeleton_id);
+            crate::ui::set_fireflies_active(cx, &skeleton, show_initial_skeleton);
+        }
         self.ui.label(cx, ids!(product_status)).set_text(
             cx,
             if self.catalogue_items.is_empty() {
@@ -338,6 +399,13 @@ impl App {
                 self.ui
                     .label(cx, ids!(product_status))
                     .set_text(cx, &format!("Catalogue unavailable: {error}"));
+                self.ui
+                    .view(cx, ids!(shop_loading_skeleton))
+                    .set_visible(cx, false);
+                for skeleton_id in [ids!(shop_skeleton_0), ids!(shop_skeleton_1)] {
+                    let skeleton = self.ui.widget(cx, skeleton_id);
+                    crate::ui::set_fireflies_active(cx, &skeleton, false);
+                }
             }
         }
     }
