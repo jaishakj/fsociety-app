@@ -20,7 +20,13 @@ script_mod! {
     let theme_signal_price = #(ScriptValue::from_color(fsociety_theme::SIGNAL_PRICE.to_rgba_u32()))
     let theme_image_surface = #(ScriptValue::from_color(fsociety_theme::IMAGE_SURFACE.to_rgba_u32()))
 
-    let PrimaryButton = set_type_default() do Button{
+    // These are per-instance component templates. Applying set_type_default()
+    // here mutates Makepad's global Button/View defaults and replaces unrelated
+    // controls at runtime, which can leave the app almost entirely blank.
+    let BodyLabel = Label{width: Fill}
+    let FitLabel = Label{width: Fit}
+
+    let PrimaryButton = Button{
         height: 48
         draw_bg +: {
             color: theme_signal
@@ -39,7 +45,7 @@ script_mod! {
         }
     }
 
-    let GhostButton = set_type_default() do Button{
+    let GhostButton = Button{
         height: 48
         draw_bg +: {
             color: theme_panel_raised
@@ -56,29 +62,31 @@ script_mod! {
         }
     }
 
-    let CatalogueCard = set_type_default() do View{
+    let CatalogueCard = View{
         width: Fill
-        height: Fit
+        height: 350
         flow: Down
-        spacing: 7
+        spacing: 4
         View{
             width: Fill
-            height: 210
+            height: 196
+            show_bg: true
             draw_bg.color: theme_image_surface
             draw_bg.border_radius: 12.0
             catalogue_image := Image{
                 width: Fill
                 height: Fill
-                fit: ImageFit.Smallest
+                fit: ImageFit.CropToFill
                 downscale_to_drawn_size: true
             }
         }
-        catalogue_name := Label{text: "" width: Fill draw_text.color: theme_paper draw_text.text_style.font_size: 13}
-        catalogue_meta := Label{text: "" width: Fill draw_text.color: theme_steel draw_text.text_style.font_size: 11}
+        catalogue_name := BodyLabel{text: "" height: 42 draw_text.color: theme_paper draw_text.text_style.font_size: 12}
+        catalogue_price := BodyLabel{text: "" height: 20 draw_text.color: theme_signal_price draw_text.text_style.font_size: 14}
+        catalogue_meta := BodyLabel{text: "" height: 30 draw_text.color: theme_steel draw_text.text_style.font_size: 10}
         catalogue_open := Button{text: "VIEW DETAILS" width: Fill height: 40}
     }
 
-    let ChipButton = set_type_default() do GhostButton{
+    let ChipButton = GhostButton{
         height: 48
         draw_bg +: {border_radius: 18.0}
         animator +: {
@@ -102,7 +110,7 @@ script_mod! {
         }
     }
 
-    let BottomTabButton = set_type_default() do GhostButton{
+    let BottomTabButton = GhostButton{
         height: 48
         draw_bg +: {border_radius: 16.0}
         draw_text +: {
@@ -135,30 +143,45 @@ script_mod! {
     set_type_default() do #(DrawFireflies::script_shader(vm)){
         ..mod.draw.DrawQuad
         time: 0.0
+        shimmer: 0.0
         pixel: fn() {
-            // An inexpensive 6 x 3 field keeps the web scene's eighteen
-            // drifting lights while avoiding a per-particle CPU draw loop.
+            // Eighteen irregular, softly drifting lights keep the ambience
+            // organic instead of reading as a regular dotted grid.
             let uv = self.pos
             let grid = vec2(6.0, 3.0)
             let cell = floor(uv * grid)
             let local = fract(uv * grid)
             let seed = fract(sin(dot(cell, vec2(127.1, 311.7))) * 43758.5453)
-            let phase = self.time * (0.34 + seed * 0.18) + seed * 6.2831853
-            let center = vec2(0.5 + sin(phase) * 0.22, 0.5 + cos(phase * 0.83) * 0.28)
+            let seed_y = fract(sin(dot(cell + vec2(19.0, 7.0), vec2(269.5, 183.3))) * 24634.6345)
+            let phase = self.time * (0.28 + seed * 0.24) + seed_y * 6.2831853
+            let center = vec2(
+                0.18 + seed * 0.64 + sin(phase) * 0.10,
+                0.18 + seed_y * 0.64 + cos(phase * 0.83) * 0.12
+            )
+            let twinkle = 0.38 + 0.62 * (0.5 + 0.5 * sin(self.time * (0.5 + seed_y) + seed * 9.0))
             let aspect = self.rect_size.x / max(self.rect_size.y, 0.001)
             let d = length((local - center) * vec2(aspect * grid.y / grid.x, 1.0))
-            let halo = 1.0 - smoothstep(0.008, 0.09, d)
-            let core = 1.0 - smoothstep(0.0, 0.012, d)
-            let glow = clamp(halo * 0.20 + core * 0.65, 0.0, 0.72)
+            let halo = 1.0 - smoothstep(0.004, 0.13, d)
+            let core = 1.0 - smoothstep(0.0, 0.018, d)
+            let glow = clamp((halo * 0.34 + core * 0.72) * twinkle, 0.0, 0.88)
             // DrawQuad is opaque here, so blend the lights into the page color
             // instead of returning amber RGB with a transparent alpha. The
             // latter paints the whole field as a flat gold rectangle on Android.
-            return vec4(
-                0.043 + glow * 1.30,
-                0.043 + glow * 0.75,
-                0.055 + glow * 0.40,
-                1.0
+            let fireflies = vec3(
+                0.043 + glow * 1.20,
+                0.043 + glow * 0.62,
+                0.055 + glow * 0.30
             )
+            let shimmer_phase = fract(uv.x - self.time * 0.36)
+            let shimmer_band = 1.0 - smoothstep(0.0, 0.24, abs(shimmer_phase - 0.5))
+            let shimmer_light = shimmer_band * 0.10
+            let skeleton = vec3(
+                0.105 + shimmer_light,
+                0.105 + shimmer_light,
+                0.12 + shimmer_light
+            )
+            let color = fireflies * (1.0 - self.shimmer) + skeleton * self.shimmer
+            return vec4(color.x, color.y, color.z, 1.0)
         }
     }
 
@@ -166,7 +189,9 @@ script_mod! {
     let FireflyField = set_type_default() do FireflyFieldBase{
         width: Fill
         height: 104
+        shimmer: 0.0
     }
+
 
     startup() do #(App::script_component(vm)){
         ui: Root{
@@ -193,9 +218,9 @@ script_mod! {
                         Image{
                             width: 26
                             height: 26
-                            src: crate_resource("self:resources/favicon.svg")
+                            src: crate_resource("self:resources/icon_64.png")
                         }
-                        Label{
+                        app_wordmark := FitLabel{
                             text: "FSOCIETY"
                             draw_text.color: theme_paper
                             draw_text.text_style.font_size: 17
@@ -224,17 +249,17 @@ script_mod! {
                             height: Fit
                             flow: Down
                             spacing: 16
-                            page_title := Label{
+                            page_title := BodyLabel{
                                 text: "HOME / NEW COLLECTION"
                                 draw_text.color: theme_signal
                                 draw_text.text_style.font_size: 11
                             }
-                            hero_title := Label{
+                            hero_title := BodyLabel{
                                 text: "HIT HARD."
                                 draw_text.color: theme_paper
                                 draw_text.text_style.font_size: 38
                             }
-                            hero_description := Label{
+                            hero_description := BodyLabel{
                                 text: "Dresses built for the person who refuses to blend in."
                                 draw_text.color: theme_steel
                                 draw_text.text_style.font_size: 15
@@ -245,9 +270,10 @@ script_mod! {
                             flow: Down
                             spacing: 10
                             padding: Inset{top: 18 bottom: 18 left: 16 right: 16}
+                            show_bg: true
                             draw_bg.color: theme_panel
                             draw_bg.border_radius: 20.0
-                            Label{
+                            BodyLabel{
                                 text: "MEET THE FSOCIETY MASCOT"
                                 draw_text.color: theme_signal
                                 draw_text.text_style.font_size: 10
@@ -262,12 +288,18 @@ script_mod! {
                                     src: crate_resource("self:resources/mascot-idle.png")
                                 }
                             }
-                            Label{
+                            hero_boop_hearts := BodyLabel{
+                                text: "♥   ✦   ♥"
+                                visible: false
+                                draw_text.color: theme_signal
+                                draw_text.text_style.font_size: 20
+                            }
+                            BodyLabel{
                                 text: "HOPE / Tap to say hello"
                                 draw_text.color: theme_paper
                                 draw_text.text_style.font_size: 16
                             }
-                            mascot_status := Label{
+                            mascot_status := BodyLabel{
                                 text: "A little love goes a long way."
                                 draw_text.color: theme_steel
                                 draw_text.text_style.font_size: 12
@@ -292,12 +324,12 @@ script_mod! {
                             height: Fit
                             flow: Down
                             spacing: 10
-                            Label{
+                            BodyLabel{
                                 text: "FRESH FROM THE COLLECTION"
                                 draw_text.color: theme_signal
                                 draw_text.text_style.font_size: 10
                             }
-                            Label{
+                            BodyLabel{
                                 text: "New arrivals"
                                 draw_text.color: theme_paper
                                 draw_text.text_style.font_size: 25
@@ -324,9 +356,17 @@ script_mod! {
                                 height: Fit
                                 flow: Down
                                 spacing: 10
-                                Label{text: "THE DRESS EDIT" draw_text.color: theme_signal draw_text.text_style.font_size: 10}
-                                Label{text: "Dresses worth a second look" draw_text.color: theme_paper draw_text.text_style.font_size: 24}
-                                home_dress_status := Label{text: "Finding your next favorite…" draw_text.color: theme_steel draw_text.text_style.font_size: 12}
+                                BodyLabel{text: "THE DRESS EDIT" draw_text.color: theme_signal draw_text.text_style.font_size: 10}
+                                BodyLabel{text: "Dresses worth a second look" draw_text.color: theme_paper draw_text.text_style.font_size: 24}
+                                home_dress_status := BodyLabel{text: "Finding your next favorite…" draw_text.color: theme_steel draw_text.text_style.font_size: 12}
+                            home_dress_loading_skeleton := View{
+                                width: Fill
+                                height: 174
+                                flow: Right
+                                spacing: 10
+                                home_dress_skeleton_0 := FireflyField{width: Fill height: 174 shimmer: 1.0}
+                                home_dress_skeleton_1 := FireflyField{width: Fill height: 174 shimmer: 1.0}
+                            }
                                 View{
                                     width: Fill
                                     height: Fit
@@ -344,10 +384,18 @@ script_mod! {
                                     home_dress_card_3 := CatalogueCard{}
                                 }
                             }
-                            product_status := Label{
+                            product_status := BodyLabel{
                                 text: "Connecting to the FSOCIETY collection…"
                                 draw_text.color: theme_steel
                                 draw_text.text_style.font_size: 13
+                            }
+                            shop_loading_skeleton := View{
+                                width: Fill
+                                height: 174
+                                flow: Right
+                                spacing: 10
+                                shop_skeleton_0 := FireflyField{width: Fill height: 174 shimmer: 1.0}
+                                shop_skeleton_1 := FireflyField{width: Fill height: 174 shimmer: 1.0}
                             }
                             catalogue_retry_button := Button{
                                 text: "RETRY LOADING PIECES"
@@ -359,10 +407,10 @@ script_mod! {
                                 height: Fit
                                 flow: Down
                                 spacing: 7
-                                Label{text: "FILTER BY CATEGORY" draw_text.color: theme_steel draw_text.text_style.font_size: 10}
+                                BodyLabel{text: "FILTER BY CATEGORY" draw_text.color: theme_steel draw_text.text_style.font_size: 10}
                                 View{
                                     width: Fill
-                                    height: 42
+                                    height: 48
                                     flow: Right
                                     spacing: 6
                                     category_all_button := ChipButton{text: "ALL" width: Fill height: 48}
@@ -372,7 +420,7 @@ script_mod! {
                                 }
                                 View{
                                     width: Fill
-                                    height: 42
+                                    height: 48
                                     flow: Right
                                     spacing: 6
                                     category_button_3 := ChipButton{text: "" width: Fill height: 48}
@@ -386,52 +434,16 @@ script_mod! {
                                 height: Fit
                                 flow: Right
                                 spacing: 10
-                                catalogue_card_0 := View{
-                                    width: Fill
-                                    height: Fit
-                                    flow: Down
-                                    spacing: 7
-                                    catalogue_image_0 := Image{width: Fill height: Fit fit: ImageFit.Horizontal downscale_to_drawn_size: true}
-                                    catalogue_name_0 := Label{text: "Loading piece…" width: Fill draw_text.color: theme_paper draw_text.text_style.font_size: 13}
-                                    catalogue_meta_0 := Label{text: "" width: Fill draw_text.color: theme_steel draw_text.text_style.font_size: 11}
-                                    catalogue_open_0 := Button{text: "VIEW DETAILS" width: Fill height: 40}
-                                }
-                                catalogue_card_1 := View{
-                                    width: Fill
-                                    height: Fit
-                                    flow: Down
-                                    spacing: 7
-                                    catalogue_image_1 := Image{width: Fill height: Fit fit: ImageFit.Horizontal downscale_to_drawn_size: true}
-                                    catalogue_name_1 := Label{text: "Loading piece…" width: Fill draw_text.color: theme_paper draw_text.text_style.font_size: 13}
-                                    catalogue_meta_1 := Label{text: "" width: Fill draw_text.color: theme_steel draw_text.text_style.font_size: 11}
-                                    catalogue_open_1 := Button{text: "VIEW DETAILS" width: Fill height: 40}
-                                }
+                                catalogue_card_0 := CatalogueCard{}
+                                catalogue_card_1 := CatalogueCard{}
                             }
                             catalogue_row_2 := View{
                                 width: Fill
                                 height: Fit
                                 flow: Right
                                 spacing: 10
-                                catalogue_card_2 := View{
-                                    width: Fill
-                                    height: Fit
-                                    flow: Down
-                                    spacing: 7
-                                    catalogue_image_2 := Image{width: Fill height: Fit fit: ImageFit.Horizontal downscale_to_drawn_size: true}
-                                    catalogue_name_2 := Label{text: "Loading piece…" width: Fill draw_text.color: theme_paper draw_text.text_style.font_size: 13}
-                                    catalogue_meta_2 := Label{text: "" width: Fill draw_text.color: theme_steel draw_text.text_style.font_size: 11}
-                                    catalogue_open_2 := Button{text: "VIEW DETAILS" width: Fill height: 40}
-                                }
-                                catalogue_card_3 := View{
-                                    width: Fill
-                                    height: Fit
-                                    flow: Down
-                                    spacing: 7
-                                    catalogue_image_3 := Image{width: Fill height: Fit fit: ImageFit.Horizontal downscale_to_drawn_size: true}
-                                    catalogue_name_3 := Label{text: "Loading piece…" width: Fill draw_text.color: theme_paper draw_text.text_style.font_size: 13}
-                                    catalogue_meta_3 := Label{text: "" width: Fill draw_text.color: theme_steel draw_text.text_style.font_size: 11}
-                                    catalogue_open_3 := Button{text: "VIEW DETAILS" width: Fill height: 40}
-                                }
+                                catalogue_card_2 := CatalogueCard{}
+                                catalogue_card_3 := CatalogueCard{}
                             }
                             catalogue_row_3 := View{
                                 width: Fill
@@ -673,7 +685,7 @@ script_mod! {
                                 catalogue_card_62 := CatalogueCard{}
                                 catalogue_card_63 := CatalogueCard{}
                             }
-                            catalogue_page_label := Label{text: "" width: Fill draw_text.color: theme_steel draw_text.text_style.font_size: 11}
+                            catalogue_page_label := BodyLabel{text: "" width: Fill draw_text.color: theme_steel draw_text.text_style.font_size: 11}
                         }
                         }
 
@@ -688,11 +700,12 @@ script_mod! {
                                 flow: Right
                                 spacing: 10
                                 product_back_button := Button{text: "BACK" width: 64 height: 42}
-                                Label{text: "PRODUCT / LIVE CATALOGUE" width: Fill draw_text.color: theme_signal draw_text.text_style.font_size: 11}
+                                BodyLabel{text: "PRODUCT / LIVE CATALOGUE" width: Fill draw_text.color: theme_signal draw_text.text_style.font_size: 11}
                             }
                             product_image_frame := View{
                                 width: Fill
                                 height: Fit
+                                show_bg: true
                                 draw_bg.color: theme_image_surface
                                 product_page_image := Image{
                                     width: Fill
@@ -706,19 +719,19 @@ script_mod! {
                                 height: 78
                                 flow: Right
                                 spacing: 8
-                                product_thumb_frame_0 := View{width: 62 height: 78 draw_bg.color: theme_image_surface draw_bg.border_radius: 4.0 product_thumb_0 := Image{width: Fill height: Fill fit: ImageFit.Smallest downscale_to_drawn_size: true}}
-                                product_thumb_frame_1 := View{width: 62 height: 78 draw_bg.color: theme_image_surface draw_bg.border_radius: 4.0 product_thumb_1 := Image{width: Fill height: Fill fit: ImageFit.Smallest downscale_to_drawn_size: true}}
-                                product_thumb_frame_2 := View{width: 62 height: 78 draw_bg.color: theme_image_surface draw_bg.border_radius: 4.0 product_thumb_2 := Image{width: Fill height: Fill fit: ImageFit.Smallest downscale_to_drawn_size: true}}
-                                product_thumb_frame_3 := View{width: 62 height: 78 draw_bg.color: theme_image_surface draw_bg.border_radius: 4.0 product_thumb_3 := Image{width: Fill height: Fill fit: ImageFit.Smallest downscale_to_drawn_size: true}}
+                                product_thumb_frame_0 := View{width: 62 height: 78 show_bg: true draw_bg.color: theme_image_surface draw_bg.border_radius: 4.0 product_thumb_0 := Image{width: Fill height: Fill fit: ImageFit.Smallest downscale_to_drawn_size: true}}
+                                product_thumb_frame_1 := View{width: 62 height: 78 show_bg: true draw_bg.color: theme_image_surface draw_bg.border_radius: 4.0 product_thumb_1 := Image{width: Fill height: Fill fit: ImageFit.Smallest downscale_to_drawn_size: true}}
+                                product_thumb_frame_2 := View{width: 62 height: 78 show_bg: true draw_bg.color: theme_image_surface draw_bg.border_radius: 4.0 product_thumb_2 := Image{width: Fill height: Fill fit: ImageFit.Smallest downscale_to_drawn_size: true}}
+                                product_thumb_frame_3 := View{width: 62 height: 78 show_bg: true draw_bg.color: theme_image_surface draw_bg.border_radius: 4.0 product_thumb_3 := Image{width: Fill height: Fill fit: ImageFit.Smallest downscale_to_drawn_size: true}}
                             }
-                            product_image_indicator := Label{
+                            product_image_indicator := BodyLabel{
                                 text: "IMAGE 1 / 1 · SWIPE TO EXPLORE"
                                 width: Fill
                                 draw_text.color: theme_steel
                                 draw_text.text_style.font_size: 10
                             }
-                            product_category_label := Label{text: "FSOCIETY COLLECTION" draw_text.color: theme_signal draw_text.text_style.font_size: 10}
-                            product_name_label := Label{
+                            product_category_label := BodyLabel{text: "FSOCIETY COLLECTION" draw_text.color: theme_signal draw_text.text_style.font_size: 10}
+                            product_name_label := BodyLabel{
                                 text: "Select a piece from the catalogue"
                                 width: Fill
                                 draw_text.color: theme_paper
@@ -731,6 +744,7 @@ script_mod! {
                                 spacing: 12
                                 padding: Inset{left: 16 right: 16 top: 10 bottom: 10}
                                 align: Align{y: 0.5}
+                                show_bg: true
                                 draw_bg.color: theme_panel_subtle
                                 draw_bg.border_color: theme_panel_border_soft
                                 draw_bg.border_radius: 14.0
@@ -739,13 +753,13 @@ script_mod! {
                                     height: Fit
                                     flow: Down
                                     spacing: 3
-                                    Label{text: "LIVE PRICE" draw_text.color: theme_steel draw_text.text_style.font_size: 9}
-                                    product_price_label := Label{text: "—" draw_text.color: theme_signal_price draw_text.text_style.font_size: 23}
+                                    BodyLabel{text: "LIVE PRICE" draw_text.color: theme_steel draw_text.text_style.font_size: 9}
+                                    product_price_label := BodyLabel{text: "—" draw_text.color: theme_signal_price draw_text.text_style.font_size: 23}
                                 }
                                 product_save_button := Button{text: "SAVE" width: 76 height: 42}
                                 product_share_button := Button{text: "SHARE" width: 76 height: 42}
                             }
-                            product_description_label := Label{
+                            product_description_label := BodyLabel{
                                 text: ""
                                 width: Fill
                                 draw_text.color: theme_steel
@@ -756,13 +770,13 @@ script_mod! {
                                 height: 38
                                 flow: Right
                                 spacing: 8
-                                product_stock_label := Label{text: "Checking availability…" width: Fill draw_text.color: theme_steel draw_text.text_style.font_size: 12}
-                                product_quantity_label := Label{text: "QTY" draw_text.color: theme_steel draw_text.text_style.font_size: 10}
+                                product_stock_label := BodyLabel{text: "Checking availability…" width: Fill draw_text.color: theme_steel draw_text.text_style.font_size: 12}
+                                product_quantity_label := BodyLabel{text: "QTY" draw_text.color: theme_steel draw_text.text_style.font_size: 10}
                                 product_quantity_minus := Button{text: "-" width: 40 height: 38}
-                                product_quantity_value := Label{text: "1" width: 22 draw_text.color: theme_paper draw_text.text_style.font_size: 14}
+                                product_quantity_value := BodyLabel{text: "1" width: 22 draw_text.color: theme_paper draw_text.text_style.font_size: 14}
                                 product_quantity_plus := Button{text: "+" width: 40 height: 38}
                             }
-                            product_size_heading := Label{text: "CHOOSE A SIZE" draw_text.color: theme_steel draw_text.text_style.font_size: 10}
+                            product_size_heading := BodyLabel{text: "CHOOSE A SIZE" draw_text.color: theme_steel draw_text.text_style.font_size: 10}
                             product_size_row := View{
                                 width: Fill
                                 height: 44
@@ -775,8 +789,8 @@ script_mod! {
                                 product_size_xl := ChipButton{text: "XL" width: Fill height: 42}
                                 product_size_xxl := ChipButton{text: "XXL" width: Fill height: 42}
                             }
-                            product_size_status := Label{text: "" draw_text.color: theme_steel draw_text.text_style.font_size: 11}
-                            product_action_status := Label{text: "" draw_text.color: theme_steel draw_text.text_style.font_size: 11}
+                            product_size_status := BodyLabel{text: "" draw_text.color: theme_steel draw_text.text_style.font_size: 11}
+                            product_action_status := BodyLabel{text: "" draw_text.color: theme_steel draw_text.text_style.font_size: 11}
                             View{
                                 width: Fill
                                 height: 52
@@ -798,8 +812,8 @@ script_mod! {
                                 height: Fit
                                 flow: Down
                                 spacing: 10
-                                Label{text: "YOU MAY ALSO LOVE" draw_text.color: theme_signal draw_text.text_style.font_size: 10}
-                                Label{text: "More pieces to explore" draw_text.color: theme_paper draw_text.text_style.font_size: 22}
+                                BodyLabel{text: "YOU MAY ALSO LOVE" draw_text.color: theme_signal draw_text.text_style.font_size: 10}
+                                BodyLabel{text: "More pieces to explore" draw_text.color: theme_paper draw_text.text_style.font_size: 22}
                                 View{
                                     width: Fill
                                     height: Fit
@@ -817,16 +831,17 @@ script_mod! {
                             flow: Down
                             spacing: 12
                             padding: Inset{top: 24 bottom: 28 left: 18 right: 18}
+                            show_bg: true
                             draw_bg.color: theme_panel
                             draw_bg.border_radius: 20.0
-                            Label{text: "BAG / CHECKOUT" draw_text.color: theme_signal draw_text.text_style.font_size: 11}
-                            bag_heading := Label{text: "Your bag is ready when you are." draw_text.color: theme_paper draw_text.text_style.font_size: 24}
-                            bag_intro := Label{
+                            BodyLabel{text: "BAG / CHECKOUT" draw_text.color: theme_signal draw_text.text_style.font_size: 11}
+                            bag_heading := BodyLabel{text: "Your bag is ready when you are." draw_text.color: theme_paper draw_text.text_style.font_size: 24}
+                            bag_intro := BodyLabel{
                                 text: "Your bag uses current catalogue prices. Checkout and payment are not available in the app yet."
                                 draw_text.color: theme_steel
                                 draw_text.text_style.font_size: 14
                             }
-                            bag_empty_state := Label{text: "Your bag is empty. Add a piece from the collection to get started." draw_text.color: theme_steel draw_text.text_style.font_size: 14}
+                            bag_empty_state := BodyLabel{text: "Your bag is empty. Add a piece from the collection to get started." draw_text.color: theme_steel draw_text.text_style.font_size: 14}
                             bag_items_list := View{
                                 width: Fill
                                 height: Fit
@@ -838,7 +853,7 @@ script_mod! {
                                     flow: Right
                                     spacing: 12
                                     bag_item_image_0 := Image{width: 64 height: 78 fit: ImageFit.Smallest downscale_to_drawn_size: true}
-                                    bag_item_details_0 := Label{text: "" width: Fill draw_text.color: theme_paper draw_text.text_style.font_size: 13}
+                                    bag_item_details_0 := BodyLabel{text: "" width: Fill draw_text.color: theme_paper draw_text.text_style.font_size: 13}
                                 }
                                 bag_item_row_1 := View{
                                     width: Fill
@@ -846,7 +861,7 @@ script_mod! {
                                     flow: Right
                                     spacing: 12
                                     bag_item_image_1 := Image{width: 64 height: 78 fit: ImageFit.Smallest downscale_to_drawn_size: true}
-                                    bag_item_details_1 := Label{text: "" width: Fill draw_text.color: theme_paper draw_text.text_style.font_size: 13}
+                                    bag_item_details_1 := BodyLabel{text: "" width: Fill draw_text.color: theme_paper draw_text.text_style.font_size: 13}
                                 }
                                 bag_item_row_2 := View{
                                     width: Fill
@@ -854,7 +869,7 @@ script_mod! {
                                     flow: Right
                                     spacing: 12
                                     bag_item_image_2 := Image{width: 64 height: 78 fit: ImageFit.Smallest downscale_to_drawn_size: true}
-                                    bag_item_details_2 := Label{text: "" width: Fill draw_text.color: theme_paper draw_text.text_style.font_size: 13}
+                                    bag_item_details_2 := BodyLabel{text: "" width: Fill draw_text.color: theme_paper draw_text.text_style.font_size: 13}
                                 }
                                 bag_item_row_3 := View{
                                     width: Fill
@@ -862,7 +877,7 @@ script_mod! {
                                     flow: Right
                                     spacing: 12
                                     bag_item_image_3 := Image{width: 64 height: 78 fit: ImageFit.Smallest downscale_to_drawn_size: true}
-                                    bag_item_details_3 := Label{text: "" width: Fill draw_text.color: theme_paper draw_text.text_style.font_size: 13}
+                                    bag_item_details_3 := BodyLabel{text: "" width: Fill draw_text.color: theme_paper draw_text.text_style.font_size: 13}
                                 }
                                 bag_item_row_4 := View{
                                     width: Fill
@@ -870,7 +885,7 @@ script_mod! {
                                     flow: Right
                                     spacing: 12
                                     bag_item_image_4 := Image{width: 64 height: 78 fit: ImageFit.Smallest downscale_to_drawn_size: true}
-                                    bag_item_details_4 := Label{text: "" width: Fill draw_text.color: theme_paper draw_text.text_style.font_size: 13}
+                                    bag_item_details_4 := BodyLabel{text: "" width: Fill draw_text.color: theme_paper draw_text.text_style.font_size: 13}
                                 }
                                 bag_item_row_5 := View{
                                     width: Fill
@@ -878,7 +893,7 @@ script_mod! {
                                     flow: Right
                                     spacing: 12
                                     bag_item_image_5 := Image{width: 64 height: 78 fit: ImageFit.Smallest downscale_to_drawn_size: true}
-                                    bag_item_details_5 := Label{text: "" width: Fill draw_text.color: theme_paper draw_text.text_style.font_size: 13}
+                                    bag_item_details_5 := BodyLabel{text: "" width: Fill draw_text.color: theme_paper draw_text.text_style.font_size: 13}
                                 }
                                 bag_item_row_6 := View{
                                     width: Fill
@@ -886,7 +901,7 @@ script_mod! {
                                     flow: Right
                                     spacing: 12
                                     bag_item_image_6 := Image{width: 64 height: 78 fit: ImageFit.Smallest downscale_to_drawn_size: true}
-                                    bag_item_details_6 := Label{text: "" width: Fill draw_text.color: theme_paper draw_text.text_style.font_size: 13}
+                                    bag_item_details_6 := BodyLabel{text: "" width: Fill draw_text.color: theme_paper draw_text.text_style.font_size: 13}
                                 }
                                 bag_item_row_7 := View{
                                     width: Fill
@@ -894,11 +909,11 @@ script_mod! {
                                     flow: Right
                                     spacing: 12
                                     bag_item_image_7 := Image{width: 64 height: 78 fit: ImageFit.Smallest downscale_to_drawn_size: true}
-                                    bag_item_details_7 := Label{text: "" width: Fill draw_text.color: theme_paper draw_text.text_style.font_size: 13}
+                                    bag_item_details_7 := BodyLabel{text: "" width: Fill draw_text.color: theme_paper draw_text.text_style.font_size: 13}
                                 }
                             }
-                            bag_subtotal_label := Label{text: "" draw_text.color: theme_signal_price draw_text.text_style.font_size: 20}
-                            bag_status := Label{text: "" draw_text.color: theme_steel draw_text.text_style.font_size: 12}
+                            bag_subtotal_label := BodyLabel{text: "" draw_text.color: theme_signal_price draw_text.text_style.font_size: 20}
+                            bag_status := BodyLabel{text: "" draw_text.color: theme_steel draw_text.text_style.font_size: 12}
                             View{
                                 width: Fill
                                 height: 48
@@ -915,14 +930,55 @@ script_mod! {
                             flow: Down
                             spacing: 14
                             padding: Inset{top: 24 bottom: 28 left: 18 right: 18}
+                            show_bg: true
                             draw_bg.color: theme_panel
                             draw_bg.border_radius: 20.0
-                            Label{text: "ACCOUNT / YOUR SPACE" draw_text.color: theme_signal draw_text.text_style.font_size: 11}
-                            Label{text: "Your FSOCIETY." draw_text.color: theme_paper draw_text.text_style.font_size: 28}
-                            Label{
-                                text: "Sign-in and profile screens are being connected to the existing customer API."
-                                draw_text.color: theme_steel
-                                draw_text.text_style.font_size: 14
+                            BodyLabel{text: "ACCOUNT / YOUR SPACE" draw_text.color: theme_signal draw_text.text_style.font_size: 11}
+                            BodyLabel{text: "Your FSOCIETY." draw_text.color: theme_paper draw_text.text_style.font_size: 28}
+                            account_greeting := BodyLabel{text: "A little space that's yours." draw_text.color: theme_steel draw_text.text_style.font_size: 14}
+                            BodyLabel{text: "Sign in to keep your profile close on every device." draw_text.color: theme_steel draw_text.text_style.font_size: 14}
+                            account_auth_panel := View{
+                                width: Fill
+                                height: Fit
+                                flow: Down
+                                spacing: 10
+                                account_auth_title := BodyLabel{text: "Welcome back" draw_text.color: theme_paper draw_text.text_style.font_size: 20}
+                                account_display_name_input := TextInput{width: Fill height: 48 empty_text: "Your name"}
+                                account_email_input := TextInput{width: Fill height: 48 empty_text: "Email address"}
+                                account_password_input := TextInput{width: Fill height: 48 empty_text: "Password" is_password: true}
+                                account_auth_status := BodyLabel{text: "Your FSOCIETY website login works here too." draw_text.color: theme_steel draw_text.text_style.font_size: 12}
+                                View{
+                                    width: Fill
+                                    height: 50
+                                    flow: Right
+                                    spacing: 8
+                                    account_submit_button := PrimaryButton{text: "SIGN IN" width: Fill height: 48}
+                                    account_mode_button := GhostButton{text: "CREATE ACCOUNT" width: Fill height: 48}
+                                }
+                            }
+                            account_signed_in_panel := View{
+                                width: Fill
+                                height: Fit
+                                flow: Down
+                                spacing: 10
+                                account_signed_in_label := BodyLabel{text: "Signed in" draw_text.color: theme_paper draw_text.text_style.font_size: 18}
+                                BodyLabel{text: "SHIPPING DETAILS" draw_text.color: theme_signal draw_text.text_style.font_size: 11}
+                                account_phone_input := TextInput{width: Fill height: 48 empty_text: "Phone number"}
+                                account_address_1_input := TextInput{width: Fill height: 48 empty_text: "Address line 1"}
+                                account_address_2_input := TextInput{width: Fill height: 48 empty_text: "Address line 2 (optional)"}
+                                account_city_input := TextInput{width: Fill height: 48 empty_text: "City"}
+                                account_region_input := TextInput{width: Fill height: 48 empty_text: "State or region"}
+                                account_postal_input := TextInput{width: Fill height: 48 empty_text: "Postal code"}
+                                account_country_input := TextInput{width: Fill height: 48 empty_text: "Country"}
+                                account_profile_status := BodyLabel{text: "Save your shipping details to your account." draw_text.color: theme_steel draw_text.text_style.font_size: 12}
+                                View{
+                                    width: Fill
+                                    height: 50
+                                    flow: Right
+                                    spacing: 8
+                                    account_save_profile_button := PrimaryButton{text: "SAVE ADDRESS" width: Fill height: 48}
+                                    account_sign_out_button := GhostButton{text: "SIGN OUT" width: Fill height: 48}
+                                }
                             }
                         }
 
@@ -932,15 +988,16 @@ script_mod! {
                             flow: Down
                             spacing: 10
                             padding: Inset{top: 18 bottom: 18 left: 16 right: 16}
+                            show_bg: true
                             draw_bg.color: theme_panel
                             draw_bg.border_radius: 20.0
-                            Label{
+                            BodyLabel{
                                 text: "REALITY / THE CURIOUS SIDE"
                                 draw_text.color: theme_signal
                                 draw_text.text_style.font_size: 10
                             }
 
-                            Label{
+                            BodyLabel{
                                 text: "Explore how people and the world actually work."
                                 draw_text.color: theme_paper
                                 draw_text.text_style.font_size: 16
@@ -955,9 +1012,15 @@ script_mod! {
                                     src: crate_resource("self:resources/reality-mascot-idle.png")
                                 }
                             }
+                            reality_boop_hearts := BodyLabel{
+                                text: "♥   ✦   ♥"
+                                visible: false
+                                draw_text.color: theme_signal
+                                draw_text.text_style.font_size: 20
+                            }
 
-                            reality_status := Label{text: "Reality topics will appear here." draw_text.color: theme_steel draw_text.text_style.font_size: 12}
-                            reality_mascot_status := Label{
+                            reality_status := BodyLabel{text: "Reality topics will appear here." draw_text.color: theme_steel draw_text.text_style.font_size: 12}
+                            reality_mascot_status := BodyLabel{
                                 text: "The Reality companion is listening."
                                 draw_text.color: theme_steel
                                 draw_text.text_style.font_size: 12
@@ -972,7 +1035,7 @@ script_mod! {
                                 height: Fit
                                 flow: Down
                                 spacing: 8
-                                Label{text: "PICK A TOPIC" draw_text.color: theme_signal draw_text.text_style.font_size: 10}
+                                BodyLabel{text: "PICK A TOPIC" draw_text.color: theme_signal draw_text.text_style.font_size: 10}
                                 reality_topic_button_0 := Button{text: "" width: Fill height: 52}
                                 reality_topic_button_1 := Button{text: "" width: Fill height: 52}
                                 reality_topic_button_2 := Button{text: "" width: Fill height: 52}
@@ -987,7 +1050,7 @@ script_mod! {
                                     flow: Right
                                     spacing: 8
                                     topics_previous_button := Button{text: "PREVIOUS" width: Fill height: 42}
-                                    topics_page_label := Label{text: "PAGE 1" width: Fill draw_text.color: theme_paper draw_text.text_style.font_size: 12}
+                                    topics_page_label := BodyLabel{text: "PAGE 1" width: Fill draw_text.color: theme_paper draw_text.text_style.font_size: 12}
                                     topics_next_button := Button{text: "NEXT" width: Fill height: 42}
                                 }
                                 all_concepts_button := Button{text: "EXPLORE ALL CONCEPTS" width: Fill height: 46}
@@ -997,8 +1060,8 @@ script_mod! {
                                 height: Fit
                                 flow: Down
                                 spacing: 8
-                                reality_topic_heading := Label{text: "TOPIC" draw_text.color: theme_paper draw_text.text_style.font_size: 22}
-                                concept_status := Label{text: "Loading concepts…" draw_text.color: theme_steel draw_text.text_style.font_size: 12}
+                                reality_topic_heading := BodyLabel{text: "TOPIC" draw_text.color: theme_paper draw_text.text_style.font_size: 22}
+                                concept_status := BodyLabel{text: "Loading concepts…" draw_text.color: theme_steel draw_text.text_style.font_size: 12}
                                 concept_button_0 := Button{text: "" width: Fill height: 68}
                                 concept_button_1 := Button{text: "" width: Fill height: 68}
                                 concept_button_2 := Button{text: "" width: Fill height: 68}
@@ -1013,7 +1076,7 @@ script_mod! {
                                     flow: Right
                                     spacing: 8
                                     concepts_previous_button := Button{text: "PREVIOUS" width: Fill height: 42}
-                                    concepts_page_label := Label{text: "PAGE 1" width: Fill draw_text.color: theme_paper draw_text.text_style.font_size: 12}
+                                    concepts_page_label := BodyLabel{text: "PAGE 1" width: Fill draw_text.color: theme_paper draw_text.text_style.font_size: 12}
                                     concepts_next_button := Button{text: "NEXT" width: Fill height: 42}
                                 }
                                 reality_back_button := Button{text: "BACK TO REALITY" width: Fill height: 46}
@@ -1023,11 +1086,25 @@ script_mod! {
                                 height: Fit
                                 flow: Down
                                 spacing: 10
-                                concept_detail_heading := Label{text: "CONCEPT" draw_text.color: theme_paper draw_text.text_style.font_size: 22}
-                                concept_detail_text := Label{text: "Select a concept to read more." draw_text.color: theme_steel draw_text.text_style.font_size: 13}
+                                concept_detail_heading := BodyLabel{text: "CONCEPT" draw_text.color: theme_paper draw_text.text_style.font_size: 22}
+                                concept_detail_text := BodyLabel{text: "Select a concept to read more." draw_text.color: theme_steel draw_text.text_style.font_size: 13}
                                 concept_detail_back_button := Button{text: "BACK TO TOPICS" width: Fill height: 46}
                             }
                         }
+                    }
+
+                    product_sticky_buy_bar := View{
+                        width: Fill
+                        height: 68
+                        flow: Right
+                        spacing: 12
+                        align: Align{y: 0.5}
+                        padding: Inset{left: 16 right: 16 top: 8 bottom: 8}
+                        show_bg: true
+                        draw_bg.color: theme_void
+                        draw_bg.border_color: theme_panel_border
+                        product_sticky_price := BodyLabel{text: "LIVE PRICE · —" draw_text.color: theme_signal_price draw_text.text_style.font_size: 15}
+                        product_sticky_add_button := PrimaryButton{text: "ADD TO BAG" width: 156 height: 48}
                     }
 
                     View{
@@ -1055,6 +1132,8 @@ pub struct DrawFireflies {
     draw_super: DrawQuad,
     #[live]
     time: f32,
+    #[live]
+    shimmer: f32,
 }
 
 #[derive(Script, ScriptHook, Widget)]
@@ -1065,6 +1144,8 @@ pub struct FireflyFieldWidget {
     walk: Walk,
     #[layout]
     layout: Layout,
+    #[live]
+    shimmer: f32,
     #[redraw]
     #[live]
     draw_bg: DrawFireflies,
@@ -1113,6 +1194,7 @@ impl Widget for FireflyFieldWidget {
     fn draw_walk(&mut self, cx: &mut Cx2d, _scope: &mut Scope, walk: Walk) -> DrawStep {
         cx.begin_turtle(walk, self.layout);
         let rect = cx.turtle().rect();
+        self.draw_bg.shimmer = self.shimmer;
         self.draw_bg.draw_abs(cx, rect);
         cx.end_turtle_with_area(&mut self.area);
         DrawStep::done()

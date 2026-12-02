@@ -3,6 +3,7 @@
 use super::App;
 use crate::ids;
 use crate::routes;
+use chrono::Timelike;
 use makepad_widgets::*;
 
 impl App {
@@ -45,6 +46,7 @@ impl App {
     }
 
     pub(in crate::app) fn set_route(&mut self, cx: &mut Cx, route: routes::Route) {
+        self.account_mode_signup = matches!(&route, routes::Route::SignUp);
         if let (Some(current), Some(extent)) = (
             self.route.as_ref(),
             self.ui.view(cx, ids!(catalogue_content)).scroll_extent(),
@@ -90,6 +92,10 @@ impl App {
         };
         self.ui.label(cx, ids!(page_title)).set_text(cx, eyebrow);
         self.ui.label(cx, ids!(hero_title)).set_text(cx, title);
+        self.hero_title_target = title.to_owned();
+        self.ui
+            .label(cx, ids!(account_greeting))
+            .set_text(cx, time_of_day_greeting());
         self.ui
             .label(cx, ids!(hero_description))
             .set_text(cx, description);
@@ -134,6 +140,9 @@ impl App {
             .view(cx, ids!(product_screen))
             .set_visible(cx, matches!(&route, routes::Route::Product(_)));
         self.ui
+            .view(cx, ids!(product_sticky_buy_bar))
+            .set_visible(cx, matches!(&route, routes::Route::Product(_)));
+        self.ui
             .view(cx, ids!(checkout_screen))
             .set_visible(cx, matches!(&route, routes::Route::Checkout));
         self.ui.view(cx, ids!(account_screen)).set_visible(
@@ -145,6 +154,39 @@ impl App {
                     | routes::Route::SignUp
                     | routes::Route::AccountSetup
             ),
+        );
+        self.ui
+            .view(cx, ids!(account_auth_panel))
+            .set_visible(cx, self.account_user.is_none());
+        self.ui
+            .view(cx, ids!(account_signed_in_panel))
+            .set_visible(cx, self.account_user.is_some());
+        self.ui
+            .widget(cx, ids!(account_display_name_input))
+            .set_visible(cx, self.account_mode_signup && self.account_user.is_none());
+        self.ui.label(cx, ids!(account_auth_title)).set_text(
+            cx,
+            if self.account_mode_signup {
+                "Join FSOCIETY"
+            } else {
+                "Welcome back"
+            },
+        );
+        self.ui.button(cx, ids!(account_submit_button)).set_text(
+            cx,
+            if self.account_mode_signup {
+                "CREATE ACCOUNT"
+            } else {
+                "SIGN IN"
+            },
+        );
+        self.ui.button(cx, ids!(account_mode_button)).set_text(
+            cx,
+            if self.account_mode_signup {
+                "I HAVE AN ACCOUNT"
+            } else {
+                "CREATE ACCOUNT"
+            },
         );
         let show_reality_landing = matches!(&route, routes::Route::Reality | routes::Route::Topics);
         let show_reality_concepts = matches!(
@@ -190,6 +232,21 @@ impl App {
         self.hero_boop_started = None;
         self.reality_boop_pending = false;
         self.reality_boop_started = None;
+        self.hero_decrypt_started = None;
+        self.hero_decrypt_pending = matches!(&route, routes::Route::Home | routes::Route::Shop);
+        self.ui
+            .widget(cx, ids!(hero_boop_hearts))
+            .set_visible(cx, false);
+        self.ui
+            .widget(cx, ids!(reality_boop_hearts))
+            .set_visible(cx, false);
+        if self.hero_decrypt_pending {
+            self.ui.label(cx, ids!(hero_title)).set_text(
+                cx,
+                &super::decrypt_hero_text(&self.hero_title_target, 0.0, 0),
+            );
+            self.next_frame = cx.new_next_frame();
+        }
         self.ui
             .image(cx, ids!(hero_mascot_image))
             .set_uniform(cx, live_id!(rotation), &[0.0]);
@@ -216,6 +273,25 @@ impl App {
             &fireflies,
             matches!(&route, routes::Route::Home | routes::Route::Shop),
         );
+        let home_skeleton_visible =
+            matches!(&route, routes::Route::Home) && !self.home_dress_loaded;
+        self.ui
+            .view(cx, ids!(home_dress_loading_skeleton))
+            .set_visible(cx, home_skeleton_visible);
+        for skeleton_id in [ids!(home_dress_skeleton_0), ids!(home_dress_skeleton_1)] {
+            let skeleton = self.ui.widget(cx, skeleton_id);
+            crate::ui::set_fireflies_active(cx, &skeleton, home_skeleton_visible);
+        }
+        let shop_skeleton_visible = matches!(&route, routes::Route::Shop)
+            && self.catalogue_items.is_empty()
+            && self.catalogue_loading_page.is_some();
+        self.ui
+            .view(cx, ids!(shop_loading_skeleton))
+            .set_visible(cx, shop_skeleton_visible);
+        for skeleton_id in [ids!(shop_skeleton_0), ids!(shop_skeleton_1)] {
+            let skeleton = self.ui.widget(cx, skeleton_id);
+            crate::ui::set_fireflies_active(cx, &skeleton, shop_skeleton_visible);
+        }
 
         match route {
             routes::Route::Home => {
@@ -368,5 +444,14 @@ impl App {
             routes::Route::Checkout => self.render_bag(cx),
             _ => {}
         }
+    }
+}
+
+fn time_of_day_greeting() -> &'static str {
+    match chrono::Local::now().hour() {
+        5..=11 => "Good morning. The day is yours.",
+        12..=16 => "Good afternoon. Take your time.",
+        17..=21 => "Good evening. Make it count.",
+        _ => "Still up? Find something worth the night.",
     }
 }

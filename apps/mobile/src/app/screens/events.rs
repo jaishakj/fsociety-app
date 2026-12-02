@@ -26,6 +26,9 @@ impl MatchEvent for App {
         self.render_bag(cx);
         if let Some(worker) = self.data.as_ref() {
             let _ = worker.categories();
+            // Load an existing Android Keystore session so the account and
+            // shipping address are available again after app restarts.
+            let _ = worker.account();
         }
         self.set_route(cx, routes::Route::Home);
     }
@@ -315,6 +318,13 @@ impl MatchEvent for App {
         }
         if self
             .ui
+            .button(cx, ids!(product_sticky_add_button))
+            .clicked(actions)
+        {
+            self.add_current_product_to_bag(cx);
+        }
+        if self
+            .ui
             .button(cx, ids!(product_view_bag_button))
             .clicked(actions)
         {
@@ -324,6 +334,107 @@ impl MatchEvent for App {
             self.persistent_state.cart.items.clear();
             self.persist_state();
             self.render_bag(cx);
+        }
+
+        if self
+            .ui
+            .button(cx, ids!(account_mode_button))
+            .clicked(actions)
+        {
+            let next = if self.account_mode_signup {
+                routes::Route::SignIn
+            } else {
+                routes::Route::SignUp
+            };
+            self.navigate_to(cx, next);
+        }
+        if self
+            .ui
+            .button(cx, ids!(account_submit_button))
+            .clicked(actions)
+        {
+            let email = self
+                .ui
+                .text_input(cx, ids!(account_email_input))
+                .text()
+                .trim()
+                .to_owned();
+            let password = self.ui.text_input(cx, ids!(account_password_input)).text();
+            if email.is_empty() || password.is_empty() {
+                self.ui
+                    .label(cx, ids!(account_auth_status))
+                    .set_text(cx, "Enter your email and password to continue.");
+            } else if let Some(worker) = self.data.as_ref() {
+                self.ui.label(cx, ids!(account_auth_status)).set_text(
+                    cx,
+                    if self.account_mode_signup {
+                        "Creating your account…"
+                    } else {
+                        "Signing you in…"
+                    },
+                );
+                let result = if self.account_mode_signup {
+                    let display_name = self
+                        .ui
+                        .text_input(cx, ids!(account_display_name_input))
+                        .text();
+                    worker.sign_up(fsociety_api::RegisterRequest {
+                        email,
+                        password,
+                        display_name: (!display_name.trim().is_empty())
+                            .then(|| display_name.trim().to_owned()),
+                    })
+                } else {
+                    worker.sign_in(email, password)
+                };
+                if let Err(error) = result {
+                    self.ui
+                        .label(cx, ids!(account_auth_status))
+                        .set_text(cx, &error);
+                }
+            }
+        }
+        if self
+            .ui
+            .button(cx, ids!(account_save_profile_button))
+            .clicked(actions)
+        {
+            let value = |id| self.ui.text_input(cx, id).text().trim().to_owned();
+            let profile = fsociety_api::ShippingProfile {
+                phone_number: value(ids!(account_phone_input)),
+                address_line_1: value(ids!(account_address_1_input)),
+                address_line_2: {
+                    let value = value(ids!(account_address_2_input));
+                    (!value.is_empty()).then_some(value)
+                },
+                city: value(ids!(account_city_input)),
+                state_or_region: value(ids!(account_region_input)),
+                postal_code: value(ids!(account_postal_input)),
+                country: value(ids!(account_country_input)),
+            };
+            if let Some(worker) = self.data.as_ref() {
+                self.ui
+                    .label(cx, ids!(account_profile_status))
+                    .set_text(cx, "Saving your shipping address…");
+                if let Err(error) = worker.save_profile(profile) {
+                    self.ui
+                        .label(cx, ids!(account_profile_status))
+                        .set_text(cx, &error);
+                }
+            }
+        }
+        if self
+            .ui
+            .button(cx, ids!(account_sign_out_button))
+            .clicked(actions)
+        {
+            if let Some(worker) = self.data.as_ref() {
+                if let Err(error) = worker.sign_out() {
+                    self.ui
+                        .label(cx, ids!(account_profile_status))
+                        .set_text(cx, &error);
+                }
+            }
         }
         if self
             .ui

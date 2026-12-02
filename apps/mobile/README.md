@@ -29,11 +29,13 @@ The release APK is built with `bash apps/mobile/scripts/build-android.sh release
 
 ## API and bag behavior
 
-The default base URL is `https://api-fsociety.vercel.app/api/v1`. The API contract snapshot and response fixtures are documented in [api-contract.md](../../docs/mobile/api-contract.md). Product sizes follow the website category rule because the API returns product-level stock and no variants. Bag totals are calculated locally from loaded catalogue prices. The API currently provides no cart persistence, quote, checkout, or payment endpoints.
+The default base URL is `https://api-fsociety.vercel.app/api/v1`. The API contract snapshot and response fixtures are documented in [api-contract.md](../../docs/mobile/api-contract.md). Sign-in and registration use the same customer API as the website, and Android stores session tokens in the Keystore. Shipping details are read from and saved to the shared account profile.
+
+Product sizes follow the website category rule because the API returns product-level stock and no variants. Bag totals, bag items, and saved-product snapshots are currently stored on this device. The API has no cart or wishlist endpoints, so those items do not sync between the web and Android apps yet. Quote, checkout, and payment endpoints are also unavailable.
 
 ## Implementation status
 
-The source contains the FSOCIETY header and icon assets, Home and Shop content, product detail and bag actions, API-fed product/category/topic content, and mascot artwork with basic motion. The bag and saved-product snapshots persist in app-private JSON. This is not full website parity. Account and payment checkout remain incomplete; the website mascots' gaze, blink, ear, and gear behaviors, and other route details still need implementation or device verification. See [the parity checklist](../../docs/mobile/parity.md).
+The source contains the Favicon-derived Android launcher icon, API-backed Home and Shop screens, uniform product cards, product details with a sticky add-to-bag bar, local bag and saved-product state, and API-backed Reality topics. Account sign-in, sign-up, and shipping profile editing use the website's customer API. The native firefly field drives irregular ambient glows and catalogue loading shimmers; Home and Shop titles briefly decrypt on entry, mascot boops show a heart burst, the logo has a five-tap easter egg, and Account gets a local-time greeting. This is not full website parity: search and a browsable wishlist are not implemented; cart and saved products remain device-local; payment is unavailable; haptics are not exposed by the current Makepad Android target; and the website mascots' gaze, blink, ear, and gear behaviors are not ported. Layout and animation still need Android device verification. See [the parity checklist](../../docs/mobile/parity.md).
 
 ## Validation
 
@@ -50,4 +52,4 @@ bash apps/mobile/scripts/build-android.sh debug
 bash apps/mobile/scripts/build-android.sh release
 ```
 
-On 2026-12-02 formatting and the asset checker passed on this checkout. Tests (40 passed) and strict Clippy passed in an isolated copy using the exact pinned Makepad source snapshot. Android APK build, CI, install, and runtime behavior remain **unverified (needs device)**. See [baseline](../../docs/mobile/baseline.md) and [overnight report](../../docs/mobile/overnight-report.md).
+On 2026-12-02, workspace tests passed (41 tests), `cargo check -p fsociety-mobile`, strict workspace Clippy, direct `rustfmt --check`, and Android launcher-resource validation passed. Cargo used the exact pinned Makepad source snapshot from a local cache because this machine could not fetch the git revision; the project manifest was restored afterward. The Windows TCP retry test helper now closes sockets gracefully. Android APK build, installed-device behavior, and visual runtime verification remain **unverified**. See [parity checklist](../../docs/mobile/parity.md), [baseline](../../docs/mobile/baseline.md), and [overnight report](../../docs/mobile/overnight-report.md).

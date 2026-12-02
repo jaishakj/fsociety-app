@@ -90,6 +90,9 @@ impl App {
         self.ui
             .label(cx, ids!(product_price_label))
             .set_text(cx, &format!("{} {}", product.currency, product.price));
+        self.ui
+            .label(cx, ids!(product_sticky_price))
+            .set_text(cx, &format!("{} {}", product.currency, product.price));
         self.ui.label(cx, ids!(product_description_label)).set_text(
             cx,
             product
@@ -117,10 +120,18 @@ impl App {
             .set_disabled(cx, self.product_quantity >= available_stock);
         self.ui
             .widget(cx, ids!(product_add_to_bag_button))
-            .set_disabled(
-                cx,
-                available_stock == 0 || (needs_size && self.selected_product_size.is_none()),
-            );
+            .set_disabled(cx, available_stock == 0);
+        self.ui
+            .widget(cx, ids!(product_sticky_add_button))
+            .set_disabled(cx, available_stock == 0);
+        let add_label = if needs_size && self.selected_product_size.is_none() {
+            "CHOOSE SIZE"
+        } else {
+            "ADD TO BAG"
+        };
+        self.ui
+            .widget(cx, ids!(product_sticky_add_button))
+            .set_text(cx, add_label);
         self.ui
             .widget(cx, ids!(product_view_bag_button))
             .set_disabled(cx, false);
@@ -265,15 +276,17 @@ impl App {
                 continue;
             };
             self.ui.label(cx, &card.name).set_text(cx, &product.name);
-            let stock = if product.stock == 0 {
-                "SOLD OUT"
-            } else {
-                "IN STOCK"
+            let stock = match product.stock {
+                0 => "SOLD OUT".to_owned(),
+                1..=3 => format!("ONLY {} LEFT", product.stock),
+                _ => "IN STOCK".to_owned(),
             };
-            self.ui.label(cx, &card.meta).set_text(
-                cx,
-                &format!("{} {}  ·  {stock}", product.currency, product.price),
-            );
+            self.ui
+                .label(cx, &card.price)
+                .set_text(cx, &format!("{} {}", product.currency, product.price));
+            self.ui
+                .label(cx, &card.meta)
+                .set_text(cx, &format!("{}  ·  {stock}", product.category.name));
             let image_url = product
                 .images
                 .iter()

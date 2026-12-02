@@ -641,7 +641,7 @@ impl SecureTokenStore {
 mod tests {
     use super::*;
     use std::io::{Read, Write};
-    use std::net::{TcpListener, TcpStream};
+    use std::net::{Shutdown, TcpListener, TcpStream};
 
     fn accept_with_deadline(listener: &TcpListener) -> Option<TcpStream> {
         let deadline = Instant::now() + Duration::from_secs(3);
@@ -667,6 +667,12 @@ mod tests {
             body.len()
         );
         stream.write_all(response.as_bytes()).unwrap();
+        // Finish the response with a TCP half-close and let the client close
+        // its side before dropping the socket. A direct drop can produce a
+        // Windows connection reset before reqwest gets to retry the 503.
+        stream.shutdown(Shutdown::Write).unwrap();
+        let mut close = [0; 1];
+        let _ = stream.read(&mut close);
     }
 
     #[test]
