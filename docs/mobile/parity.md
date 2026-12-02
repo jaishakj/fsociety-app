@@ -1,41 +1,34 @@
 # Website to Android parity
 
-This checklist separates assets copied from the website from behaviors that still need implementation or runtime verification. Source references are the public `jaishakj/fsociety` repository, branch `main`.
+This checklist records source coverage separately from runtime verification. The website in `jaishakj/fsociety` is the visual reference; the deployed API contract remains authoritative for backend behavior.
 
-| Area | Current native work | Status / next verification |
+| Area | Current source coverage | Status / next step |
 | --- | --- | --- |
-| Brand and launcher | Website favicon-derived Makepad icon files; native FSOCIETY header | Files are in Makepad's `resources/` bundle; verify launcher appearance on device |
-| Home hero | Native text, collection CTA, original site hero image | References use Makepad `crate_resource("self:resources/…")`; verify image decoding and layout on device |
-| Ambient effects | GPU shader field intended to draw 18 drifting lights | Implemented in source; confirm shader compilation, pause/resume, and frame pacing on device |
-| Hope mascot artwork | Original `mascot-base.png` copied; mobile composite adds eye pupils | Bundled from `resources/`; verify scaling and transparency on device |
-| Hope mascot interaction | Whole-image idle sway and tap-triggered rotation/status text | Partial; original web eye tracking, blinking, and springy ears are not ported |
-| Reality mascot artwork | Original `reality-mascot-base.png` and `reality-gear.png` copied; mobile composite adds pupils and gear | Bundled from `resources/`; verify composition against the source site |
-| Reality mascot interaction | Whole-image idle sway and tap-triggered rotation/status text | Partial; original gaze, blink, and independent gear animation are not ported |
-| Product listing | API-backed product names, descriptions, category, price, stock/sizes on detail, and first product image | Source wired; verify public API reachability, response mapping, image loading, and error state |
-| Categories and Reality topics | API-backed text labels | Source wired; verify response rendering and add dedicated browsing/detail interactions |
-| Product details | Detail route and API request for selected first/latest product | Source wired; no per-product cards/selection grid yet; verify image and detail navigation |
-| Account | Native informational placeholder | Auth forms, saved session display, shipping profile, and sign-out remain |
-| Bag/checkout | Informational route clarifying quote-only behavior | Cart edits, customer cart, quote submission, and quote display remain |
-| Website canvas effects | None of the website's HTML/Canvas component runtime is embedded | Port interactions natively and compare with the live site; no WebView/JavaScript is allowed |
-| APK | Existing workflow builds arm64 debug/release artifacts | Earlier revision passed; current unpushed diff requires a new green workflow and install check |
+| Brand and launcher | Native FSOCIETY header and favicon-derived launcher assets | **unverified (needs device)** — inspect launcher icon on an installed APK |
+| Home | Collection hero, CTA, featured product content, ambient field, Hope artwork | **unverified (needs device)** — check layout, image loading, animation, and idle behavior |
+| Shop | API-backed catalogue text, category controls, product cards and paging | **unverified (needs device)** — exercise categories, long scrolling, and image sizing |
+| Product detail | API-backed image and details, quantity, size, save/share and local bag actions | **unverified (needs device)** — verify gallery, stock behavior, and bag UX |
+| Reality | API-backed topics/concepts and Reality mascot artwork | **unverified (needs device)** — verify scrolling, opening details, and return navigation |
+| Navigation | Per-tab back stacks, tab selection styling, and per-route scroll offsets; product data remains loaded on Back | **unverified (needs device)** — verify Android Back, tab reselect, and scroll restoration; full-screen route transitions are not implemented |
+| Mascots | Original Hope and Reality artwork, with boop-only motion | **unverified (needs device)** — website gaze tracking, blinking, ear springs, and independent gear motion are not ported |
+| Account and checkout | Local bag actions and persistent snapshots; no native account screens or payment | **blocked** — auth UI, shipping gate, line-item controls, and payment are not available |
+| Search and wishlist | Saved-product snapshots persist; no wishlist list or search UI is available | **partially fixed** — verify persistence on device; implement search and a browsable wishlist |
+| API contract | OpenAPI snapshot, documented endpoints, local subtotal, category sizing, and response fixtures | **verified (OpenAPI and fixture tests)** — Android runtime remains unverified |
+| Motion and performance | On-demand boop frames, result wake-up signals, cached/retried reads, and bounded image cache | **unverified (needs device)** — measure frame pacing, redraws, pause/resume, image decode and reduced motion |
+| Android package | GitHub Actions workflow builds arm64 debug and release APKs | **unverified (needs device)** — current workflow has not run for this branch |
 
-## Fixes made after the device screenshots
+## Current validation
 
-- The static UI image URIs pointed at `crate://self/assets/...`, while Makepad packages the mobile crate's `resources/` directory. The image files are now copied into `apps/mobile/resources/`, and the UI resolves them from there.
-- The first resource-path correction still used the wrong handle constructor. The pinned Makepad image examples use `crate_resource("self:resources/…")`; the UI now uses that constructor and the source check rejects the old `dep("crate://…")` form.
-- A previous screen edit accidentally gave the Reality panel the Home mascot's live ID. The screens now have distinct IDs, and the Home mascot is placed in the Home hero; the Reality mascot stays on Reality.
-- The firefly shader returned amber RGB with varying alpha through an opaque quad, which rendered as a solid gold panel on Android. It now outputs the page background color plus the light contribution with opaque alpha.
-- `apps/mobile/scripts/check-assets.py` checks local resource resolution and unique/referenced live UI IDs.
+On 2026-12-02, `cargo fmt --all -- --check` and the asset checker passed on the checkout. Workspace tests (40 total) and strict Clippy passed against an isolated copy of the same Rust source and the exact Makepad revision archive; that copy uses a local path only for Makepad dependency transport. A live Rust client and data-worker probe each decoded two products from the deployed service. The Android screenshot's “API worker unavailable” state did not reproduce on Windows and remains **unverified (needs device)**.
 
-These fixes pass the source-level checks listed in the README, but remain unverified in a new APK until the updated commit is built and installed.
+No APK, physical-device check, screenshot, FPS measurement, idle-redraw measurement, or image-memory measurement was produced. See [baseline](baseline.md), [API contract](api-contract.md), [contrast results](contrast.md), and [overnight report](overnight-report.md).
 
-## Website source assets
+## Website source references
 
-- `apps/web/public/mascot-base.png`
-- `apps/web/public/reality-mascot-base.png`
-- `apps/web/public/reality-gear.png`
-- `apps/web/public/favicon-32.png`, `favicon-48.png`, `apple-touch-icon.png`, and `favicon.ico`
-- `apps/web/src/components/mascot/InteractiveHeroMascot.tsx`
-- `apps/web/src/components/mascot/InteractiveRealityMascot.tsx`
+- Website repository: `jaishakj/fsociety`, `apps/web`
+- Sizing rule: `apps/web/src/lib/productSizing.ts`
+- Mascot components: `apps/web/src/components/mascot/InteractiveHeroMascot.tsx` and `InteractiveRealityMascot.tsx`
+- Firefly and hero motion components in `apps/web/src/components/`
+- App mascot and favicon assets are copied into `apps/mobile/resources/`
 
-Original image files live under `apps/mobile/assets/`; runtime copies referenced by Makepad live under `apps/mobile/resources/`. `python apps/mobile/scripts/check-assets.py` checks that all local `dep(...)` image paths resolve within the bundled resource directory. Do not report the current mascot or storefront as complete until the remaining rows are implemented and the Android runtime is checked.
+No browser runtime is included in the Android app; website interactions must be implemented with native Makepad widgets and Rust effects.

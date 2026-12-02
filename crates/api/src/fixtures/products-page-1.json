@@ -1,0 +1,48 @@
+{
+  "items": [
+    {
+      "id": "8a1c938f-5308-41e6-a59d-7d1992dbb237",
+      "name": "Scarlet Coral Embroidered Tiered Mini Dress",
+      "slug": "Scarlet Coral Embroidered Tiered Mini Dress",
+      "description": " A vibrant scarlet-red mini dress featuring delicate cream coral-branch embroidery, slim adjustable shoulder straps, a fitted bodice, and a beautifully gathered tiered skirt.",
+      "price": "779.00",
+      "currency": "INR",
+      "stock": 30,
+      "status": "published",
+      "category": {
+        "id": "e0e817e7-2fcb-4067-98fb-32ea041a95f2",
+        "name": "Dress",
+        "slug": "dress"
+      },
+      "images": [
+        {
+          "id": "5a73e0f7-ec86-4d47-891f-efe05fafad17",
+          "url": "https://tzvuk75zagyl4rnl.public.blob.vercel-storage.com/products/1020da2f-4573-4159-9ed4-6fe3ce925e6a.png",
+          "alt": "Scarlet Coral Embroidered Tiered Mini Dress",
+          "position": 0
+        },
+        {
+          "id": "6f27b1a7-d5c2-4d02-bbf0-9e9f801b0c51",
+          "url": "https://tzvuk75zagyl4rnl.public.blob.vercel-storage.com/products/eb6819a4-28d8-4bac-b346-9c9359365255.png",
+          "alt": "Scarlet Coral Embroidered Tiered Mini Dress",
+          "position": 1
+        },
+        {
+          "id": "22356a8a-462d-46fe-ad11-3442d5f1d286",
+          "url": "https://tzvuk75zagyl4rnl.public.blob.vercel-storage.com/products/e75bdf8a-5292-4101-842b-45d5141e5fc7.png",
+          "alt": "Scarlet Coral Embroidered Tiered Mini Dress",
+          "position": 2
+        },
+        {
+          "id": "8d82f0ab-1763-4ff2-b2f6-500e52d80f0b",
+          "url": "https://tzvuk75zagyl4rnl.public.blob.vercel-storage.com/products/6b1060bc-d3af-423a-b663-3e0043fbbcea.png",
+          "alt": "Scarlet Coral Embroidered Tiered Mini Dress",
+          "position": 3
+        }
+      ]
+    }
+  ],
+  "total": 45,
+  "page": 1,
+  "page_size": 1
+}

@@ -1,11 +1,29 @@
-# Push the Android build fixes
+# Review and push the overnight branch manually
 
-The initial project is already on `main` at `jaishakj/fsociety-app`. From this checkout, review the workflow, package manifest, generated icons, and notes, then run:
+The local working branch is `codex/quality-overnight`, based on `6597a10`. The working tree contains verified and partial mobile slices. Nothing has been pushed, and `main` was not changed. Git could not create `.git/index.lock` in this environment, so review and commit the changes after Git metadata writes are available.
 
-```sh
-git add crates/api/Cargo.toml docs/mobile/01-toolkit-decision.md PUSH-MANUALLY.md
-git commit -m "fix: enable keyring entry API for Android"
-git push
+Review and commit the accumulated changes:
+
+```powershell
+git status --short --branch
+git diff --check
+git diff --stat
+git add .github/workflows/android.yml Cargo.toml PUSH-MANUALLY.md README.md apps/mobile crates docs/mobile
+git diff --cached --check
+git diff --cached --stat
+git commit -m "fix(mobile): persist saved state and improve navigation"
 ```
 
-The push should start the hosted Rust tests and arm64 debug/release APK builds. If the workflow succeeds, download the `fsociety-android-arm64` artifact from the Actions run.
+Then push the branch for the Android workflow and APK artifacts:
+
+```powershell
+git push -u origin codex/quality-overnight
+```
+
+The workflow should run formatting, Clippy, asset checks, unit tests, dependency audit, and arm64 debug/release APK builds. Download the `fsociety-android-arm64` artifact from a successful run, then install the debug APK:
+
+```sh
+adb install -r apps/mobile/dist/fsociety-debug-arm64.apk
+```
+
+The host-native checks passed, but GitHub Actions, Android builds, and device behavior are **unverified (needs device)**. Do not push this branch directly to `main` until the workflow and device checklist pass.

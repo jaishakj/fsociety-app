@@ -8,16 +8,27 @@ import sys
 
 
 ROOT = Path(__file__).resolve().parents[3]
-SOURCE = ROOT / "apps" / "mobile" / "src" / "main.rs"
+SOURCE_ROOT = ROOT / "apps" / "mobile" / "src"
 RESOURCE_ROOT = ROOT / "apps" / "mobile" / "resources"
 
 
 def main() -> int:
-    source = SOURCE.read_text(encoding="utf-8")
+    source_files = sorted(SOURCE_ROOT.rglob("*.rs"))
+    source = "\n".join(path.read_text(encoding="utf-8") for path in source_files)
     references = sorted(set(re.findall(r'crate_resource\("self:resources/([^\"]+)"\)', source)))
     stale = re.findall(r'(?:dep\("crate://self/(?:assets|resources)/[^\"]+"\)|crate_resource\("self:assets/[^\"]+"\))', source)
+    raw_colors = []
+    for path in source_files:
+        for line_number, line in enumerate(path.read_text(encoding="utf-8").splitlines(), start=1):
+            for color in re.findall(r"#x[0-9a-fA-F]{6,8}\b", line):
+                raw_colors.append(f"{path.relative_to(ROOT)}:{line_number}: {color}")
     missing = [name for name in references if not (RESOURCE_ROOT / name).is_file()]
-    ids = re.findall(r"^\s*(\w+)\s*:=\s*(?:View|Window|Button|Label|Image)", source, re.MULTILINE)
+    # Makepad permits nested widgets on one line (for example
+    # `frame := View{ child := Image{...}}`), so do not anchor this at line
+    # starts. The negative lookbehind avoids matching an identifier suffix.
+    # Custom DSL widgets (for example PrimaryButton and ChipButton) are also
+    # valid live-ID assignments; all Makepad widget constructors are PascalCase.
+    ids = re.findall(r"(?<![\w])([A-Za-z_]\w*)\s*:=\s*[A-Z][A-Za-z0-9_]*\b", source)
     duplicate_ids = sorted(name for name, count in Counter(ids).items() if count > 1)
     referenced_ids = set(re.findall(r"ids!\((\w+)\)", source))
     unassigned_ids = sorted(referenced_ids - set(ids))
@@ -26,6 +37,10 @@ def main() -> int:
         print("Use crate_resource(\"self:resources/…\") for bundled Makepad images:", file=sys.stderr)
         for name in stale:
             print(f"  {name}", file=sys.stderr)
+    if raw_colors:
+        print("Use fsociety-theme tokens instead of inline Makepad colors:", file=sys.stderr)
+        for color in raw_colors:
+            print(f"  {color}", file=sys.stderr)
     if missing:
         print("Referenced Makepad resources are missing:", file=sys.stderr)
         for name in missing:
@@ -38,10 +53,10 @@ def main() -> int:
         print("Referenced live UI ids have no assignment:", file=sys.stderr)
         for name in unassigned_ids:
             print(f"  {name}", file=sys.stderr)
-    if stale or missing or duplicate_ids or unassigned_ids:
+    if stale or raw_colors or missing or duplicate_ids or unassigned_ids:
         return 1
 
-    print(f"Validated {len(references)} Makepad resources and {len(ids)} unique live UI ids:")
+    print(f"Validated {len(references)} Makepad resources, {len(ids)} unique live UI ids, and no inline colors:")
     for name in references:
         print(f"  apps/mobile/resources/{name}")
     return 0

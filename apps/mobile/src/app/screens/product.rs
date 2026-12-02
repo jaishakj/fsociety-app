@@ -1,0 +1,288 @@
+use crate::app::{
+    formatting::{product_sizes_for_category, size_label},
+    App,
+};
+use crate::ids;
+use makepad_widgets::makepad_platform::makepad_live_id::LiveId;
+use makepad_widgets::*;
+use makepad_widgets::{LabelWidgetRefExt, ViewWidgetRefExt};
+
+impl App {
+    pub(in crate::app) fn product_thumbnail_tap(
+        &self,
+        cx: &mut Cx,
+        event: &Event,
+    ) -> Option<usize> {
+        for (index, image_id) in [
+            ids!(product_thumb_0),
+            ids!(product_thumb_1),
+            ids!(product_thumb_2),
+            ids!(product_thumb_3),
+        ]
+        .iter()
+        .enumerate()
+        {
+            let product = self.current_product.as_ref()?;
+            if index >= product.images.len() {
+                continue;
+            }
+            let area = self.ui.widget(cx, *image_id).area();
+            if let Hit::FingerUp(up) = event.hits(cx, area) {
+                let dx = up.abs.x - up.abs_start.x;
+                let dy = up.abs.y - up.abs_start.y;
+                if up.is_over && !up.is_sweep && !up.cancelled && dx * dx + dy * dy < 144.0 {
+                    return Some(index);
+                }
+            }
+        }
+        None
+    }
+
+    pub(in crate::app) fn render_product(&mut self, cx: &mut Cx) {
+        let Some(product) = self.current_product.clone() else {
+            return;
+        };
+        let available_sizes =
+            product_sizes_for_category(&product.category.slug, &product.category.name);
+        let needs_size = !available_sizes.is_empty();
+        if self
+            .selected_product_size
+            .as_ref()
+            .is_some_and(|size| !available_sizes.contains(size))
+        {
+            self.selected_product_size = None;
+        }
+        let available_stock = product.stock;
+        self.product_quantity = self.product_quantity.clamp(1, available_stock.clamp(1, 99));
+
+        self.ui
+            .label(cx, ids!(product_category_label))
+            .set_text(cx, &product.category.name.to_uppercase());
+        self.ui
+            .label(cx, ids!(product_name_label))
+            .set_text(cx, &product.name);
+        self.ui
+            .label(cx, ids!(product_price_label))
+            .set_text(cx, &format!("{} {}", product.currency, product.price));
+        self.ui.label(cx, ids!(product_description_label)).set_text(
+            cx,
+            product
+                .description
+                .as_deref()
+                .filter(|text| !text.trim().is_empty())
+                .unwrap_or("A considered piece from the FSOCIETY collection."),
+        );
+        let stock_text = if available_stock == 0 {
+            "SOLD OUT".to_owned()
+        } else {
+            format!("IN STOCK  ·  {available_stock} AVAILABLE")
+        };
+        self.ui
+            .label(cx, ids!(product_stock_label))
+            .set_text(cx, &stock_text);
+        self.ui
+            .label(cx, ids!(product_quantity_value))
+            .set_text(cx, &self.product_quantity.to_string());
+        self.ui
+            .widget(cx, ids!(product_quantity_minus))
+            .set_disabled(cx, self.product_quantity <= 1);
+        self.ui
+            .widget(cx, ids!(product_quantity_plus))
+            .set_disabled(cx, self.product_quantity >= available_stock);
+        self.ui
+            .widget(cx, ids!(product_add_to_bag_button))
+            .set_disabled(
+                cx,
+                available_stock == 0 || (needs_size && self.selected_product_size.is_none()),
+            );
+        self.ui
+            .widget(cx, ids!(product_view_bag_button))
+            .set_disabled(cx, false);
+
+        let saved = self.persistent_state.wishlist.has(&product.id);
+        self.ui
+            .widget(cx, ids!(product_save_button))
+            .set_text(cx, if saved { "SAVED" } else { "SAVE" });
+        self.ui
+            .widget(cx, ids!(product_save_button))
+            .set_disabled(cx, false);
+        self.ui
+            .widget(cx, ids!(product_share_button))
+            .set_disabled(cx, false);
+        self.ui
+            .widget(cx, ids!(product_size_heading))
+            .set_visible(cx, needs_size);
+        self.ui
+            .view(cx, ids!(product_size_row))
+            .set_visible(cx, needs_size);
+        let sizes = [
+            (fsociety_api::ProductSize::Xs, ids!(product_size_xs)),
+            (fsociety_api::ProductSize::S, ids!(product_size_s)),
+            (fsociety_api::ProductSize::M, ids!(product_size_m)),
+            (fsociety_api::ProductSize::L, ids!(product_size_l)),
+            (fsociety_api::ProductSize::Xl, ids!(product_size_xl)),
+            (fsociety_api::ProductSize::Xxl, ids!(product_size_xxl)),
+        ];
+        for (size, id) in sizes {
+            let available = available_sizes.contains(&size);
+            let selected = self.selected_product_size.as_ref() == Some(&size);
+            let button = self.ui.widget(cx, id);
+            button.set_visible(cx, available);
+            button.set_disabled(cx, !available);
+            button.set_text(cx, size_label(&size));
+            self.ui.button(cx, id).set_open(cx, selected);
+        }
+        let size_status = if !needs_size {
+            "No size selection is needed for this item.".to_owned()
+        } else if let Some(size) = self.selected_product_size.as_ref() {
+            format!(
+                "{} selected · availability tracked by the store.",
+                size_label(size)
+            )
+        } else {
+            "Choose your size to add this piece to the bag.".to_owned()
+        };
+        self.ui
+            .label(cx, ids!(product_size_status))
+            .set_text(cx, &size_status);
+    }
+
+    pub(in crate::app) fn load_product_gallery(&mut self, cx: &mut Cx) {
+        let Some(product) = self.current_product.as_ref() else {
+            return;
+        };
+        let image_urls: Vec<_> = product
+            .images
+            .iter()
+            .map(|image| image.url.clone())
+            .collect();
+        let has_images = !image_urls.is_empty();
+        let selected_image = image_urls.get(self.product_image_index).cloned();
+        self.ui
+            .view(cx, ids!(product_image_frame))
+            .set_visible(cx, has_images);
+        if !has_images {
+            self.ui
+                .label(cx, ids!(product_action_status))
+                .set_text(cx, "Product images are not available yet.");
+        }
+        let frame_ids = [
+            ids!(product_thumb_frame_0),
+            ids!(product_thumb_frame_1),
+            ids!(product_thumb_frame_2),
+            ids!(product_thumb_frame_3),
+        ];
+        let thumb_ids = [
+            ids!(product_thumb_0),
+            ids!(product_thumb_1),
+            ids!(product_thumb_2),
+            ids!(product_thumb_3),
+        ];
+        for index in 0..4 {
+            let Some(url) = image_urls.get(index) else {
+                self.ui.view(cx, frame_ids[index]).set_visible(cx, false);
+                continue;
+            };
+            self.ui.view(cx, frame_ids[index]).set_visible(cx, true);
+            self.queue_image(cx, thumb_ids[index], url);
+        }
+        if let Some(url) = selected_image {
+            self.queue_image(cx, ids!(product_page_image), &url);
+        }
+    }
+
+    pub(in crate::app) fn add_current_product_to_bag(&mut self, cx: &mut Cx) -> bool {
+        let Some(product) = self.current_product.clone() else {
+            self.ui
+                .label(cx, ids!(product_action_status))
+                .set_text(cx, "Product details are still loading.");
+            return false;
+        };
+        if product.stock == 0 {
+            self.ui
+                .label(cx, ids!(product_action_status))
+                .set_text(cx, "This piece is currently sold out.");
+            return false;
+        }
+        let available_sizes =
+            product_sizes_for_category(&product.category.slug, &product.category.name);
+        if !available_sizes.is_empty()
+            && !self
+                .selected_product_size
+                .as_ref()
+                .is_some_and(|size| available_sizes.contains(size))
+        {
+            self.ui
+                .label(cx, ids!(product_action_status))
+                .set_text(cx, "Choose a size first.");
+            return false;
+        }
+        let already_in_bag = self
+            .persistent_state
+            .cart
+            .items
+            .iter()
+            .filter(|item| item.product_id == product.id)
+            .map(|item| item.quantity)
+            .fold(0, u32::saturating_add);
+        if already_in_bag.saturating_add(self.product_quantity) > product.stock {
+            self.ui.label(cx, ids!(product_action_status)).set_text(
+                cx,
+                "Your bag already contains all remaining stock for this item.",
+            );
+            return false;
+        }
+        let price = product.price.to_string();
+        let image = product
+            .images
+            .iter()
+            .min_by_key(|image| image.position)
+            .map(|image| image.url.as_str());
+        let add_product = fsociety_store::AddProduct {
+            id: &product.id,
+            name: &product.name,
+            price: &price,
+            currency: &product.currency,
+            image,
+            category_slug: &product.category.slug,
+            category_name: &product.category.name,
+            apparel: !available_sizes.is_empty(),
+            variants: &[],
+        };
+        let mut cart = self.persistent_state.cart.clone();
+        if let Err(error) = cart.add(
+            add_product,
+            self.product_quantity,
+            self.selected_product_size.as_ref().map(to_store_size),
+        ) {
+            let message = match error {
+                fsociety_store::CartError::InvalidQuantity => "Choose a quantity between 1 and 99.",
+                fsociety_store::CartError::SizeRequired => "Choose a size first.",
+                fsociety_store::CartError::VariantUnavailable => "That size is unavailable.",
+                fsociety_store::CartError::InsufficientStock => "There is not enough stock.",
+            };
+            self.ui
+                .label(cx, ids!(product_action_status))
+                .set_text(cx, message);
+            return false;
+        }
+        self.persistent_state.cart = cart;
+        self.persist_state();
+        self.ui
+            .label(cx, ids!(product_action_status))
+            .set_text(cx, "Added to your bag.");
+        self.render_bag(cx);
+        true
+    }
+}
+
+fn to_store_size(size: &fsociety_api::ProductSize) -> fsociety_store::ProductSize {
+    match size {
+        fsociety_api::ProductSize::Xs => fsociety_store::ProductSize::Xs,
+        fsociety_api::ProductSize::S => fsociety_store::ProductSize::S,
+        fsociety_api::ProductSize::M => fsociety_store::ProductSize::M,
+        fsociety_api::ProductSize::L => fsociety_store::ProductSize::L,
+        fsociety_api::ProductSize::Xl => fsociety_store::ProductSize::Xl,
+        fsociety_api::ProductSize::Xxl => fsociety_store::ProductSize::Xxl,
+    }
+}

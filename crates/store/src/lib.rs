@@ -61,7 +61,12 @@ pub struct AddProduct<'a> {
 }
 
 impl Cart {
-    pub fn add(&mut self, product: AddProduct<'_>, quantity: u32, size: Option<ProductSize>) -> Result<(), CartError> {
+    pub fn add(
+        &mut self,
+        product: AddProduct<'_>,
+        quantity: u32,
+        size: Option<ProductSize>,
+    ) -> Result<(), CartError> {
         if !(1..=99).contains(&quantity) {
             return Err(CartError::InvalidQuantity);
         }
@@ -70,22 +75,32 @@ impl Cart {
         }
         if let Some(size) = &size {
             if !product.variants.is_empty() {
-                let Some(variant) = product.variants.iter().find(|variant| &variant.size == size) else {
+                let Some(variant) = product
+                    .variants
+                    .iter()
+                    .find(|variant| &variant.size == size)
+                else {
                     return Err(CartError::VariantUnavailable);
                 };
                 if !variant.active {
                     return Err(CartError::VariantUnavailable);
                 }
-                let existing = self.items.iter()
+                let existing = self
+                    .items
+                    .iter()
                     .find(|item| item.product_id == product.id && item.size.as_ref() == Some(size))
-                    .map(|item| item.quantity).unwrap_or(0);
+                    .map(|item| item.quantity)
+                    .unwrap_or(0);
                 if existing + quantity > variant.stock {
                     return Err(CartError::InsufficientStock);
                 }
             }
         }
 
-        let line_id = size.as_ref().map(|s| format!("{}:{}", product.id, size_key(s))).unwrap_or_else(|| product.id.to_owned());
+        let line_id = size
+            .as_ref()
+            .map(|s| format!("{}:{}", product.id, size_key(s)))
+            .unwrap_or_else(|| product.id.to_owned());
         if let Some(item) = self.items.iter_mut().find(|item| item.id == line_id) {
             item.quantity += quantity;
         } else {
@@ -166,20 +181,39 @@ impl Wishlist {
 
 /// The web search store persists only whether the modal is open; the query is
 /// modal-local state and is intentionally not saved across app launches.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct SearchState {
     pub is_open: bool,
 }
 
+/// User-owned data saved together so a restart cannot restore only part of a
+/// bag or wishlist update.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct PersistentState {
+    pub cart: Cart,
+    pub wishlist: Wishlist,
+    pub search: SearchState,
+}
+
 impl SearchState {
-    pub fn open(&mut self) { self.is_open = true; }
-    pub fn close(&mut self) { self.is_open = false; }
-    pub fn toggle(&mut self) { self.is_open = !self.is_open; }
+    pub fn open(&mut self) {
+        self.is_open = true;
+    }
+    pub fn close(&mut self) {
+        self.is_open = false;
+    }
+    pub fn toggle(&mut self) {
+        self.is_open = !self.is_open;
+    }
 }
 
 /// File-backed app-private state. The caller supplies Android's private files path.
 pub fn load_json<T: for<'de> Deserialize<'de> + Default>(path: &std::path::Path) -> T {
-    std::fs::read(path).ok().and_then(|bytes| serde_json::from_slice(&bytes).ok()).unwrap_or_default()
+    std::fs::read(path)
+        .ok()
+        .and_then(|bytes| serde_json::from_slice(&bytes).ok())
+        .unwrap_or_default()
 }
 
 pub fn save_json<T: Serialize>(path: &std::path::Path, value: &T) -> std::io::Result<()> {
@@ -195,22 +229,42 @@ pub fn save_json<T: Serialize>(path: &std::path::Path, value: &T) -> std::io::Re
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::sync::atomic::{AtomicU64, Ordering};
+
+    static TEMP_FILE_ID: AtomicU64 = AtomicU64::new(0);
 
     fn product<'a>(variants: &'a [VariantAvailability]) -> AddProduct<'a> {
         AddProduct {
-            id: "p1", name: "Dress", price: "4500.00", currency: "INR",
-            image: None, category_slug: "dresses", category_name: "Dresses",
-            apparel: true, variants,
+            id: "p1",
+            name: "Dress",
+            price: "4500.00",
+            currency: "INR",
+            image: None,
+            category_slug: "dresses",
+            category_name: "Dresses",
+            apparel: true,
+            variants,
         }
     }
 
     #[test]
     fn apparel_requires_size_and_checks_variant_stock() {
         let mut cart = Cart::default();
-        assert_eq!(cart.add(product(&[]), 1, None), Err(CartError::SizeRequired));
-        let variants = [VariantAvailability { size: ProductSize::M, active: true, stock: 2 }];
-        cart.add(product(&variants), 2, Some(ProductSize::M)).unwrap();
-        assert_eq!(cart.add(product(&variants), 1, Some(ProductSize::M)), Err(CartError::InsufficientStock));
+        assert_eq!(
+            cart.add(product(&[]), 1, None),
+            Err(CartError::SizeRequired)
+        );
+        let variants = [VariantAvailability {
+            size: ProductSize::M,
+            active: true,
+            stock: 2,
+        }];
+        cart.add(product(&variants), 2, Some(ProductSize::M))
+            .unwrap();
+        assert_eq!(
+            cart.add(product(&variants), 1, Some(ProductSize::M)),
+            Err(CartError::InsufficientStock)
+        );
         assert_eq!(cart.total_count(), 2);
     }
 
@@ -228,9 +282,14 @@ mod tests {
     #[test]
     fn wishlist_toggles_snapshots() {
         let item = WishlistItem {
-            id: "p1".into(), slug: "dress".into(), name: "Dress".into(),
-            price: "1".into(), currency: "INR".into(), image: None,
-            category_slug: "dresses".into(), category_name: "Dresses".into(),
+            id: "p1".into(),
+            slug: "dress".into(),
+            name: "Dress".into(),
+            price: "1".into(),
+            currency: "INR".into(),
+            image: None,
+            category_slug: "dresses".into(),
+            category_name: "Dresses".into(),
         };
         let mut wishlist = Wishlist::default();
         wishlist.toggle(item.clone());
@@ -247,5 +306,29 @@ mod tests {
         assert!(search.is_open);
         search.toggle();
         assert!(!search.is_open);
+    }
+
+    #[test]
+    fn persistent_state_round_trips_and_recovers_from_corrupt_json() {
+        let path = std::env::temp_dir().join(format!(
+            "fsociety-store-{}-{}.json",
+            std::process::id(),
+            TEMP_FILE_ID.fetch_add(1, Ordering::Relaxed)
+        ));
+        std::fs::write(&path, b"not valid json").unwrap();
+        assert_eq!(
+            load_json::<PersistentState>(&path),
+            PersistentState::default()
+        );
+
+        let mut state = PersistentState::default();
+        state
+            .cart
+            .add(product(&[]), 2, Some(ProductSize::M))
+            .unwrap();
+        state.search.open();
+        save_json(&path, &state).unwrap();
+        assert_eq!(load_json::<PersistentState>(&path), state);
+        std::fs::remove_file(path).unwrap();
     }
 }

@@ -1,0 +1,33 @@
+{
+  "id": "37841fde-89d8-4f7f-8229-b5a5e53ded79",
+  "slug": "adhd",
+  "title": "ADHD",
+  "summary": "A neurodevelopmental condition involving persistent differences in attention regulation, impulse control, and activity level that meaningfully impact daily functioning.",
+  "domain": {
+    "id": "bc914480-689d-49e4-b4ab-568ec71bc3d0",
+    "name": "Neurodiversity & Human Differences",
+    "slug": "neurodiversity-and-human-differences",
+    "description": "Evidence-based coverage of neurological and cognitive difference, without treating it as a defect or a superpower."
+  },
+  "difficulty": "beginner",
+  "evidence_level": "well_established",
+  "estimated_reading_minutes": 6,
+  "status": "published",
+  "sections": [
+    {
+      "type": "definition",
+      "title": "What it is",
+      "content": "ADHD reflects measurable differences in brain networks related to attention and executive function, not simply a matter of willpower or discipline."
+    },
+    {
+      "type": "why-it-matters",
+      "title": "Why it matters",
+      "content": "Evidence-based strategies, environmental supports, and for many people medication, have been shown in research to meaningfully help manage its challenges."
+    }
+  ],
+  "tags": [
+    "adhd",
+    "neurodivergence"
+  ],
+  "sources": []
+}

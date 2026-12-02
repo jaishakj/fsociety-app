@@ -3,15 +3,76 @@
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Rgb(pub u8, pub u8, pub u8);
 
+impl Rgb {
+    /// Packs this opaque RGB token in Makepad's `RRGGBBAA` color format.
+    pub const fn to_rgba_u32(self) -> u32 {
+        ((self.0 as u32) << 24) | ((self.1 as u32) << 16) | ((self.2 as u32) << 8) | 0xff
+    }
+
+    pub fn contrast_ratio(self, other: Self) -> f32 {
+        let luminance = |rgb: Self| {
+            let linear = |channel: u8| {
+                let value = f32::from(channel) / 255.0;
+                if value <= 0.04045 {
+                    value / 12.92
+                } else {
+                    ((value + 0.055) / 1.055).powf(2.4)
+                }
+            };
+            0.2126 * linear(rgb.0) + 0.7152 * linear(rgb.1) + 0.0722 * linear(rgb.2)
+        };
+        let first = luminance(self);
+        let second = luminance(other);
+        (first.max(second) + 0.05) / (first.min(second) + 0.05)
+    }
+}
+
 pub const VOID: Rgb = Rgb(0x0b, 0x0b, 0x0e);
 pub const PANEL: Rgb = Rgb(0x17, 0x18, 0x1c);
 pub const PAPER: Rgb = Rgb(0xed, 0xed, 0xe8);
 pub const STEEL: Rgb = Rgb(0x9d, 0xa3, 0xb4);
 pub const SIGNAL: Rgb = Rgb(0xff, 0x2e, 0x43);
 pub const SIGNAL_DIM: Rgb = Rgb(0x7a, 0x14, 0x20);
+pub const PANEL_SUBTLE: Rgb = Rgb(0x1b, 0x1c, 0x21);
+pub const PANEL_RAISED: Rgb = Rgb(0x24, 0x25, 0x2a);
+pub const PANEL_HOVER: Rgb = Rgb(0x30, 0x31, 0x37);
+pub const PANEL_BORDER_SOFT: Rgb = Rgb(0x38, 0x39, 0x41);
+pub const PANEL_BORDER: Rgb = Rgb(0x41, 0x42, 0x49);
+pub const SIGNAL_PRESSED: Rgb = Rgb(0x9f, 0x1f, 0x2e);
+pub const SIGNAL_HOVER: Rgb = Rgb(0xff, 0x50, 0x63);
+pub const SIGNAL_PRICE: Rgb = Rgb(0xff, 0x59, 0x69);
+pub const IMAGE_SURFACE: Rgb = Rgb(0xf3, 0xf2, 0xef);
 
 pub const FONT_DISPLAY: &str = "Clash Display";
 pub const FONT_BODY: &str = "General Sans";
 pub const FONT_MONO: &str = "JetBrains Mono";
 pub const EASE_OUT_SOFT: [f32; 4] = [0.16, 1.0, 0.3, 1.0];
 
+#[cfg(test)]
+mod tests {
+    use super::{Rgb, PANEL, PAPER, SIGNAL, SIGNAL_DIM, STEEL, VOID};
+
+    #[test]
+    fn makepad_color_packing_is_rgba() {
+        assert_eq!(Rgb(0x12, 0x34, 0x56).to_rgba_u32(), 0x1234_56ff);
+        assert_eq!(SIGNAL.to_rgba_u32(), 0xff2e_43ff);
+    }
+
+    #[test]
+    fn storefront_text_and_button_pairs_meet_wcag_aa_contrast() {
+        for (foreground, background) in [
+            (PAPER, VOID),
+            (STEEL, VOID),
+            (SIGNAL, VOID),
+            (VOID, SIGNAL),
+            (PAPER, SIGNAL_DIM),
+            (STEEL, PANEL),
+        ] {
+            assert!(
+                foreground.contrast_ratio(background) >= 4.5,
+                "contrast {}:1 is too low",
+                foreground.contrast_ratio(background)
+            );
+        }
+    }
+}

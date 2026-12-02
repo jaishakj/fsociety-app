@@ -31,6 +31,12 @@ jobs:
       - uses: Swatinem/rust-cache@v2
       - name: Install Makepad Android builder
         run: cargo install --git https://github.com/makepad/makepad.git --rev 506ec05105b9adb08d1d21f9879df181b5244ea7 cargo-makepad
+      - name: Check Rust formatting
+        run: cargo fmt --all -- --check
+      - name: Run Clippy
+        run: cargo clippy --workspace --all-targets -- -D warnings
+      - name: Check Makepad resources and UI IDs
+        run: python apps/mobile/scripts/check-assets.py
       - name: Run Rust unit tests
         run: cargo test --workspace
       - name: Check dependency tree for forbidden browser runtimes

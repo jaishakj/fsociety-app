@@ -1,0 +1,37 @@
+[
+  {
+    "id": "e0e817e7-2fcb-4067-98fb-32ea041a95f2",
+    "name": "Dress",
+    "slug": "dress"
+  },
+  {
+    "id": "481bb9e3-ae6f-49e2-91f0-ec29ba5aaf1d",
+    "name": "Foot Wears",
+    "slug": "electronics"
+  },
+  {
+    "id": "603e3601-9998-48eb-8d48-65bfcde020a3",
+    "name": "Inner Wears",
+    "slug": "dresses"
+  },
+  {
+    "id": "31e84833-1c59-4357-baf6-4232121b171c",
+    "name": "Saree",
+    "slug": "saree"
+  },
+  {
+    "id": "7be8e1cc-2f56-48d4-bac9-0f7c97807968",
+    "name": "Skirts",
+    "slug": "skirts"
+  },
+  {
+    "id": "8b046203-caaf-4dbd-8b09-9b944f6fa6be",
+    "name": "T-Shirts",
+    "slug": "t-shirts"
+  },
+  {
+    "id": "b25cf612-d904-4fdb-813e-9a69523e3f28",
+    "name": "Tops",
+    "slug": "tops"
+  }
+]

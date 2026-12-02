@@ -1,6 +1,109 @@
 //! Native route model for all public storefront and Reality pages.
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+use std::collections::HashMap;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum Tab {
+    Home,
+    Shop,
+    Reality,
+    Account,
+}
+
+#[derive(Clone, Debug)]
+pub struct NavigationState {
+    active_tab: Tab,
+    stacks: HashMap<Tab, Vec<Route>>,
+}
+
+impl Default for NavigationState {
+    fn default() -> Self {
+        Self {
+            active_tab: Tab::Home,
+            stacks: HashMap::from([
+                (Tab::Home, vec![Route::Home]),
+                (Tab::Shop, vec![Route::Shop]),
+                (Tab::Reality, vec![Route::Reality]),
+                (Tab::Account, vec![Route::Account]),
+            ]),
+        }
+    }
+}
+
+impl NavigationState {
+    pub fn push(&mut self, route: Route) -> Route {
+        if let Some(tab) = tab_for_route(&route) {
+            self.active_tab = tab;
+            if route == tab.root() {
+                let stack = self.stacks.entry(tab).or_insert_with(|| vec![tab.root()]);
+                stack.truncate(1);
+                return route;
+            }
+        }
+        let stack = self.stacks.entry(self.active_tab).or_default();
+        if stack.last() != Some(&route) {
+            stack.push(route.clone());
+        }
+        route
+    }
+
+    pub fn select_tab(&mut self, tab: Tab) -> Route {
+        let stack = self.stacks.entry(tab).or_insert_with(|| vec![tab.root()]);
+        if self.active_tab == tab {
+            stack.truncate(1);
+        }
+        self.active_tab = tab;
+        stack.last().cloned().unwrap_or_else(|| tab.root())
+    }
+
+    pub fn active_tab(&self) -> Tab {
+        self.active_tab
+    }
+
+    pub fn back(&mut self) -> Option<Route> {
+        let stack = self.stacks.entry(self.active_tab).or_default();
+        if stack.len() > 1 {
+            stack.pop();
+            return stack.last().cloned();
+        }
+        if self.active_tab != Tab::Home {
+            self.active_tab = Tab::Home;
+            return self
+                .stacks
+                .get(&Tab::Home)
+                .and_then(|stack| stack.last())
+                .cloned();
+        }
+        None
+    }
+}
+
+impl Tab {
+    fn root(self) -> Route {
+        match self {
+            Self::Home => Route::Home,
+            Self::Shop => Route::Shop,
+            Self::Reality => Route::Reality,
+            Self::Account => Route::Account,
+        }
+    }
+}
+
+fn tab_for_route(route: &Route) -> Option<Tab> {
+    match route {
+        Route::Home => Some(Tab::Home),
+        Route::Shop | Route::Product(_) | Route::Checkout | Route::Wishlist => Some(Tab::Shop),
+        Route::Reality
+        | Route::Topics
+        | Route::TopicDetail(_)
+        | Route::Concepts
+        | Route::ConceptDetail(_) => Some(Tab::Reality),
+        Route::SignUp | Route::SignIn | Route::Account | Route::AccountSetup => Some(Tab::Account),
+        Route::Privacy | Route::Terms | Route::NotFound(_) => None,
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub enum Route {
     Home,
     Shop,
@@ -23,7 +126,11 @@ pub enum Route {
 
 impl Route {
     pub fn parse(path: &str) -> Self {
-        let path = path.split(['?', '#']).next().unwrap_or(path).trim_end_matches('/');
+        let path = path
+            .split(['?', '#'])
+            .next()
+            .unwrap_or(path)
+            .trim_end_matches('/');
         match path {
             "" | "/" => Self::Home,
             "/shop" => Self::Shop,
@@ -39,8 +146,12 @@ impl Route {
             "/reality/topics" => Self::Topics,
             "/reality/concepts" => Self::Concepts,
             _ if path.starts_with("/product/") => Self::Product(segment(path, "/product/")),
-            _ if path.starts_with("/reality/topics/") => Self::TopicDetail(segment(path, "/reality/topics/")),
-            _ if path.starts_with("/reality/concepts/") => Self::ConceptDetail(segment(path, "/reality/concepts/")),
+            _ if path.starts_with("/reality/topics/") => {
+                Self::TopicDetail(segment(path, "/reality/topics/"))
+            }
+            _ if path.starts_with("/reality/concepts/") => {
+                Self::ConceptDetail(segment(path, "/reality/concepts/"))
+            }
             _ => Self::NotFound(path.to_owned()),
         }
     }
@@ -91,7 +202,10 @@ impl Route {
 }
 
 fn segment(path: &str, prefix: &str) -> String {
-    path.strip_prefix(prefix).unwrap_or_default().trim_matches('/').to_owned()
+    path.strip_prefix(prefix)
+        .unwrap_or_default()
+        .trim_matches('/')
+        .to_owned()
 }
 
 #[cfg(test)]
@@ -101,10 +215,23 @@ mod tests {
     #[test]
     fn every_requested_route_maps_to_a_native_destination() {
         let paths = [
-            "/", "/shop", "/product/dress", "/checkout", "/sign-up", "/sign-in",
-            "/account", "/account/setup", "/wishlist", "/privacy-policy", "/terms-of-service",
-            "/reality", "/reality/topics", "/reality/topics/mind", "/reality/concepts",
-            "/reality/concepts/example", "/unknown",
+            "/",
+            "/shop",
+            "/product/dress",
+            "/checkout",
+            "/sign-up",
+            "/sign-in",
+            "/account",
+            "/account/setup",
+            "/wishlist",
+            "/privacy-policy",
+            "/terms-of-service",
+            "/reality",
+            "/reality/topics",
+            "/reality/topics/mind",
+            "/reality/concepts",
+            "/reality/concepts/example",
+            "/unknown",
         ];
         for path in paths {
             assert_eq!(Route::parse(path).path(), path);
@@ -113,6 +240,32 @@ mod tests {
 
     #[test]
     fn detail_route_keeps_slug_and_ignores_query_parameters() {
-        assert_eq!(Route::parse("/product/red-dress?size=M"), Route::Product("red-dress".into()));
+        assert_eq!(
+            Route::parse("/product/red-dress?size=M"),
+            Route::Product("red-dress".into())
+        );
+    }
+
+    #[test]
+    fn tab_stacks_restore_detail_routes_and_active_tab_pops_to_root() {
+        let mut navigation = NavigationState::default();
+        navigation.push(Route::Product("red-dress".into()));
+        assert_eq!(navigation.select_tab(Tab::Reality), Route::Reality);
+        assert_eq!(
+            navigation.select_tab(Tab::Shop),
+            Route::Product("red-dress".into())
+        );
+        assert_eq!(navigation.select_tab(Tab::Shop), Route::Shop);
+    }
+
+    #[test]
+    fn back_pops_the_active_stack_then_returns_to_home() {
+        let mut navigation = NavigationState::default();
+        navigation.push(Route::Concepts);
+        navigation.push(Route::ConceptDetail("evidence".into()));
+        assert_eq!(navigation.back(), Some(Route::Concepts));
+        assert_eq!(navigation.back(), Some(Route::Reality));
+        assert_eq!(navigation.back(), Some(Route::Home));
+        assert_eq!(navigation.back(), None);
     }
 }

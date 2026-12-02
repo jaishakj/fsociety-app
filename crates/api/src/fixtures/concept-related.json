@@ -1,0 +1,38 @@
+[
+  {
+    "relation_type": "related",
+    "concept": {
+      "id": "be65c284-5e97-4f52-be5e-5422062f368f",
+      "slug": "executive-function",
+      "title": "Executive Function",
+      "summary": "The set of mental skills, including planning, working memory, flexible thinking, and impulse control, that let people manage tasks and regulate behavior toward a goal.",
+      "difficulty": "beginner",
+      "evidence_level": "well_established",
+      "estimated_reading_minutes": 6,
+      "domain": {
+        "id": "bc914480-689d-49e4-b4ab-568ec71bc3d0",
+        "name": "Neurodiversity & Human Differences",
+        "slug": "neurodiversity-and-human-differences",
+        "description": "Evidence-based coverage of neurological and cognitive difference, without treating it as a defect or a superpower."
+      }
+    }
+  },
+  {
+    "relation_type": "related",
+    "concept": {
+      "id": "d453c3cc-a506-418f-b54b-4d57caf61866",
+      "slug": "neurodivergence",
+      "title": "Neurodivergence",
+      "summary": "An umbrella term describing brains that function in ways that diverge from what is considered typical, including autism, ADHD, dyslexia, and other conditions.",
+      "difficulty": "beginner",
+      "evidence_level": "not_applicable",
+      "estimated_reading_minutes": 6,
+      "domain": {
+        "id": "bc914480-689d-49e4-b4ab-568ec71bc3d0",
+        "name": "Neurodiversity & Human Differences",
+        "slug": "neurodiversity-and-human-differences",
+        "description": "Evidence-based coverage of neurological and cognitive difference, without treating it as a defect or a superpower."
+      }
+    }
+  }
+]
