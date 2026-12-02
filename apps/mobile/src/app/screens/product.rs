@@ -8,6 +8,32 @@ use makepad_widgets::*;
 use makepad_widgets::{LabelWidgetRefExt, ViewWidgetRefExt};
 
 impl App {
+    pub(in crate::app) fn product_gallery_swipe(
+        &self,
+        cx: &mut Cx,
+        event: &Event,
+    ) -> Option<usize> {
+        let image_count = self.current_product.as_ref()?.images.len();
+        if image_count < 2 {
+            return None;
+        }
+        let Hit::FingerUp(up) =
+            event.hits(cx, self.ui.widget(cx, ids!(product_image_frame)).area())
+        else {
+            return None;
+        };
+        let dx = up.abs.x - up.abs_start.x;
+        let dy = up.abs.y - up.abs_start.y;
+        if up.cancelled || !up.is_over || dx.abs() < 42.0 || dx.abs() < dy.abs() * 1.2 {
+            return None;
+        }
+        Some(if dx < 0.0 {
+            (self.product_image_index + 1) % image_count
+        } else {
+            (self.product_image_index + image_count - 1) % image_count
+        })
+    }
+
     pub(in crate::app) fn product_thumbnail_tap(
         &self,
         cx: &mut Cx,
@@ -158,6 +184,16 @@ impl App {
             .collect();
         let has_images = !image_urls.is_empty();
         let selected_image = image_urls.get(self.product_image_index).cloned();
+        self.ui.label(cx, ids!(product_image_indicator)).set_text(
+            cx,
+            &format!(
+                "IMAGE {} / {}  ·  SWIPE TO EXPLORE",
+                self.product_image_index
+                    .saturating_add(1)
+                    .min(image_urls.len().max(1)),
+                image_urls.len().max(1)
+            ),
+        );
         self.ui
             .view(cx, ids!(product_image_frame))
             .set_visible(cx, has_images);
@@ -189,6 +225,67 @@ impl App {
         if let Some(url) = selected_image {
             self.queue_image(cx, ids!(product_page_image), &url);
         }
+    }
+
+    pub(in crate::app) fn render_related_products(&mut self, cx: &mut Cx) {
+        let Some(current) = self.current_product.as_ref() else {
+            self.related_products.clear();
+            self.ui
+                .view(cx, ids!(related_products_section))
+                .set_visible(cx, false);
+            return;
+        };
+
+        let mut candidates = self
+            .catalogue_items
+            .iter()
+            .chain(self.home_dress_items.iter())
+            .filter(|product| product.id != current.id && product.status == "published")
+            .cloned()
+            .collect::<Vec<_>>();
+        candidates.sort_by_key(|product| product.category.slug != current.category.slug);
+        let mut unique_candidates = Vec::with_capacity(candidates.len());
+        for candidate in candidates {
+            if !unique_candidates
+                .iter()
+                .any(|loaded: &fsociety_api::Product| loaded.id == candidate.id)
+            {
+                unique_candidates.push(candidate);
+            }
+        }
+        self.related_products = unique_candidates.into_iter().take(2).collect();
+
+        let cards = crate::app::screens::catalogue::related_product_card_paths();
+        for (index, card) in cards.iter().enumerate() {
+            let product = self.related_products.get(index);
+            self.ui
+                .widget(cx, &card.card)
+                .set_visible(cx, product.is_some());
+            let Some(product) = product else {
+                continue;
+            };
+            self.ui.label(cx, &card.name).set_text(cx, &product.name);
+            let stock = if product.stock == 0 {
+                "SOLD OUT"
+            } else {
+                "IN STOCK"
+            };
+            self.ui.label(cx, &card.meta).set_text(
+                cx,
+                &format!("{} {}  ·  {stock}", product.currency, product.price),
+            );
+            let image_url = product
+                .images
+                .iter()
+                .min_by_key(|image| image.position)
+                .map(|image| image.url.clone());
+            if let Some(image_url) = image_url {
+                self.queue_image(cx, &card.image, &image_url);
+            }
+        }
+        self.ui
+            .view(cx, ids!(related_products_section))
+            .set_visible(cx, !self.related_products.is_empty());
     }
 
     pub(in crate::app) fn add_current_product_to_bag(&mut self, cx: &mut Cx) -> bool {

@@ -32,7 +32,7 @@ impl Request {
         let (cache_key, cancel_key, ttl) = match self {
             Self::Products(filters) => (
                 CacheKey::Products(format!("{filters:?}")),
-                CancelKey::Products,
+                CancelKey::Products(product_query_scope(filters)),
                 Duration::from_secs(60),
             ),
             Self::Product(slug) => (
@@ -138,13 +138,27 @@ enum CacheKey {
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 enum CancelKey {
-    Products,
+    Products(String),
     Product(String),
     Categories,
     Topics,
     Concepts,
     Concept(String),
     Related(String),
+}
+
+fn product_query_scope(filters: &ProductFilters) -> String {
+    format!(
+        "{:?}",
+        (
+            filters.page_size,
+            filters.category.as_deref(),
+            filters.q.as_deref(),
+            filters.min_price,
+            filters.max_price,
+            filters.sort.as_deref(),
+        )
+    )
 }
 
 #[derive(Clone, Debug)]
@@ -623,7 +637,7 @@ mod tests {
     }
 
     #[test]
-    fn product_queries_get_distinct_cache_keys_but_share_cancellation_group() {
+    fn product_pages_share_a_cancellation_group_but_categories_do_not() {
         let first = Request::Products(ProductFilters::default())
             .policy()
             .unwrap();
@@ -635,8 +649,14 @@ mod tests {
         .unwrap();
 
         assert_ne!(first.cache_key, second.cache_key);
-        assert_eq!(first.cancel_key, CancelKey::Products);
-        assert_eq!(second.cancel_key, CancelKey::Products);
+        assert_eq!(first.cancel_key, second.cancel_key);
+        let dress = Request::Products(ProductFilters {
+            category: Some("dress".to_owned()),
+            ..ProductFilters::default()
+        })
+        .policy()
+        .unwrap();
+        assert_ne!(first.cancel_key, dress.cancel_key);
     }
 
     #[test]
@@ -645,7 +665,7 @@ mod tests {
             .policy()
             .unwrap();
         let mut state = RequestState::default();
-        state.generations.insert(CancelKey::Products, 2);
+        state.generations.insert(policy.cancel_key.clone(), 2);
         state.in_flight.insert(policy.cache_key.clone(), 1);
         let state = Mutex::new(state);
 

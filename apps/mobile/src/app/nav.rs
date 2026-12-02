@@ -101,8 +101,32 @@ impl App {
             .view(cx, ids!(home_mascot_screen))
             .set_visible(cx, matches!(&route, routes::Route::Home));
         self.ui
+            .view(cx, ids!(home_dress_edit))
+            .set_visible(cx, matches!(&route, routes::Route::Home));
+        self.ui
             .view(cx, ids!(featured_product_showcase))
             .set_visible(cx, false);
+        self.ui
+            .widget(cx, ids!(product_status))
+            .set_visible(cx, matches!(&route, routes::Route::Shop));
+        self.ui
+            .widget(cx, ids!(catalogue_retry_button))
+            .set_visible(
+                cx,
+                matches!(&route, routes::Route::Shop) && self.catalogue_retry_page.is_some(),
+            );
+        self.ui
+            .widget(cx, ids!(catalogue_page_label))
+            .set_visible(cx, matches!(&route, routes::Route::Shop));
+        for (row_index, row) in super::screens::catalogue::catalogue_row_paths()
+            .iter()
+            .enumerate()
+        {
+            self.ui.view(cx, row).set_visible(
+                cx,
+                matches!(&route, routes::Route::Shop) && row_index * 2 < self.catalogue_items.len(),
+            );
+        }
         self.ui
             .view(cx, ids!(category_filter_section))
             .set_visible(cx, matches!(&route, routes::Route::Shop));
@@ -195,19 +219,37 @@ impl App {
 
         match route {
             routes::Route::Home => {
-                let should_load_catalogue = self.catalogue_products.is_empty()
-                    || self.catalogue_page != 1
-                    || self.selected_category.is_some();
-                self.selected_category = None;
                 self.render_category_buttons(cx);
-                if should_load_catalogue {
-                    self.request_catalogue_page(cx, 1);
+                if self.home_dress_loaded {
+                    self.featured_slug = self
+                        .home_dress_items
+                        .first()
+                        .map(|product| product.slug.clone());
+                    self.ui
+                        .view(cx, ids!(featured_product_showcase))
+                        .set_visible(cx, !self.home_dress_items.is_empty());
+                    let featured_image = self.home_dress_items.first().and_then(|product| {
+                        product
+                            .images
+                            .iter()
+                            .min_by_key(|image| image.position)
+                            .map(|image| image.url.clone())
+                    });
+                    if let Some(image_url) = featured_image {
+                        self.queue_image(cx, ids!(featured_product_image), &image_url);
+                    }
+                    self.render_home_dress_products(cx);
+                } else {
+                    self.render_home_dress_products(cx);
+                    self.request_home_dress_products(cx);
                 }
             }
             routes::Route::Shop => {
                 self.render_category_buttons(cx);
-                if self.catalogue_products.is_empty() {
-                    self.request_catalogue_page(cx, self.catalogue_page.max(1));
+                if self.catalogue_items.is_empty() && self.catalogue_loading_page.is_none() {
+                    self.request_catalogue_page(cx, 1);
+                } else {
+                    self.render_catalogue_products(cx);
                 }
             }
             routes::Route::Reality | routes::Route::Topics => {
@@ -263,6 +305,13 @@ impl App {
             }
             routes::Route::Product(slug) => {
                 self.current_product = None;
+                self.related_products.clear();
+                self.ui
+                    .view(cx, ids!(related_products_section))
+                    .set_visible(cx, false);
+                self.ui
+                    .label(cx, ids!(product_image_indicator))
+                    .set_text(cx, "");
                 self.selected_product_size = None;
                 self.product_image_index = 0;
                 self.product_quantity = 1;

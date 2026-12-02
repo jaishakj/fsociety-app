@@ -29,7 +29,7 @@ pub struct App {
     #[rust]
     image_events: Option<mpsc::Receiver<images::ImageResult>>,
     #[rust]
-    image_targets: HashMap<LiveId, String>,
+    image_targets: HashMap<Vec<LiveId>, String>,
     #[rust]
     persistent_state: fsociety_store::PersistentState,
     #[rust]
@@ -51,11 +51,21 @@ pub struct App {
     #[rust]
     featured_slug: Option<String>,
     #[rust]
+    home_dress_items: Vec<fsociety_api::Product>,
+    #[rust]
+    home_dress_loaded: bool,
+    #[rust]
     catalogue_page: u32,
+    #[rust]
+    catalogue_loading_page: Option<u32>,
+    #[rust]
+    catalogue_retry_page: Option<u32>,
     #[rust]
     catalogue_total: u64,
     #[rust]
     catalogue_products: Vec<String>,
+    #[rust]
+    catalogue_items: Vec<fsociety_api::Product>,
     #[rust]
     catalogue_categories: Vec<fsociety_api::Category>,
     #[rust]
@@ -75,6 +85,8 @@ pub struct App {
     #[rust]
     current_product: Option<fsociety_api::Product>,
     #[rust]
+    related_products: Vec<fsociety_api::Product>,
+    #[rust]
     selected_product_size: Option<fsociety_api::ProductSize>,
     #[rust]
     product_image_index: usize,
@@ -91,8 +103,8 @@ impl App {
         }
     }
 
-    fn queue_image(&mut self, cx: &mut Cx, image_id: &[LiveId; 1], url: &str) {
-        self.image_targets.insert(image_id[0], url.to_owned());
+    fn queue_image(&mut self, cx: &mut Cx, image_id: &[LiveId], url: &str) {
+        self.image_targets.insert(image_id.to_vec(), url.to_owned());
         if self
             .image_loader
             .as_ref()
@@ -117,10 +129,12 @@ impl App {
                     let targets: Vec<_> = self
                         .image_targets
                         .iter()
-                        .filter_map(|(image_id, url)| (url == &result.url).then_some(*image_id))
+                        .filter_map(|(image_id, url)| {
+                            (url == &result.url).then_some(image_id.clone())
+                        })
                         .collect();
                     for image_id in targets {
-                        let _ = self.ui.image(cx, &[image_id]).load_image_from_data_async(
+                        let _ = self.ui.image(cx, &image_id).load_image_from_data_async(
                             cx,
                             Path::new(&result.url),
                             Arc::clone(&bytes),
@@ -153,168 +167,112 @@ impl App {
                 data::DataEvent::Products {
                     filters,
                     result: Ok(response),
+                } if self.is_home_dress_request(&filters) => {
+                    self.home_dress_items = response.items;
+                    self.home_dress_loaded = true;
+                    self.featured_slug = self
+                        .home_dress_items
+                        .first()
+                        .map(|product| product.slug.clone());
+                    self.ui
+                        .view(cx, ids!(featured_product_showcase))
+                        .set_visible(cx, !self.home_dress_items.is_empty());
+                    let featured_image = self.home_dress_items.first().and_then(|product| {
+                        product
+                            .images
+                            .iter()
+                            .min_by_key(|image| image.position)
+                            .map(|image| image.url.clone())
+                    });
+                    if let Some(image_url) = featured_image {
+                        self.queue_image(cx, ids!(featured_product_image), &image_url);
+                    }
+                    self.render_home_dress_products(cx);
+                }
+                data::DataEvent::Products {
+                    filters,
+                    result: Err(error),
+                } if self.is_home_dress_request(&filters) => {
+                    self.home_dress_loaded = true;
+                    self.ui
+                        .label(cx, ids!(home_dress_status))
+                        .set_text(cx, &format!("Dress edit unavailable: {error}"));
+                }
+                data::DataEvent::Products {
+                    filters,
+                    result: Ok(response),
                 } if self.is_current_catalogue_request(&filters) => {
-                    const PAGE_SIZE: usize = 4;
-                    let count = response.items.len();
+                    self.catalogue_loading_page = None;
+                    self.catalogue_retry_page = None;
+                    self.ui
+                        .widget(cx, ids!(catalogue_retry_button))
+                        .set_visible(cx, false);
                     self.catalogue_page = response.page.max(1);
                     self.catalogue_total = response.total;
-                    self.catalogue_products.clear();
-                    self.ui.label(cx, ids!(catalogue_page_label)).set_text(
-                        cx,
-                        &format!(
-                            "PAGE {} / {}",
-                            response.page,
-                            response.total.div_ceil(PAGE_SIZE as u64)
-                        ),
-                    );
-                    let first_number = if count == 0 {
-                        0
-                    } else {
-                        ((response.page.saturating_sub(1)) as usize * PAGE_SIZE) + 1
-                    };
-                    let last_number = first_number + count.saturating_sub(1);
-                    let status = if count == 0 {
+                    for product in response.items {
+                        if self.catalogue_items.len()
+                            >= crate::app::screens::catalogue::CATALOGUE_CAPACITY
+                        {
+                            break;
+                        }
+                        if self
+                            .catalogue_items
+                            .iter()
+                            .any(|loaded| loaded.id == product.id)
+                        {
+                            continue;
+                        }
+                        self.catalogue_products.push(product.slug.clone());
+                        self.catalogue_items.push(product);
+                    }
+                    self.render_catalogue_products(cx);
+                    let loaded = self.catalogue_items.len();
+                    let total = self.catalogue_total as usize;
+                    let status = if loaded == 0 {
                         if self.selected_category.is_some() {
                             "No products match this category. Choose ALL or another category."
                                 .to_owned()
                         } else {
                             "No products are available in the live catalogue right now.".to_owned()
                         }
-                    } else {
+                    } else if loaded >= total {
+                        format!("Showing all {loaded} pieces from the live catalogue.")
+                    } else if loaded >= crate::app::screens::catalogue::CATALOGUE_CAPACITY {
                         format!(
-                            "Showing {first_number}–{last_number} of {} products · live catalogue",
-                            response.total
+                            "Showing {loaded} of {total} pieces. The catalogue limit has been reached."
                         )
+                    } else {
+                        format!("Showing {loaded} of {total} pieces · scroll to keep exploring")
                     };
                     self.ui
                         .label(cx, ids!(product_status))
                         .set_text(cx, &status);
-                    let pages = response.total.div_ceil(PAGE_SIZE as u64) as u32;
-                    self.ui
-                        .widget(cx, ids!(catalogue_previous))
-                        .set_disabled(cx, response.page <= 1);
-                    self.ui
-                        .widget(cx, ids!(catalogue_next))
-                        .set_disabled(cx, response.page >= pages);
-                    self.ui
-                        .label(cx, ids!(catalogue_page_label))
-                        .set_text(cx, &format!("PAGE {} / {}", response.page, pages.max(1)));
-                    self.featured_slug = response.items.first().map(|product| product.slug.clone());
-                    self.ui
-                        .view(cx, ids!(featured_product_showcase))
-                        .set_visible(
-                            cx,
-                            count > 0 && matches!(&self.route, Some(routes::Route::Home)),
-                        );
-                    if let Some(image) = response.items.first().and_then(|product| {
-                        product.images.iter().min_by_key(|image| image.position)
-                    }) {
-                        self.queue_image(cx, ids!(featured_product_image), &image.url);
-                    }
-                    self.ui
-                        .view(cx, ids!(catalogue_row_1))
-                        .set_visible(cx, count > 0);
-                    self.ui
-                        .view(cx, ids!(catalogue_row_2))
-                        .set_visible(cx, count > 2);
-                    self.ui
-                        .view(cx, ids!(catalogue_card_0))
-                        .set_visible(cx, count > 0);
-                    self.ui
-                        .view(cx, ids!(catalogue_card_1))
-                        .set_visible(cx, count > 1);
-                    self.ui
-                        .view(cx, ids!(catalogue_card_2))
-                        .set_visible(cx, count > 2);
-                    self.ui
-                        .view(cx, ids!(catalogue_card_3))
-                        .set_visible(cx, count > 3);
-                    for (index, product) in response.items.iter().take(PAGE_SIZE).enumerate() {
-                        self.catalogue_products.push(product.slug.clone());
-                        let name = product.name.as_str();
-                        let meta = format!(
-                            "{} {}  ·  {}\n{}",
-                            product.currency,
-                            product.price,
-                            product.category.name,
-                            if product.stock == 0 {
-                                "SOLD OUT".to_owned()
-                            } else {
-                                format!("{} IN STOCK", product.stock)
-                            }
-                        );
-                        match index {
-                            0 => {
-                                self.ui.label(cx, ids!(catalogue_name_0)).set_text(cx, name);
-                                self.ui
-                                    .label(cx, ids!(catalogue_meta_0))
-                                    .set_text(cx, &meta);
-                                if let Some(image) =
-                                    product.images.iter().min_by_key(|image| image.position)
-                                {
-                                    self.queue_image(cx, ids!(catalogue_image_0), &image.url);
-                                }
-                            }
-                            1 => {
-                                self.ui.label(cx, ids!(catalogue_name_1)).set_text(cx, name);
-                                self.ui
-                                    .label(cx, ids!(catalogue_meta_1))
-                                    .set_text(cx, &meta);
-                                if let Some(image) =
-                                    product.images.iter().min_by_key(|image| image.position)
-                                {
-                                    self.queue_image(cx, ids!(catalogue_image_1), &image.url);
-                                }
-                            }
-                            2 => {
-                                self.ui.label(cx, ids!(catalogue_name_2)).set_text(cx, name);
-                                self.ui
-                                    .label(cx, ids!(catalogue_meta_2))
-                                    .set_text(cx, &meta);
-                                if let Some(image) =
-                                    product.images.iter().min_by_key(|image| image.position)
-                                {
-                                    self.queue_image(cx, ids!(catalogue_image_2), &image.url);
-                                }
-                            }
-                            3 => {
-                                self.ui.label(cx, ids!(catalogue_name_3)).set_text(cx, name);
-                                self.ui
-                                    .label(cx, ids!(catalogue_meta_3))
-                                    .set_text(cx, &meta);
-                                if let Some(image) =
-                                    product.images.iter().min_by_key(|image| image.position)
-                                {
-                                    self.queue_image(cx, ids!(catalogue_image_3), &image.url);
-                                }
-                            }
-                            _ => {}
-                        }
-                    }
+                    self.ui.label(cx, ids!(catalogue_page_label)).set_text(
+                        cx,
+                        if loaded >= total {
+                            "YOU'RE ALL CAUGHT UP"
+                        } else {
+                            "MORE PIECES LOAD AS YOU SCROLL"
+                        },
+                    );
                 }
                 data::DataEvent::Products {
                     filters,
                     result: Err(error),
                 } if self.is_current_catalogue_request(&filters) => {
-                    self.catalogue_products.clear();
+                    self.catalogue_loading_page = None;
+                    self.catalogue_retry_page = Some(filters.page.unwrap_or(1));
                     self.ui
-                        .view(cx, ids!(catalogue_row_1))
-                        .set_visible(cx, false);
-                    self.ui
-                        .view(cx, ids!(catalogue_row_2))
-                        .set_visible(cx, false);
+                        .widget(cx, ids!(catalogue_retry_button))
+                        .set_visible(cx, matches!(&self.route, Some(routes::Route::Shop)));
+                    let status = if self.catalogue_items.is_empty() {
+                        format!("Catalogue unavailable: {error}")
+                    } else {
+                        format!("Could not load more products: {error}. Scroll to retry.")
+                    };
                     self.ui
                         .label(cx, ids!(product_status))
-                        .set_text(cx, &format!("Catalogue unavailable: {error}"));
-                    self.ui
-                        .view(cx, ids!(featured_product_showcase))
-                        .set_visible(cx, false);
-                    self.ui
-                        .widget(cx, ids!(catalogue_previous))
-                        .set_disabled(cx, true);
-                    self.ui
-                        .widget(cx, ids!(catalogue_next))
-                        .set_disabled(cx, true);
+                        .set_text(cx, &status);
                 }
                 data::DataEvent::Product {
                     slug,
@@ -331,6 +289,7 @@ impl App {
                         .set_text(cx, "");
                     self.render_product(cx);
                     self.load_product_gallery(cx);
+                    self.render_related_products(cx);
                 }
                 data::DataEvent::Product {
                     slug,
@@ -338,6 +297,10 @@ impl App {
                 } if matches!(&self.route, Some(routes::Route::Product(current)) if current == &slug) =>
                 {
                     self.current_product = None;
+                    self.related_products.clear();
+                    self.ui
+                        .view(cx, ids!(related_products_section))
+                        .set_visible(cx, false);
                     self.ui
                         .view(cx, ids!(product_image_frame))
                         .set_visible(cx, false);
@@ -479,14 +442,11 @@ impl AppMain for App {
         }
         if let Some(index) = self.product_thumbnail_tap(cx, event) {
             self.product_image_index = index;
-            if let Some(url) = self
-                .current_product
-                .as_ref()
-                .and_then(|product| product.images.get(index))
-                .map(|image| image.url.clone())
-            {
-                self.queue_image(cx, ids!(product_page_image), &url);
-            }
+            self.load_product_gallery(cx);
+        }
+        if let Some(index) = self.product_gallery_swipe(cx, event) {
+            self.product_image_index = index;
+            self.load_product_gallery(cx);
         }
         if let Some(next) = self.next_frame.is_event(event) {
             let home_visible =
@@ -551,6 +511,7 @@ impl AppMain for App {
         }
         self.match_event(cx, event);
         self.ui.handle_event(cx, event, &mut Scope::empty());
+        self.maybe_load_more_products(cx);
     }
 }
 

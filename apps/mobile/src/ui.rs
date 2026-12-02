@@ -56,6 +56,28 @@ script_mod! {
         }
     }
 
+    let CatalogueCard = set_type_default() do View{
+        width: Fill
+        height: Fit
+        flow: Down
+        spacing: 7
+        View{
+            width: Fill
+            height: 210
+            draw_bg.color: theme_image_surface
+            draw_bg.border_radius: 12.0
+            catalogue_image := Image{
+                width: Fill
+                height: Fill
+                fit: ImageFit.Smallest
+                downscale_to_drawn_size: true
+            }
+        }
+        catalogue_name := Label{text: "" width: Fill draw_text.color: theme_paper draw_text.text_style.font_size: 13}
+        catalogue_meta := Label{text: "" width: Fill draw_text.color: theme_steel draw_text.text_style.font_size: 11}
+        catalogue_open := Button{text: "VIEW DETAILS" width: Fill height: 40}
+    }
+
     let ChipButton = set_type_default() do GhostButton{
         height: 48
         draw_bg +: {border_radius: 18.0}
@@ -297,10 +319,40 @@ script_mod! {
                                 }
                                 featured_open_button := Button{text: "VIEW THE LATEST PIECE" width: Fill height: 46}
                             }
+                            home_dress_edit := View{
+                                width: Fill
+                                height: Fit
+                                flow: Down
+                                spacing: 10
+                                Label{text: "THE DRESS EDIT" draw_text.color: theme_signal draw_text.text_style.font_size: 10}
+                                Label{text: "Dresses worth a second look" draw_text.color: theme_paper draw_text.text_style.font_size: 24}
+                                home_dress_status := Label{text: "Finding your next favorite…" draw_text.color: theme_steel draw_text.text_style.font_size: 12}
+                                View{
+                                    width: Fill
+                                    height: Fit
+                                    flow: Right
+                                    spacing: 10
+                                    home_dress_card_0 := CatalogueCard{}
+                                    home_dress_card_1 := CatalogueCard{}
+                                }
+                                View{
+                                    width: Fill
+                                    height: Fit
+                                    flow: Right
+                                    spacing: 10
+                                    home_dress_card_2 := CatalogueCard{}
+                                    home_dress_card_3 := CatalogueCard{}
+                                }
+                            }
                             product_status := Label{
                                 text: "Connecting to the FSOCIETY collection…"
                                 draw_text.color: theme_steel
                                 draw_text.text_style.font_size: 13
+                            }
+                            catalogue_retry_button := Button{
+                                text: "RETRY LOADING PIECES"
+                                width: Fill
+                                height: 42
                             }
                             category_filter_section := View{
                                 width: Fill
@@ -381,15 +433,247 @@ script_mod! {
                                     catalogue_open_3 := Button{text: "VIEW DETAILS" width: Fill height: 40}
                                 }
                             }
-                            View{
+                            catalogue_row_3 := View{
                                 width: Fill
-                                height: 48
+                                height: Fit
                                 flow: Right
                                 spacing: 10
-                                catalogue_previous := Button{text: "PREVIOUS" width: Fill height: 44}
-                                catalogue_page_label := Label{text: "Page 1" width: Fill draw_text.color: theme_paper draw_text.text_style.font_size: 12}
-                                catalogue_next := Button{text: "NEXT" width: Fill height: 44}
+                                catalogue_card_4 := CatalogueCard{}
+                                catalogue_card_5 := CatalogueCard{}
                             }
+                            catalogue_row_4 := View{
+                                width: Fill
+                                height: Fit
+                                flow: Right
+                                spacing: 10
+                                catalogue_card_6 := CatalogueCard{}
+                                catalogue_card_7 := CatalogueCard{}
+                            }
+                            catalogue_row_5 := View{
+                                width: Fill
+                                height: Fit
+                                flow: Right
+                                spacing: 10
+                                catalogue_card_8 := CatalogueCard{}
+                                catalogue_card_9 := CatalogueCard{}
+                            }
+                            catalogue_row_6 := View{
+                                width: Fill
+                                height: Fit
+                                flow: Right
+                                spacing: 10
+                                catalogue_card_10 := CatalogueCard{}
+                                catalogue_card_11 := CatalogueCard{}
+                            }
+                            catalogue_row_7 := View{
+                                width: Fill
+                                height: Fit
+                                flow: Right
+                                spacing: 10
+                                catalogue_card_12 := CatalogueCard{}
+                                catalogue_card_13 := CatalogueCard{}
+                            }
+                            catalogue_row_8 := View{
+                                width: Fill
+                                height: Fit
+                                flow: Right
+                                spacing: 10
+                                catalogue_card_14 := CatalogueCard{}
+                                catalogue_card_15 := CatalogueCard{}
+                            }
+                            catalogue_row_9 := View{
+                                width: Fill
+                                height: Fit
+                                flow: Right
+                                spacing: 10
+                                catalogue_card_16 := CatalogueCard{}
+                                catalogue_card_17 := CatalogueCard{}
+                            }
+                            catalogue_row_10 := View{
+                                width: Fill
+                                height: Fit
+                                flow: Right
+                                spacing: 10
+                                catalogue_card_18 := CatalogueCard{}
+                                catalogue_card_19 := CatalogueCard{}
+                            }
+                            catalogue_row_11 := View{
+                                width: Fill
+                                height: Fit
+                                flow: Right
+                                spacing: 10
+                                catalogue_card_20 := CatalogueCard{}
+                                catalogue_card_21 := CatalogueCard{}
+                            }
+                            catalogue_row_12 := View{
+                                width: Fill
+                                height: Fit
+                                flow: Right
+                                spacing: 10
+                                catalogue_card_22 := CatalogueCard{}
+                                catalogue_card_23 := CatalogueCard{}
+                            }
+                            catalogue_row_13 := View{
+                                width: Fill
+                                height: Fit
+                                flow: Right
+                                spacing: 10
+                                catalogue_card_24 := CatalogueCard{}
+                                catalogue_card_25 := CatalogueCard{}
+                            }
+                            catalogue_row_14 := View{
+                                width: Fill
+                                height: Fit
+                                flow: Right
+                                spacing: 10
+                                catalogue_card_26 := CatalogueCard{}
+                                catalogue_card_27 := CatalogueCard{}
+                            }
+                            catalogue_row_15 := View{
+                                width: Fill
+                                height: Fit
+                                flow: Right
+                                spacing: 10
+                                catalogue_card_28 := CatalogueCard{}
+                                catalogue_card_29 := CatalogueCard{}
+                            }
+                            catalogue_row_16 := View{
+                                width: Fill
+                                height: Fit
+                                flow: Right
+                                spacing: 10
+                                catalogue_card_30 := CatalogueCard{}
+                                catalogue_card_31 := CatalogueCard{}
+                            }
+                            catalogue_row_17 := View{
+                                width: Fill
+                                height: Fit
+                                flow: Right
+                                spacing: 10
+                                catalogue_card_32 := CatalogueCard{}
+                                catalogue_card_33 := CatalogueCard{}
+                            }
+                            catalogue_row_18 := View{
+                                width: Fill
+                                height: Fit
+                                flow: Right
+                                spacing: 10
+                                catalogue_card_34 := CatalogueCard{}
+                                catalogue_card_35 := CatalogueCard{}
+                            }
+                            catalogue_row_19 := View{
+                                width: Fill
+                                height: Fit
+                                flow: Right
+                                spacing: 10
+                                catalogue_card_36 := CatalogueCard{}
+                                catalogue_card_37 := CatalogueCard{}
+                            }
+                            catalogue_row_20 := View{
+                                width: Fill
+                                height: Fit
+                                flow: Right
+                                spacing: 10
+                                catalogue_card_38 := CatalogueCard{}
+                                catalogue_card_39 := CatalogueCard{}
+                            }
+                            catalogue_row_21 := View{
+                                width: Fill
+                                height: Fit
+                                flow: Right
+                                spacing: 10
+                                catalogue_card_40 := CatalogueCard{}
+                                catalogue_card_41 := CatalogueCard{}
+                            }
+                            catalogue_row_22 := View{
+                                width: Fill
+                                height: Fit
+                                flow: Right
+                                spacing: 10
+                                catalogue_card_42 := CatalogueCard{}
+                                catalogue_card_43 := CatalogueCard{}
+                            }
+                            catalogue_row_23 := View{
+                                width: Fill
+                                height: Fit
+                                flow: Right
+                                spacing: 10
+                                catalogue_card_44 := CatalogueCard{}
+                                catalogue_card_45 := CatalogueCard{}
+                            }
+                            catalogue_row_24 := View{
+                                width: Fill
+                                height: Fit
+                                flow: Right
+                                spacing: 10
+                                catalogue_card_46 := CatalogueCard{}
+                                catalogue_card_47 := CatalogueCard{}
+                            }
+                            catalogue_row_25 := View{
+                                width: Fill
+                                height: Fit
+                                flow: Right
+                                spacing: 10
+                                catalogue_card_48 := CatalogueCard{}
+                                catalogue_card_49 := CatalogueCard{}
+                            }
+                            catalogue_row_26 := View{
+                                width: Fill
+                                height: Fit
+                                flow: Right
+                                spacing: 10
+                                catalogue_card_50 := CatalogueCard{}
+                                catalogue_card_51 := CatalogueCard{}
+                            }
+                            catalogue_row_27 := View{
+                                width: Fill
+                                height: Fit
+                                flow: Right
+                                spacing: 10
+                                catalogue_card_52 := CatalogueCard{}
+                                catalogue_card_53 := CatalogueCard{}
+                            }
+                            catalogue_row_28 := View{
+                                width: Fill
+                                height: Fit
+                                flow: Right
+                                spacing: 10
+                                catalogue_card_54 := CatalogueCard{}
+                                catalogue_card_55 := CatalogueCard{}
+                            }
+                            catalogue_row_29 := View{
+                                width: Fill
+                                height: Fit
+                                flow: Right
+                                spacing: 10
+                                catalogue_card_56 := CatalogueCard{}
+                                catalogue_card_57 := CatalogueCard{}
+                            }
+                            catalogue_row_30 := View{
+                                width: Fill
+                                height: Fit
+                                flow: Right
+                                spacing: 10
+                                catalogue_card_58 := CatalogueCard{}
+                                catalogue_card_59 := CatalogueCard{}
+                            }
+                            catalogue_row_31 := View{
+                                width: Fill
+                                height: Fit
+                                flow: Right
+                                spacing: 10
+                                catalogue_card_60 := CatalogueCard{}
+                                catalogue_card_61 := CatalogueCard{}
+                            }
+                            catalogue_row_32 := View{
+                                width: Fill
+                                height: Fit
+                                flow: Right
+                                spacing: 10
+                                catalogue_card_62 := CatalogueCard{}
+                                catalogue_card_63 := CatalogueCard{}
+                            }
+                            catalogue_page_label := Label{text: "" width: Fill draw_text.color: theme_steel draw_text.text_style.font_size: 11}
                         }
                         }
 
@@ -426,6 +710,12 @@ script_mod! {
                                 product_thumb_frame_1 := View{width: 62 height: 78 draw_bg.color: theme_image_surface draw_bg.border_radius: 4.0 product_thumb_1 := Image{width: Fill height: Fill fit: ImageFit.Smallest downscale_to_drawn_size: true}}
                                 product_thumb_frame_2 := View{width: 62 height: 78 draw_bg.color: theme_image_surface draw_bg.border_radius: 4.0 product_thumb_2 := Image{width: Fill height: Fill fit: ImageFit.Smallest downscale_to_drawn_size: true}}
                                 product_thumb_frame_3 := View{width: 62 height: 78 draw_bg.color: theme_image_surface draw_bg.border_radius: 4.0 product_thumb_3 := Image{width: Fill height: Fill fit: ImageFit.Smallest downscale_to_drawn_size: true}}
+                            }
+                            product_image_indicator := Label{
+                                text: "IMAGE 1 / 1 · SWIPE TO EXPLORE"
+                                width: Fill
+                                draw_text.color: theme_steel
+                                draw_text.text_style.font_size: 10
                             }
                             product_category_label := Label{text: "FSOCIETY COLLECTION" draw_text.color: theme_signal draw_text.text_style.font_size: 10}
                             product_name_label := Label{
@@ -503,6 +793,22 @@ script_mod! {
                                     height: 52
                                 }
                             }
+                            related_products_section := View{
+                                width: Fill
+                                height: Fit
+                                flow: Down
+                                spacing: 10
+                                Label{text: "YOU MAY ALSO LOVE" draw_text.color: theme_signal draw_text.text_style.font_size: 10}
+                                Label{text: "More pieces to explore" draw_text.color: theme_paper draw_text.text_style.font_size: 22}
+                                View{
+                                    width: Fill
+                                    height: Fit
+                                    flow: Right
+                                    spacing: 10
+                                    related_product_card_0 := CatalogueCard{}
+                                    related_product_card_1 := CatalogueCard{}
+                                }
+                            }
                         }
 
                         checkout_screen := View{
@@ -520,7 +826,77 @@ script_mod! {
                                 draw_text.color: theme_steel
                                 draw_text.text_style.font_size: 14
                             }
-                            bag_contents := Label{text: "Your bag is empty." draw_text.color: theme_paper draw_text.text_style.font_size: 14}
+                            bag_empty_state := Label{text: "Your bag is empty. Add a piece from the collection to get started." draw_text.color: theme_steel draw_text.text_style.font_size: 14}
+                            bag_items_list := View{
+                                width: Fill
+                                height: Fit
+                                flow: Down
+                                spacing: 10
+                                bag_item_row_0 := View{
+                                    width: Fill
+                                    height: 82
+                                    flow: Right
+                                    spacing: 12
+                                    bag_item_image_0 := Image{width: 64 height: 78 fit: ImageFit.Smallest downscale_to_drawn_size: true}
+                                    bag_item_details_0 := Label{text: "" width: Fill draw_text.color: theme_paper draw_text.text_style.font_size: 13}
+                                }
+                                bag_item_row_1 := View{
+                                    width: Fill
+                                    height: 82
+                                    flow: Right
+                                    spacing: 12
+                                    bag_item_image_1 := Image{width: 64 height: 78 fit: ImageFit.Smallest downscale_to_drawn_size: true}
+                                    bag_item_details_1 := Label{text: "" width: Fill draw_text.color: theme_paper draw_text.text_style.font_size: 13}
+                                }
+                                bag_item_row_2 := View{
+                                    width: Fill
+                                    height: 82
+                                    flow: Right
+                                    spacing: 12
+                                    bag_item_image_2 := Image{width: 64 height: 78 fit: ImageFit.Smallest downscale_to_drawn_size: true}
+                                    bag_item_details_2 := Label{text: "" width: Fill draw_text.color: theme_paper draw_text.text_style.font_size: 13}
+                                }
+                                bag_item_row_3 := View{
+                                    width: Fill
+                                    height: 82
+                                    flow: Right
+                                    spacing: 12
+                                    bag_item_image_3 := Image{width: 64 height: 78 fit: ImageFit.Smallest downscale_to_drawn_size: true}
+                                    bag_item_details_3 := Label{text: "" width: Fill draw_text.color: theme_paper draw_text.text_style.font_size: 13}
+                                }
+                                bag_item_row_4 := View{
+                                    width: Fill
+                                    height: 82
+                                    flow: Right
+                                    spacing: 12
+                                    bag_item_image_4 := Image{width: 64 height: 78 fit: ImageFit.Smallest downscale_to_drawn_size: true}
+                                    bag_item_details_4 := Label{text: "" width: Fill draw_text.color: theme_paper draw_text.text_style.font_size: 13}
+                                }
+                                bag_item_row_5 := View{
+                                    width: Fill
+                                    height: 82
+                                    flow: Right
+                                    spacing: 12
+                                    bag_item_image_5 := Image{width: 64 height: 78 fit: ImageFit.Smallest downscale_to_drawn_size: true}
+                                    bag_item_details_5 := Label{text: "" width: Fill draw_text.color: theme_paper draw_text.text_style.font_size: 13}
+                                }
+                                bag_item_row_6 := View{
+                                    width: Fill
+                                    height: 82
+                                    flow: Right
+                                    spacing: 12
+                                    bag_item_image_6 := Image{width: 64 height: 78 fit: ImageFit.Smallest downscale_to_drawn_size: true}
+                                    bag_item_details_6 := Label{text: "" width: Fill draw_text.color: theme_paper draw_text.text_style.font_size: 13}
+                                }
+                                bag_item_row_7 := View{
+                                    width: Fill
+                                    height: 82
+                                    flow: Right
+                                    spacing: 12
+                                    bag_item_image_7 := Image{width: 64 height: 78 fit: ImageFit.Smallest downscale_to_drawn_size: true}
+                                    bag_item_details_7 := Label{text: "" width: Fill draw_text.color: theme_paper draw_text.text_style.font_size: 13}
+                                }
+                            }
                             bag_subtotal_label := Label{text: "" draw_text.color: theme_signal_price draw_text.text_style.font_size: 20}
                             bag_status := Label{text: "" draw_text.color: theme_steel draw_text.text_style.font_size: 12}
                             View{

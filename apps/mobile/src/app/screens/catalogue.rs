@@ -5,30 +5,139 @@ use makepad_widgets::makepad_platform::makepad_live_id::LiveId;
 use makepad_widgets::*;
 use makepad_widgets::{LabelWidgetRefExt, ViewWidgetRefExt};
 
+pub(in crate::app) const CATALOGUE_PAGE_SIZE: u32 = 8;
+pub(in crate::app) const CATALOGUE_CAPACITY: usize = 64;
+const PREFETCH_DISTANCE: f64 = 960.0;
+
+#[derive(Clone)]
+pub(in crate::app) struct ProductCardPaths {
+    pub card: Vec<LiveId>,
+    pub image: Vec<LiveId>,
+    pub name: Vec<LiveId>,
+    pub meta: Vec<LiveId>,
+    pub open: Vec<LiveId>,
+}
+
+fn live_id(name: &str) -> LiveId {
+    LiveId::from_str(name)
+}
+
+fn path(name: &str) -> Vec<LiveId> {
+    vec![live_id(name)]
+}
+
+fn child_path(parent: &str, child: &str) -> Vec<LiveId> {
+    vec![live_id(parent), live_id(child)]
+}
+
+pub(in crate::app) fn catalogue_card_paths() -> Vec<ProductCardPaths> {
+    (0..CATALOGUE_CAPACITY)
+        .map(|index| {
+            if index < 4 {
+                ProductCardPaths {
+                    card: path(&format!("catalogue_card_{index}")),
+                    image: path(&format!("catalogue_image_{index}")),
+                    name: path(&format!("catalogue_name_{index}")),
+                    meta: path(&format!("catalogue_meta_{index}")),
+                    open: path(&format!("catalogue_open_{index}")),
+                }
+            } else {
+                let parent = format!("catalogue_card_{index}");
+                ProductCardPaths {
+                    card: path(&parent),
+                    image: child_path(&parent, "catalogue_image"),
+                    name: child_path(&parent, "catalogue_name"),
+                    meta: child_path(&parent, "catalogue_meta"),
+                    open: child_path(&parent, "catalogue_open"),
+                }
+            }
+        })
+        .collect()
+}
+
+pub(in crate::app) fn home_dress_card_paths() -> Vec<ProductCardPaths> {
+    (0..4)
+        .map(|index| {
+            let parent = format!("home_dress_card_{index}");
+            ProductCardPaths {
+                card: path(&parent),
+                image: child_path(&parent, "catalogue_image"),
+                name: child_path(&parent, "catalogue_name"),
+                meta: child_path(&parent, "catalogue_meta"),
+                open: child_path(&parent, "catalogue_open"),
+            }
+        })
+        .collect()
+}
+
+pub(in crate::app) fn related_product_card_paths() -> Vec<ProductCardPaths> {
+    (0..2)
+        .map(|index| {
+            let parent = format!("related_product_card_{index}");
+            ProductCardPaths {
+                card: path(&parent),
+                image: child_path(&parent, "catalogue_image"),
+                name: child_path(&parent, "catalogue_name"),
+                meta: child_path(&parent, "catalogue_meta"),
+                open: child_path(&parent, "catalogue_open"),
+            }
+        })
+        .collect()
+}
+
+pub(in crate::app) fn catalogue_row_paths() -> Vec<Vec<LiveId>> {
+    (1..=32)
+        .map(|row| path(&format!("catalogue_row_{row}")))
+        .collect()
+}
+
 impl App {
     pub(in crate::app) fn catalogue_image_tap(
         &self,
         cx: &mut Cx,
         event: &Event,
     ) -> Option<routes::Route> {
-        for (index, image_id) in [
-            ids!(catalogue_image_0),
-            ids!(catalogue_image_1),
-            ids!(catalogue_image_2),
-            ids!(catalogue_image_3),
-        ]
-        .iter()
-        .enumerate()
-        {
-            let Some(slug) = self.catalogue_products.get(index) else {
+        if matches!(&self.route, Some(routes::Route::Shop)) {
+            for (index, card) in catalogue_card_paths().iter().enumerate() {
+                if index >= self.catalogue_products.len() {
+                    break;
+                }
+                if let Hit::FingerUp(up) = event.hits(cx, self.ui.widget(cx, &card.image).area()) {
+                    let dx = up.abs.x - up.abs_start.x;
+                    let dy = up.abs.y - up.abs_start.y;
+                    if up.is_over && !up.cancelled && dx * dx + dy * dy < 144.0 {
+                        return Some(routes::Route::Product(
+                            self.catalogue_products[index].clone(),
+                        ));
+                    }
+                }
+            }
+        }
+
+        if matches!(&self.route, Some(routes::Route::Home)) {
+            for (index, card) in home_dress_card_paths().iter().enumerate() {
+                let Some(product) = self.home_dress_items.get(index) else {
+                    continue;
+                };
+                if let Hit::FingerUp(up) = event.hits(cx, self.ui.widget(cx, &card.image).area()) {
+                    let dx = up.abs.x - up.abs_start.x;
+                    let dy = up.abs.y - up.abs_start.y;
+                    if up.is_over && !up.cancelled && dx * dx + dy * dy < 144.0 {
+                        return Some(routes::Route::Product(product.slug.clone()));
+                    }
+                }
+            }
+        }
+
+        for (index, card) in related_product_card_paths().iter().enumerate() {
+            let Some(product) = self.related_products.get(index) else {
                 continue;
             };
-            let area = self.ui.widget(cx, *image_id).area();
-            if let Hit::FingerUp(up) = event.hits(cx, area) {
+            if let Hit::FingerUp(up) = event.hits(cx, self.ui.widget(cx, &card.image).area()) {
                 let dx = up.abs.x - up.abs_start.x;
                 let dy = up.abs.y - up.abs_start.y;
-                if up.is_over && !up.is_sweep && !up.cancelled && dx * dx + dy * dy < 144.0 {
-                    return Some(routes::Route::Product(slug.clone()));
+                if up.is_over && !up.cancelled && dx * dx + dy * dy < 144.0 {
+                    return Some(routes::Route::Product(product.slug.clone()));
                 }
             }
         }
@@ -64,44 +173,168 @@ impl App {
             .set_open(cx, self.selected_category.is_none());
     }
 
-    pub(in crate::app) fn request_catalogue_page(&mut self, cx: &mut Cx, page: u32) {
-        const PAGE_SIZE: u32 = 4;
-        self.catalogue_page = page.max(1);
-        self.catalogue_products.clear();
-        self.featured_slug = None;
-        self.ui
-            .view(cx, ids!(featured_product_showcase))
-            .set_visible(cx, false);
-        self.ui
-            .view(cx, ids!(catalogue_row_1))
-            .set_visible(cx, false);
-        self.ui
-            .view(cx, ids!(catalogue_row_2))
-            .set_visible(cx, false);
-        self.ui.label(cx, ids!(product_status)).set_text(
+    pub(in crate::app) fn render_catalogue_products(&mut self, cx: &mut Cx) {
+        let cards = catalogue_card_paths();
+        for (index, card) in cards.iter().enumerate() {
+            let product = self.catalogue_items.get(index);
+            self.ui
+                .widget(cx, &card.card)
+                .set_visible(cx, product.is_some());
+            let Some(product) = product else {
+                continue;
+            };
+            self.ui.label(cx, &card.name).set_text(cx, &product.name);
+            let stock = if product.stock == 0 {
+                "SOLD OUT".to_owned()
+            } else {
+                format!("{} IN STOCK", product.stock)
+            };
+            self.ui.label(cx, &card.meta).set_text(
+                cx,
+                &format!(
+                    "{} {}  ·  {}\n{stock}",
+                    product.currency, product.price, product.category.name
+                ),
+            );
+            let image_url = product
+                .images
+                .iter()
+                .min_by_key(|image| image.position)
+                .map(|image| image.url.clone());
+            if let Some(image_url) = image_url {
+                self.queue_image(cx, &card.image, &image_url);
+            }
+        }
+        for (row_index, row) in catalogue_row_paths().iter().enumerate() {
+            let start = row_index * 2;
+            self.ui
+                .view(cx, row)
+                .set_visible(cx, start < self.catalogue_items.len());
+        }
+    }
+
+    pub(in crate::app) fn render_home_dress_products(&mut self, cx: &mut Cx) {
+        for (index, card) in home_dress_card_paths().iter().enumerate() {
+            let product = self.home_dress_items.get(index);
+            self.ui
+                .widget(cx, &card.card)
+                .set_visible(cx, product.is_some());
+            let Some(product) = product else {
+                continue;
+            };
+            self.ui.label(cx, &card.name).set_text(cx, &product.name);
+            let stock = if product.stock == 0 {
+                "SOLD OUT".to_owned()
+            } else {
+                format!("{} IN STOCK", product.stock)
+            };
+            self.ui.label(cx, &card.meta).set_text(
+                cx,
+                &format!("{} {}  ·  {}", product.currency, product.price, stock),
+            );
+            let image_url = product
+                .images
+                .iter()
+                .min_by_key(|image| image.position)
+                .map(|image| image.url.clone());
+            if let Some(image_url) = image_url {
+                self.queue_image(cx, &card.image, &image_url);
+            }
+        }
+        self.ui.label(cx, ids!(home_dress_status)).set_text(
             cx,
-            &format!("Loading products · page {}…", self.catalogue_page),
+            if self.home_dress_items.is_empty() {
+                "Dresses will appear here when the catalogue is available."
+            } else {
+                "Curated from the live FSOCIETY collection."
+            },
         );
+    }
+
+    pub(in crate::app) fn request_home_dress_products(&mut self, cx: &mut Cx) {
+        if self.home_dress_loaded {
+            return;
+        }
         self.ui
-            .label(cx, ids!(catalogue_page_label))
-            .set_text(cx, &format!("PAGE {}", self.catalogue_page));
-        self.ui
-            .widget(cx, ids!(catalogue_content))
-            .set_scroll_pos(cx, Default::default());
-        self.ui
-            .widget(cx, ids!(catalogue_previous))
-            .set_disabled(cx, self.catalogue_page <= 1);
-        self.ui
-            .widget(cx, ids!(catalogue_next))
-            .set_disabled(cx, false);
+            .label(cx, ids!(home_dress_status))
+            .set_text(cx, "Loading the latest dresses…");
         if let Some(worker) = self.data.as_ref() {
             if let Err(error) = worker.products(fsociety_api::ProductFilters {
-                page: Some(self.catalogue_page),
-                page_size: Some(PAGE_SIZE),
+                page: Some(1),
+                page_size: Some(4),
+                category: Some("dress".to_owned()),
+                sort: Some("newest".to_owned()),
+                ..Default::default()
+            }) {
+                self.ui
+                    .label(cx, ids!(home_dress_status))
+                    .set_text(cx, &format!("Dress edit unavailable: {error}"));
+            }
+        }
+    }
+
+    pub(in crate::app) fn is_home_dress_request(
+        &self,
+        filters: &fsociety_api::ProductFilters,
+    ) -> bool {
+        matches!(&self.route, Some(routes::Route::Home))
+            && filters.page.unwrap_or(1) == 1
+            && filters.page_size == Some(4)
+            && filters.category.as_deref() == Some("dress")
+            && filters.sort.as_deref() == Some("newest")
+    }
+
+    pub(in crate::app) fn request_catalogue_page(&mut self, cx: &mut Cx, page: u32) {
+        if page <= 1 {
+            self.catalogue_page = 0;
+            self.catalogue_total = 0;
+            self.catalogue_products.clear();
+            self.catalogue_items.clear();
+            self.catalogue_loading_page = None;
+            self.ui
+                .widget(cx, ids!(catalogue_content))
+                .set_scroll_pos(cx, Default::default());
+            for row in catalogue_row_paths() {
+                self.ui.view(cx, &row).set_visible(cx, false);
+            }
+        }
+        if self.catalogue_loading_page.is_some()
+            || self.catalogue_items.len() >= CATALOGUE_CAPACITY
+            || (page > 1 && self.catalogue_items.len() >= self.catalogue_total as usize)
+        {
+            return;
+        }
+
+        self.catalogue_retry_page = None;
+        self.ui
+            .widget(cx, ids!(catalogue_retry_button))
+            .set_visible(cx, false);
+        self.catalogue_loading_page = Some(page.max(1));
+        self.ui.label(cx, ids!(product_status)).set_text(
+            cx,
+            if self.catalogue_items.is_empty() {
+                "Loading the live collection…"
+            } else {
+                "Loading more pieces…"
+            },
+        );
+        self.ui
+            .widget(cx, ids!(catalogue_page_label))
+            .set_visible(cx, true);
+
+        if let Some(worker) = self.data.as_ref() {
+            if let Err(error) = worker.products(fsociety_api::ProductFilters {
+                page: Some(page.max(1)),
+                page_size: Some(CATALOGUE_PAGE_SIZE),
                 category: self.selected_category.clone(),
                 sort: Some("newest".to_owned()),
                 ..Default::default()
             }) {
+                self.catalogue_loading_page = None;
+                self.catalogue_retry_page = Some(page.max(1));
+                self.ui
+                    .widget(cx, ids!(catalogue_retry_button))
+                    .set_visible(cx, matches!(&self.route, Some(routes::Route::Shop)));
                 self.ui
                     .label(cx, ids!(product_status))
                     .set_text(cx, &format!("Catalogue unavailable: {error}"));
@@ -113,8 +346,29 @@ impl App {
         &self,
         filters: &fsociety_api::ProductFilters,
     ) -> bool {
-        matches!(&self.route, Some(routes::Route::Home | routes::Route::Shop))
-            && filters.page.unwrap_or(1) == self.catalogue_page
+        filters.page == self.catalogue_loading_page
+            && filters.page_size == Some(CATALOGUE_PAGE_SIZE)
             && filters.category.as_deref() == self.selected_category.as_deref()
+            && filters.sort.as_deref() == Some("newest")
+    }
+
+    pub(in crate::app) fn maybe_load_more_products(&mut self, cx: &mut Cx) {
+        if !matches!(&self.route, Some(routes::Route::Shop))
+            || self.catalogue_loading_page.is_some()
+            || self.catalogue_retry_page.is_some()
+            || self.catalogue_page == 0
+            || self.catalogue_items.is_empty()
+            || self.catalogue_items.len() >= CATALOGUE_CAPACITY
+            || self.catalogue_items.len() >= self.catalogue_total as usize
+        {
+            return;
+        }
+        let Some(extent) = self.ui.view(cx, ids!(catalogue_content)).scroll_extent() else {
+            return;
+        };
+        let remaining = (extent.total.y - extent.visible.y - extent.pos.y).max(0.0);
+        if extent.total.y <= extent.visible.y + 1.0 || remaining <= PREFETCH_DISTANCE {
+            self.request_catalogue_page(cx, self.catalogue_page.saturating_add(1));
+        }
     }
 }

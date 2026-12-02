@@ -33,9 +33,20 @@ impl MatchEvent for App {
     fn handle_signal(&mut self, cx: &mut Cx) {
         self.drain_api_events(cx);
         self.drain_image_events(cx);
+        self.maybe_load_more_products(cx);
     }
 
     fn handle_actions(&mut self, cx: &mut Cx, actions: &Actions) {
+        if self
+            .ui
+            .button(cx, ids!(catalogue_retry_button))
+            .clicked(actions)
+        {
+            if let Some(page) = self.catalogue_retry_page {
+                self.request_catalogue_page(cx, page);
+            }
+        }
+
         let category_index = if self
             .ui
             .button(cx, ids!(category_all_button))
@@ -155,6 +166,26 @@ impl MatchEvent for App {
             self.select_tab(cx, tab);
         }
 
+        let selected_catalogue_product = super::catalogue::catalogue_card_paths()
+            .iter()
+            .enumerate()
+            .find(|(_, card)| self.ui.button(cx, &card.open).clicked(actions))
+            .and_then(|(index, _)| self.catalogue_products.get(index))
+            .cloned()
+            .map(routes::Route::Product);
+        let selected_home_dress = super::catalogue::home_dress_card_paths()
+            .iter()
+            .enumerate()
+            .find(|(_, card)| self.ui.button(cx, &card.open).clicked(actions))
+            .and_then(|(index, _)| self.home_dress_items.get(index))
+            .map(|product| routes::Route::Product(product.slug.clone()));
+        let selected_related_product = super::catalogue::related_product_card_paths()
+            .iter()
+            .enumerate()
+            .find(|(_, card)| self.ui.button(cx, &card.open).clicked(actions))
+            .and_then(|(index, _)| self.related_products.get(index))
+            .map(|product| routes::Route::Product(product.slug.clone()));
+
         let next_route = if self.ui.button(cx, ids!(shop_cta)).clicked(actions)
             || self.ui.button(cx, ids!(search_button)).clicked(actions)
         {
@@ -165,41 +196,11 @@ impl MatchEvent for App {
             .clicked(actions)
         {
             self.featured_slug.clone().map(routes::Route::Product)
-        } else if self.ui.button(cx, ids!(catalogue_open_0)).clicked(actions) {
-            self.catalogue_products
-                .first()
-                .cloned()
-                .map(routes::Route::Product)
-        } else if self.ui.button(cx, ids!(catalogue_open_1)).clicked(actions) {
-            self.catalogue_products
-                .get(1)
-                .cloned()
-                .map(routes::Route::Product)
-        } else if self.ui.button(cx, ids!(catalogue_open_2)).clicked(actions) {
-            self.catalogue_products
-                .get(2)
-                .cloned()
-                .map(routes::Route::Product)
-        } else if self.ui.button(cx, ids!(catalogue_open_3)).clicked(actions) {
-            self.catalogue_products
-                .get(3)
-                .cloned()
-                .map(routes::Route::Product)
-        } else if self
-            .ui
-            .button(cx, ids!(catalogue_previous))
-            .clicked(actions)
+        } else if let Some(route) = selected_catalogue_product
+            .or(selected_home_dress)
+            .or(selected_related_product)
         {
-            if self.catalogue_page > 1 {
-                self.request_catalogue_page(cx, self.catalogue_page - 1);
-            }
-            None
-        } else if self.ui.button(cx, ids!(catalogue_next)).clicked(actions) {
-            let pages = self.catalogue_total.div_ceil(4) as u32;
-            if self.catalogue_page < pages {
-                self.request_catalogue_page(cx, self.catalogue_page + 1);
-            }
-            None
+            Some(route)
         } else if self.ui.button(cx, ids!(bag_button)).clicked(actions) {
             Some(routes::Route::Checkout)
         } else if self
