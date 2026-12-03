@@ -92,9 +92,15 @@ pub struct App {
     #[rust]
     featured_slug: Option<String>,
     #[rust]
+    featured_product: Option<fsociety_api::Product>,
+    #[rust]
     home_dress_items: Vec<fsociety_api::Product>,
     #[rust]
     home_dress_loaded: bool,
+    #[rust]
+    home_showcase_page: Option<u32>,
+    #[rust]
+    launch_seed: u64,
     #[rust]
     catalogue_page: u32,
     #[rust]
@@ -144,6 +150,28 @@ pub struct App {
 }
 
 impl App {
+    pub(in crate::app) fn new_launch_seed() -> u64 {
+        let nanos = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap_or_default()
+            .as_nanos();
+        let folded = (nanos as u64)
+            ^ ((nanos >> 64) as u64)
+            ^ u64::from(std::process::id()).wrapping_mul(0x9E37_79B9_7F4A_7C15);
+        if folded == 0 {
+            0x9E37_79B9_7F4A_7C15
+        } else {
+            folded
+        }
+    }
+
+    pub(in crate::app) fn ensure_launch_seed(&mut self) -> u64 {
+        if self.launch_seed == 0 {
+            self.launch_seed = Self::new_launch_seed();
+        }
+        self.launch_seed
+    }
+
     pub(in crate::app) fn active_search_query(&self) -> Option<String> {
         let trimmed = self.search_query.trim();
         (!trimmed.is_empty()).then(|| trimmed.to_owned())
@@ -308,24 +336,35 @@ impl App {
                     filters,
                     result: Ok(response),
                 } if self.is_home_dress_request(&filters) => {
-                    self.home_dress_items = response.items;
+                    if response.items.is_empty() && filters.page.unwrap_or(1) > 1 {
+                        self.home_showcase_page = None;
+                        self.request_home_showcase_page(cx, 1);
+                        continue;
+                    }
+                    self.home_showcase_page = None;
+                    let seed = self.ensure_launch_seed();
+                    let mut pool = response.items;
+                    crate::app::screens::catalogue::shuffle_with_seed(&mut pool, seed);
+                    let featured = pool.first().cloned();
+                    self.home_dress_items = if pool.len() > 4 {
+                        pool.into_iter().skip(1).take(4).collect()
+                    } else {
+                        pool
+                    };
                     self.home_dress_loaded = true;
-                    self.featured_slug = self
-                        .home_dress_items
-                        .first()
-                        .map(|product| product.slug.clone());
+                    self.featured_slug = featured.as_ref().map(|product| product.slug.clone());
+                    self.featured_product = featured.clone();
                     self.ui
                         .view(cx, ids!(featured_product_showcase))
-                        .set_visible(cx, !self.home_dress_items.is_empty());
-                    let featured_image = self.home_dress_items.first().and_then(|product| {
+                        .set_visible(cx, featured.is_some());
+                    if let Some(image_url) = featured.as_ref().and_then(|product| {
                         product
                             .images
                             .iter()
                             .min_by_key(|image| image.position)
-                            .map(|image| image.url.clone())
-                    });
-                    if let Some(image_url) = featured_image {
-                        self.queue_image(cx, ids!(featured_product_image), &image_url);
+                            .map(|image| image.url.as_str())
+                    }) {
+                        self.queue_image(cx, ids!(featured_product_image), image_url);
                     }
                     self.render_home_dress_products(cx);
                 }
@@ -333,10 +372,11 @@ impl App {
                     filters,
                     result: Err(error),
                 } if self.is_home_dress_request(&filters) => {
+                    self.home_showcase_page = None;
                     self.home_dress_loaded = true;
                     self.ui
                         .label(cx, ids!(home_dress_status))
-                        .set_text(cx, &format!("Dress edit unavailable: {error}"));
+                        .set_text(cx, &format!("Featured picks unavailable: {error}"));
                     self.ui
                         .view(cx, ids!(home_dress_loading_skeleton))
                         .set_visible(cx, false);
@@ -1010,5 +1050,18 @@ mod tests {
         assert!(detail.contains("Mind · strong · about 5 min"));
         assert!(detail.contains("What happens\nMemories are stabilized during sleep."));
         assert!(detail.contains("Topics: memory"));
+    }
+
+    #[test]
+    fn launch_shuffle_varies_home_order_for_distinct_seeds() {
+        let mut first = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9];
+        let mut second = first;
+        crate::app::screens::catalogue::shuffle_with_seed(&mut first, 11);
+        crate::app::screens::catalogue::shuffle_with_seed(&mut second, 29);
+        assert_ne!(first, second);
+        first.sort_unstable();
+        second.sort_unstable();
+        assert_eq!(first, [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]);
+        assert_eq!(second, [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]);
     }
 }

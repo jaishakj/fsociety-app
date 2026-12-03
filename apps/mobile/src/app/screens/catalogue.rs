@@ -8,7 +8,27 @@ use std::sync::OnceLock;
 
 pub(in crate::app) const CATALOGUE_PAGE_SIZE: u32 = 8;
 pub(in crate::app) const CATALOGUE_CAPACITY: usize = 64;
+const HOME_POOL_PAGE_SIZE: u32 = 20;
 const PREFETCH_DISTANCE: f64 = 960.0;
+
+pub(in crate::app) fn shuffle_with_seed<T>(items: &mut [T], mut state: u64) {
+    if items.len() <= 1 {
+        return;
+    }
+    if state == 0 {
+        state = 0x9E37_79B9_7F4A_7C15;
+    }
+    for index in (1..items.len()).rev() {
+        // SplitMix64 step gives a clean per-launch permutation without extra deps.
+        state = state.wrapping_add(0x9E37_79B9_7F4A_7C15);
+        let mut mixed = state;
+        mixed = (mixed ^ (mixed >> 30)).wrapping_mul(0xBF58_476D_1CE4_E5B9);
+        mixed = (mixed ^ (mixed >> 27)).wrapping_mul(0x94D0_49BB_1331_11EB);
+        mixed ^= mixed >> 31;
+        let swap_index = (mixed as usize) % (index + 1);
+        items.swap(index, swap_index);
+    }
+}
 
 #[derive(Clone)]
 pub(in crate::app) struct ProductCardPaths {
@@ -258,9 +278,9 @@ impl App {
         self.ui.label(cx, ids!(home_dress_status)).set_text(
             cx,
             if self.home_dress_items.is_empty() {
-                "Dresses will appear here when the catalogue is available."
+                "Featured pieces will appear here when the catalogue is available."
             } else {
-                "Curated from the live FSOCIETY collection."
+                "Mixed fresh from the live FSOCIETY catalogue."
             },
         );
         let is_loading = !self.home_dress_loaded;
@@ -274,12 +294,19 @@ impl App {
     }
 
     pub(in crate::app) fn request_home_dress_products(&mut self, cx: &mut Cx) {
-        if self.home_dress_loaded {
+        if self.home_dress_loaded || self.home_showcase_page.is_some() {
             return;
         }
+        let seed = self.ensure_launch_seed();
+        let initial_page = if seed & 1 == 0 { 1 } else { 2 };
+        self.request_home_showcase_page(cx, initial_page);
+    }
+
+    pub(in crate::app) fn request_home_showcase_page(&mut self, cx: &mut Cx, page: u32) {
+        self.home_showcase_page = Some(page.max(1));
         self.ui
             .label(cx, ids!(home_dress_status))
-            .set_text(cx, "Loading the latest dresses…");
+            .set_text(cx, "Finding fresh pieces for you…");
         self.ui
             .view(cx, ids!(home_dress_loading_skeleton))
             .set_visible(cx, true);
@@ -289,15 +316,15 @@ impl App {
         }
         if let Some(worker) = self.data.as_ref() {
             if let Err(error) = worker.products(fsociety_api::ProductFilters {
-                page: Some(1),
-                page_size: Some(4),
-                category: Some("dress".to_owned()),
+                page: self.home_showcase_page,
+                page_size: Some(HOME_POOL_PAGE_SIZE),
                 sort: Some("newest".to_owned()),
                 ..Default::default()
             }) {
+                self.home_showcase_page = None;
                 self.ui
                     .label(cx, ids!(home_dress_status))
-                    .set_text(cx, &format!("Dress edit unavailable: {error}"));
+                    .set_text(cx, &format!("Featured picks unavailable: {error}"));
                 self.ui
                     .view(cx, ids!(home_dress_loading_skeleton))
                     .set_visible(cx, false);
@@ -313,10 +340,10 @@ impl App {
         &self,
         filters: &fsociety_api::ProductFilters,
     ) -> bool {
-        matches!(&self.route, Some(routes::Route::Home))
-            && filters.page.unwrap_or(1) == 1
-            && filters.page_size == Some(4)
-            && filters.category.as_deref() == Some("dress")
+        self.home_showcase_page.is_some()
+            && filters.page == self.home_showcase_page
+            && filters.page_size == Some(HOME_POOL_PAGE_SIZE)
+            && filters.category.is_none()
             && filters.q.is_none()
             && filters.sort.as_deref() == Some("newest")
     }

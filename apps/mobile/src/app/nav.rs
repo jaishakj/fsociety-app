@@ -313,19 +313,22 @@ impl App {
             routes::Route::Home => {
                 self.render_category_buttons(cx);
                 if self.home_dress_loaded {
-                    self.featured_slug = self
-                        .home_dress_items
-                        .first()
+                    let featured_product = self
+                        .featured_product
+                        .clone()
+                        .or_else(|| self.home_dress_items.first().cloned());
+                    self.featured_slug = featured_product
+                        .as_ref()
                         .map(|product| product.slug.clone());
                     self.ui
                         .view(cx, ids!(featured_product_showcase))
-                        .set_visible(cx, !self.home_dress_items.is_empty());
-                    let featured_image = self.home_dress_items.first().and_then(|product| {
+                        .set_visible(cx, featured_product.is_some());
+                    let featured_image = featured_product.and_then(|product| {
                         product
                             .images
-                            .iter()
+                            .into_iter()
                             .min_by_key(|image| image.position)
-                            .map(|image| image.url.clone())
+                            .map(|image| image.url)
                     });
                     if let Some(image_url) = featured_image {
                         self.queue_image(cx, ids!(featured_product_image), &image_url);
