@@ -274,7 +274,6 @@ impl App {
         ] {
             let active = active_tab == tab;
             let button = self.ui.button(cx, button_id);
-            button.set_open(cx, active);
             if let Some(mut inner) = button.borrow_mut() {
                 let target_color = if active { active_color } else { inactive_color };
                 if inner.draw_icon.color != target_color {
@@ -282,6 +281,7 @@ impl App {
                     inner.redraw(cx);
                 }
             }
+            button.set_open(cx, active);
         }
         let fireflies = self.ui.widget(cx, ids!(firefly_field));
         crate::ui::set_fireflies_active(

@@ -1,6 +1,6 @@
 use self::formatting::format_concept_detail;
 use crate::{data, images, routes};
-use makepad_widgets::makepad_platform::makepad_live_id::LiveId;
+use makepad_widgets::makepad_platform::{event::TouchState, makepad_live_id::LiveId};
 use makepad_widgets::*;
 use std::{
     collections::HashMap,
