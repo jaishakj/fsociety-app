@@ -6,6 +6,15 @@ use crate::routes;
 use chrono::Timelike;
 use makepad_widgets::*;
 
+fn theme_vec4(rgb: fsociety_theme::Rgb) -> Vec4f {
+    vec4(
+        f32::from(rgb.0) / 255.0,
+        f32::from(rgb.1) / 255.0,
+        f32::from(rgb.2) / 255.0,
+        1.0,
+    )
+}
+
 impl App {
     pub(in crate::app) fn navigate_to(&mut self, cx: &mut Cx, route: routes::Route) {
         let route = self.navigation.push(route);
@@ -255,18 +264,25 @@ impl App {
             .set_uniform(cx, live_id!(rotation), &[0.0]);
         self.route = Some(route.clone());
         let active_tab = self.navigation.active_tab();
-        self.ui
-            .button(cx, ids!(home_button))
-            .set_open(cx, active_tab == routes::Tab::Home);
-        self.ui
-            .button(cx, ids!(shop_button))
-            .set_open(cx, active_tab == routes::Tab::Shop);
-        self.ui
-            .button(cx, ids!(reality_button))
-            .set_open(cx, active_tab == routes::Tab::Reality);
-        self.ui
-            .button(cx, ids!(account_button))
-            .set_open(cx, active_tab == routes::Tab::Account);
+        let active_color = theme_vec4(fsociety_theme::PAPER);
+        let inactive_color = theme_vec4(fsociety_theme::STEEL);
+        for (button_id, tab) in [
+            (ids!(home_button), routes::Tab::Home),
+            (ids!(shop_button), routes::Tab::Shop),
+            (ids!(reality_button), routes::Tab::Reality),
+            (ids!(account_button), routes::Tab::Account),
+        ] {
+            let active = active_tab == tab;
+            let button = self.ui.button(cx, button_id);
+            button.set_open(cx, active);
+            if let Some(mut inner) = button.borrow_mut() {
+                let target_color = if active { active_color } else { inactive_color };
+                if inner.draw_icon.color != target_color {
+                    inner.draw_icon.color = target_color;
+                    inner.redraw(cx);
+                }
+            }
+        }
         let fireflies = self.ui.widget(cx, ids!(firefly_field));
         crate::ui::set_fireflies_active(
             cx,

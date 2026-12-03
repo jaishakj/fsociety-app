@@ -3,7 +3,7 @@ use crate::ids;
 use crate::{data, images, routes};
 use makepad_widgets::makepad_platform::makepad_live_id::LiveId;
 use makepad_widgets::*;
-use makepad_widgets::{ButtonWidgetRefExt, LabelWidgetRefExt, MatchEvent};
+use makepad_widgets::{ButtonWidgetRefExt, LabelWidgetRefExt, MatchEvent, TextInputWidgetRefExt};
 use std::path::PathBuf;
 
 impl MatchEvent for App {
@@ -24,6 +24,7 @@ impl MatchEvent for App {
             .unwrap_or_default();
         self.render_category_buttons(cx);
         self.render_bag(cx);
+        self.set_search_panel_open(cx, false);
         if let Some(worker) = self.data.as_ref() {
             let _ = worker.categories();
             // Load an existing Android Keystore session so the account and
@@ -189,9 +190,30 @@ impl MatchEvent for App {
             .and_then(|(index, _)| self.related_products.get(index))
             .map(|product| routes::Route::Product(product.slug.clone()));
 
-        let next_route = if self.ui.button(cx, ids!(shop_cta)).clicked(actions)
-            || self.ui.button(cx, ids!(search_button)).clicked(actions)
+        if self.ui.button(cx, ids!(search_button)).clicked(actions) {
+            let next_open = !self.search_open;
+            self.set_search_panel_open(cx, next_open);
+        }
+        let search_input = self.ui.text_input(cx, ids!(search_input));
+        if let Some((submitted, _)) = search_input.returned(actions) {
+            self.submit_catalogue_search(cx, &submitted);
+        } else if self
+            .ui
+            .button(cx, ids!(search_submit_button))
+            .clicked(actions)
         {
+            let query = search_input.text();
+            self.submit_catalogue_search(cx, &query);
+        } else if self
+            .ui
+            .button(cx, ids!(search_close_button))
+            .clicked(actions)
+            || search_input.escaped(actions)
+        {
+            self.clear_and_close_search(cx);
+        }
+
+        let next_route = if self.ui.button(cx, ids!(shop_cta)).clicked(actions) {
             Some(routes::Route::Shop)
         } else if self
             .ui
@@ -330,10 +352,18 @@ impl MatchEvent for App {
         {
             self.navigate_to(cx, routes::Route::Checkout);
         }
-        if self.ui.button(cx, ids!(bag_clear_button)).clicked(actions) {
-            self.persistent_state.cart.items.clear();
-            self.persist_state();
-            self.render_bag(cx);
+        if self
+            .ui
+            .button(cx, ids!(bag_checkout_button))
+            .clicked(actions)
+        {
+            self.checkout_bag(cx);
+        }
+        if let Some(slot_index) = super::bag::bag_remove_button_ids()
+            .iter()
+            .position(|button_id| self.ui.button(cx, *button_id).clicked(actions))
+        {
+            self.remove_bag_item(cx, slot_index);
         }
 
         if self
@@ -483,6 +513,43 @@ impl MatchEvent for App {
             self.reality_boop_started = None;
             self.reality_boop_pending = true;
             self.next_frame = cx.new_next_frame();
+        }
+    }
+}
+
+impl App {
+    fn set_search_panel_open(&mut self, cx: &mut Cx, open: bool) {
+        self.search_open = open;
+        self.ui.widget(cx, ids!(search_panel)).set_visible(cx, open);
+        let input = self.ui.text_input(cx, ids!(search_input));
+        if open {
+            input.set_text(cx, &self.search_query);
+            input.take_key_focus(cx);
+        } else {
+            cx.revert_key_focus();
+        }
+    }
+
+    fn submit_catalogue_search(&mut self, cx: &mut Cx, raw_query: &str) {
+        let normalized = raw_query.trim().to_owned();
+        self.search_query = normalized.clone();
+        self.ui
+            .text_input(cx, ids!(search_input))
+            .set_text(cx, &normalized);
+        cx.revert_key_focus();
+        self.request_catalogue_page(cx, 1);
+        if !matches!(&self.route, Some(routes::Route::Shop)) {
+            self.navigate_to(cx, routes::Route::Shop);
+        }
+    }
+
+    fn clear_and_close_search(&mut self, cx: &mut Cx) {
+        let had_query = self.active_search_query().is_some();
+        self.search_query.clear();
+        self.ui.text_input(cx, ids!(search_input)).set_text(cx, "");
+        self.set_search_panel_open(cx, false);
+        if had_query {
+            self.request_catalogue_page(cx, 1);
         }
     }
 }

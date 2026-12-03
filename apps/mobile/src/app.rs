@@ -12,6 +12,33 @@ mod formatting;
 mod nav;
 mod screens;
 
+const MOUSE_POINTER_ID: u64 = u64::MAX;
+
+#[derive(Clone, Copy, Debug)]
+struct PointerTrack {
+    abs_start: Vec2d,
+    max_distance_sq: f64,
+}
+
+#[derive(Clone, Copy, Debug)]
+pub(in crate::app) struct PointerRelease {
+    pub abs_start: Vec2d,
+    pub abs_end: Vec2d,
+    pub max_distance_sq: f64,
+}
+
+impl PointerRelease {
+    pub(in crate::app) fn delta(&self) -> Vec2d {
+        self.abs_end - self.abs_start
+    }
+
+    pub(in crate::app) fn is_tap_in(&self, area_rect: Rect) -> bool {
+        area_rect.contains(self.abs_start)
+            && area_rect.contains(self.abs_end)
+            && self.max_distance_sq < 144.0
+    }
+}
+
 #[derive(Script, ScriptHook)]
 pub struct App {
     #[live]
@@ -30,6 +57,14 @@ pub struct App {
     image_events: Option<mpsc::Receiver<images::ImageResult>>,
     #[rust]
     image_targets: HashMap<Vec<LiveId>, String>,
+    #[rust]
+    loaded_image_urls: HashMap<Vec<LiveId>, String>,
+    #[rust]
+    pointer_starts: HashMap<u64, PointerTrack>,
+    #[rust]
+    search_open: bool,
+    #[rust]
+    search_query: String,
     #[rust]
     persistent_state: fsociety_store::PersistentState,
     #[rust]
@@ -109,6 +144,81 @@ pub struct App {
 }
 
 impl App {
+    pub(in crate::app) fn active_search_query(&self) -> Option<String> {
+        let trimmed = self.search_query.trim();
+        (!trimmed.is_empty()).then(|| trimmed.to_owned())
+    }
+
+    fn collect_pointer_releases(&mut self, event: &Event) -> Vec<PointerRelease> {
+        let mut releases = Vec::new();
+        match event {
+            Event::TouchUpdate(e) => {
+                for touch in &e.touches {
+                    match touch.state {
+                        TouchState::Start => {
+                            self.pointer_starts.insert(
+                                touch.uid,
+                                PointerTrack {
+                                    abs_start: touch.abs,
+                                    max_distance_sq: 0.0,
+                                },
+                            );
+                        }
+                        TouchState::Move => {
+                            if let Some(track) = self.pointer_starts.get_mut(&touch.uid) {
+                                let delta = touch.abs - track.abs_start;
+                                track.max_distance_sq = track
+                                    .max_distance_sq
+                                    .max(delta.x * delta.x + delta.y * delta.y);
+                            }
+                        }
+                        TouchState::Stop => {
+                            if let Some(track) = self.pointer_starts.remove(&touch.uid) {
+                                releases.push(PointerRelease {
+                                    abs_start: track.abs_start,
+                                    abs_end: touch.abs,
+                                    max_distance_sq: track.max_distance_sq,
+                                });
+                            }
+                        }
+                        TouchState::Cancel => {
+                            self.pointer_starts.remove(&touch.uid);
+                        }
+                        TouchState::Stable => {}
+                    }
+                }
+            }
+            Event::MouseDown(e) if e.button.is_primary() => {
+                self.pointer_starts.insert(
+                    MOUSE_POINTER_ID,
+                    PointerTrack {
+                        abs_start: e.abs,
+                        max_distance_sq: 0.0,
+                    },
+                );
+            }
+            Event::MouseMove(e) => {
+                if let Some(track) = self.pointer_starts.get_mut(&MOUSE_POINTER_ID) {
+                    let delta = e.abs - track.abs_start;
+                    track.max_distance_sq = track
+                        .max_distance_sq
+                        .max(delta.x * delta.x + delta.y * delta.y);
+                }
+            }
+            Event::MouseUp(e) if e.button.is_primary() => {
+                if let Some(track) = self.pointer_starts.remove(&MOUSE_POINTER_ID) {
+                    releases.push(PointerRelease {
+                        abs_start: track.abs_start,
+                        abs_end: e.abs,
+                        max_distance_sq: track.max_distance_sq,
+                    });
+                }
+            }
+            _ => {}
+        }
+        releases
+    }
+
     fn persist_state(&self) {
         if let Some(path) = self.persistent_state_path.as_ref() {
             if let Err(error) = fsociety_store::save_json(path, &self.persistent_state) {
@@ -118,12 +228,19 @@ impl App {
     }
 
     fn queue_image(&mut self, cx: &mut Cx, image_id: &[LiveId], url: &str) {
+        if self.loaded_image_urls.get(image_id).map(String::as_str) == Some(url)
+            || self.image_targets.get(image_id).map(String::as_str) == Some(url)
+        {
+            return;
+        }
+        self.loaded_image_urls.remove(image_id);
         self.image_targets.insert(image_id.to_vec(), url.to_owned());
         if self
             .image_loader
             .as_ref()
             .is_some_and(|loader| loader.load(url.to_owned()).is_err())
         {
+            self.image_targets.remove(image_id);
             self.ui
                 .label(cx, ids!(product_status))
                 .set_text(cx, "Product images are temporarily unavailable.");
@@ -138,24 +255,33 @@ impl App {
             }
         }
         for result in results {
+            let targets: Vec<_> = self
+                .image_targets
+                .iter()
+                .filter_map(|(image_id, url)| (url == &result.url).then_some(image_id.clone()))
+                .collect();
             match result.bytes {
                 Ok(bytes) => {
-                    let targets: Vec<_> = self
-                        .image_targets
-                        .iter()
-                        .filter_map(|(image_id, url)| {
-                            (url == &result.url).then_some(image_id.clone())
-                        })
-                        .collect();
                     for image_id in targets {
-                        let _ = self.ui.image(cx, &image_id).load_image_from_data_async(
-                            cx,
-                            Path::new(&result.url),
-                            Arc::clone(&bytes),
-                        );
+                        if self
+                            .ui
+                            .image(cx, &image_id)
+                            .load_image_from_data_async(
+                                cx,
+                                Path::new(&result.url),
+                                Arc::clone(&bytes),
+                            )
+                            .is_ok()
+                        {
+                            self.loaded_image_urls.insert(image_id, result.url.clone());
+                        }
                     }
                 }
                 Err(_) => {
+                    for image_id in targets {
+                        self.image_targets.remove(&image_id);
+                        self.loaded_image_urls.remove(&image_id);
+                    }
                     self.ui.label(cx, ids!(product_status)).set_text(
                         cx,
                         "A product image could not load. Check your connection and retry.",
@@ -249,13 +375,20 @@ impl App {
                     self.render_catalogue_products(cx);
                     let loaded = self.catalogue_items.len();
                     let total = self.catalogue_total as usize;
+                    let active_search = self.active_search_query();
                     let status = if loaded == 0 {
-                        if self.selected_category.is_some() {
+                        if let Some(query) = active_search.as_deref() {
+                            format!(
+                                "No products matched \"{query}\". Try another search or clear it."
+                            )
+                        } else if self.selected_category.is_some() {
                             "No products match this category. Choose ALL or another category."
                                 .to_owned()
                         } else {
                             "No products are available in the live catalogue right now.".to_owned()
                         }
+                    } else if let Some(query) = active_search.as_deref() {
+                        format!("Showing {loaded} of {total} results for \"{query}\".")
                     } else if loaded >= total {
                         format!("Showing all {loaded} pieces from the live catalogue.")
                     } else if loaded >= crate::app::screens::catalogue::CATALOGUE_CAPACITY {
@@ -588,39 +721,6 @@ impl AppMain for App {
                 handled.set(true);
             }
         }
-        if let Some(route) = self.catalogue_image_tap(cx, event) {
-            self.navigate_to(cx, route);
-        }
-        if let Some(index) = self.product_thumbnail_tap(cx, event) {
-            self.product_image_index = index;
-            self.load_product_gallery(cx);
-        }
-        if let Some(index) = self.product_gallery_swipe(cx, event) {
-            self.product_image_index = index;
-            self.load_product_gallery(cx);
-        }
-        if let Hit::FingerUp(up) = event.hits(cx, self.ui.widget(cx, ids!(app_wordmark)).area()) {
-            let dx = up.abs.x - up.abs_start.x;
-            let dy = up.abs.y - up.abs_start.y;
-            if up.is_over && !up.cancelled && dx * dx + dy * dy < 144.0 {
-                if self.wordmark_egg_active {
-                    self.wordmark_egg_active = false;
-                    self.wordmark_taps = 0;
-                    self.ui
-                        .label(cx, ids!(app_wordmark))
-                        .set_text(cx, "FSOCIETY");
-                } else {
-                    self.wordmark_taps = self.wordmark_taps.saturating_add(1);
-                    if self.wordmark_taps >= 5 {
-                        self.wordmark_egg_active = true;
-                        self.wordmark_taps = 0;
-                        self.ui
-                            .label(cx, ids!(app_wordmark))
-                            .set_text(cx, "WE ARE MANY");
-                    }
-                }
-            }
-        }
         if let Some(next) = self.next_frame.is_event(event) {
             let home_visible =
                 matches!(&self.route, Some(routes::Route::Home | routes::Route::Shop));
@@ -725,7 +825,49 @@ impl AppMain for App {
         }
         self.match_event(cx, event);
         self.ui.handle_event(cx, event, &mut Scope::empty());
-        self.maybe_load_more_products(cx);
+        // Track passive card/gallery/wordmark taps strictly after the UI tree
+        // handles pointer events without calling event.hits on passive Views,
+        // so Makepad's ScrollBar stays in ScrollDirection::Free on every swipe.
+        for release in self.collect_pointer_releases(event) {
+            if let Some(route) = self.catalogue_image_tap(cx, &release) {
+                self.navigate_to(cx, route);
+            }
+            if let Some(index) = self.product_thumbnail_tap(cx, &release) {
+                self.product_image_index = index;
+                self.load_product_gallery(cx);
+            } else if let Some(index) = self.product_gallery_swipe(cx, &release) {
+                self.product_image_index = index;
+                self.load_product_gallery(cx);
+            }
+            if release.is_tap_in(self.ui.widget(cx, ids!(app_wordmark)).area().rect(cx)) {
+                if self.wordmark_egg_active {
+                    self.wordmark_egg_active = false;
+                    self.wordmark_taps = 0;
+                    self.ui
+                        .label(cx, ids!(app_wordmark))
+                        .set_text(cx, "FSOCIETY");
+                } else {
+                    self.wordmark_taps = self.wordmark_taps.saturating_add(1);
+                    if self.wordmark_taps >= 5 {
+                        self.wordmark_egg_active = true;
+                        self.wordmark_taps = 0;
+                        self.ui
+                            .label(cx, ids!(app_wordmark))
+                            .set_text(cx, "WE ARE MANY");
+                    }
+                }
+            }
+        }
+        if matches!(
+            event,
+            Event::TouchUpdate(_)
+                | Event::Scroll(_)
+                | Event::MouseUp(_)
+                | Event::NextFrame(_)
+                | Event::Signal
+        ) {
+            self.maybe_load_more_products(cx);
+        }
     }
 }
 
