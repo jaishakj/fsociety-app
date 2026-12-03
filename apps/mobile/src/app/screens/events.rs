@@ -361,7 +361,7 @@ impl MatchEvent for App {
         }
         if let Some(slot_index) = super::bag::bag_remove_button_ids()
             .iter()
-            .position(|button_id| self.ui.button(cx, *button_id).clicked(actions))
+            .position(|button_id| self.ui.button(cx, button_id).clicked(actions))
         {
             self.remove_bag_item(cx, slot_index);
         }
