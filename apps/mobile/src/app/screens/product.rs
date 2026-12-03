@@ -1,8 +1,9 @@
 use crate::app::{
     formatting::{product_sizes_for_category, size_label},
-    App,
+    App, PointerRelease,
 };
 use crate::ids;
+use crate::routes;
 use makepad_widgets::makepad_platform::makepad_live_id::LiveId;
 use makepad_widgets::*;
 use makepad_widgets::{LabelWidgetRefExt, ViewWidgetRefExt};
@@ -11,23 +12,28 @@ impl App {
     pub(in crate::app) fn product_gallery_swipe(
         &self,
         cx: &mut Cx,
-        event: &Event,
+        release: &PointerRelease,
     ) -> Option<usize> {
+        if !matches!(&self.route, Some(routes::Route::Product(_))) {
+            return None;
+        }
         let image_count = self.current_product.as_ref()?.images.len();
         if image_count < 2 {
             return None;
         }
-        let Hit::FingerUp(up) =
-            event.hits(cx, self.ui.widget(cx, ids!(product_image_frame)).area())
-        else {
-            return None;
-        };
-        let dx = up.abs.x - up.abs_start.x;
-        let dy = up.abs.y - up.abs_start.y;
-        if up.cancelled || !up.is_over || dx.abs() < 42.0 || dx.abs() < dy.abs() * 1.2 {
+        let frame_rect = self
+            .ui
+            .widget(cx, ids!(product_image_frame))
+            .area()
+            .rect(cx);
+        if !frame_rect.contains(release.abs_start) || !frame_rect.contains(release.abs_end) {
             return None;
         }
-        Some(if dx < 0.0 {
+        let delta = release.delta();
+        if delta.x.abs() < 42.0 || delta.x.abs() < delta.y.abs() * 1.2 {
+            return None;
+        }
+        Some(if delta.x < 0.0 {
             (self.product_image_index + 1) % image_count
         } else {
             (self.product_image_index + image_count - 1) % image_count
@@ -37,8 +43,12 @@ impl App {
     pub(in crate::app) fn product_thumbnail_tap(
         &self,
         cx: &mut Cx,
-        event: &Event,
+        release: &PointerRelease,
     ) -> Option<usize> {
+        if !matches!(&self.route, Some(routes::Route::Product(_))) {
+            return None;
+        }
+        let product = self.current_product.as_ref()?;
         for (index, image_id) in [
             ids!(product_thumb_0),
             ids!(product_thumb_1),
@@ -46,19 +56,11 @@ impl App {
             ids!(product_thumb_3),
         ]
         .iter()
+        .take(product.images.len())
         .enumerate()
         {
-            let product = self.current_product.as_ref()?;
-            if index >= product.images.len() {
-                continue;
-            }
-            let area = self.ui.widget(cx, *image_id).area();
-            if let Hit::FingerUp(up) = event.hits(cx, area) {
-                let dx = up.abs.x - up.abs_start.x;
-                let dy = up.abs.y - up.abs_start.y;
-                if up.is_over && !up.is_sweep && !up.cancelled && dx * dx + dy * dy < 144.0 {
-                    return Some(index);
-                }
+            if release.is_tap_in(self.ui.widget(cx, *image_id).area().rect(cx)) {
+                return Some(index);
             }
         }
         None

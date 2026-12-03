@@ -1,9 +1,10 @@
-use crate::app::App;
+use crate::app::{App, PointerRelease};
 use crate::ids;
 use crate::routes;
 use makepad_widgets::makepad_platform::makepad_live_id::LiveId;
 use makepad_widgets::*;
 use makepad_widgets::{LabelWidgetRefExt, ViewWidgetRefExt};
+use std::sync::OnceLock;
 
 pub(in crate::app) const CATALOGUE_PAGE_SIZE: u32 = 8;
 pub(in crate::app) const CATALOGUE_CAPACITY: usize = 64;
@@ -31,6 +32,22 @@ fn child_path(parent: &str, child: &str) -> Vec<LiveId> {
     vec![live_id(parent), live_id(child)]
 }
 
+fn build_card_paths(prefix: &str, count: usize) -> Vec<ProductCardPaths> {
+    (0..count)
+        .map(|index| {
+            let parent = format!("{prefix}_{index}");
+            ProductCardPaths {
+                card: path(&parent),
+                image: child_path(&parent, "catalogue_image"),
+                name: child_path(&parent, "catalogue_name"),
+                price: child_path(&parent, "catalogue_price"),
+                meta: child_path(&parent, "catalogue_meta"),
+                open: child_path(&parent, "catalogue_open"),
+            }
+        })
+        .collect()
+}
+
 fn stock_summary(stock: u32) -> String {
     match stock {
         0 => "SOLD OUT".to_owned(),
@@ -39,129 +56,96 @@ fn stock_summary(stock: u32) -> String {
     }
 }
 
-fn is_details_button_tap(app: &App, cx: &mut Cx, event: &Event, card: &ProductCardPaths) -> bool {
-    if let Hit::FingerUp(up) = event.hits(cx, app.ui.widget(cx, &card.open).area()) {
-        let dx = up.abs.x - up.abs_start.x;
-        let dy = up.abs.y - up.abs_start.y;
-        return up.is_over && !up.cancelled && dx * dx + dy * dy < 144.0;
+fn tapped_card_index(
+    app: &App,
+    cx: &mut Cx,
+    cards: &[ProductCardPaths],
+    count: usize,
+    release: &PointerRelease,
+) -> Option<usize> {
+    for (index, card) in cards.iter().take(count).enumerate() {
+        // The child button has its own action in handle_actions. Let that route
+        // the tap so the whole-card hit cannot push the same product twice.
+        let open_rect = app.ui.widget(cx, &card.open).area().rect(cx);
+        if open_rect.contains(release.abs_start) || open_rect.contains(release.abs_end) {
+            continue;
+        }
+        if release.is_tap_in(app.ui.widget(cx, &card.card).area().rect(cx)) {
+            return Some(index);
+        }
     }
-    false
+    None
 }
 
-pub(in crate::app) fn catalogue_card_paths() -> Vec<ProductCardPaths> {
-    (0..CATALOGUE_CAPACITY)
-        .map(|index| {
-            let parent = format!("catalogue_card_{index}");
-            ProductCardPaths {
-                card: path(&parent),
-                image: child_path(&parent, "catalogue_image"),
-                name: child_path(&parent, "catalogue_name"),
-                price: child_path(&parent, "catalogue_price"),
-                meta: child_path(&parent, "catalogue_meta"),
-                open: child_path(&parent, "catalogue_open"),
-            }
-        })
-        .collect()
+pub(in crate::app) fn catalogue_card_paths() -> &'static [ProductCardPaths] {
+    static CARDS: OnceLock<Vec<ProductCardPaths>> = OnceLock::new();
+    CARDS.get_or_init(|| build_card_paths("catalogue_card", CATALOGUE_CAPACITY))
 }
 
-pub(in crate::app) fn home_dress_card_paths() -> Vec<ProductCardPaths> {
-    (0..4)
-        .map(|index| {
-            let parent = format!("home_dress_card_{index}");
-            ProductCardPaths {
-                card: path(&parent),
-                image: child_path(&parent, "catalogue_image"),
-                name: child_path(&parent, "catalogue_name"),
-                price: child_path(&parent, "catalogue_price"),
-                meta: child_path(&parent, "catalogue_meta"),
-                open: child_path(&parent, "catalogue_open"),
-            }
-        })
-        .collect()
+pub(in crate::app) fn home_dress_card_paths() -> &'static [ProductCardPaths] {
+    static CARDS: OnceLock<Vec<ProductCardPaths>> = OnceLock::new();
+    CARDS.get_or_init(|| build_card_paths("home_dress_card", 4))
 }
 
-pub(in crate::app) fn related_product_card_paths() -> Vec<ProductCardPaths> {
-    (0..2)
-        .map(|index| {
-            let parent = format!("related_product_card_{index}");
-            ProductCardPaths {
-                card: path(&parent),
-                image: child_path(&parent, "catalogue_image"),
-                name: child_path(&parent, "catalogue_name"),
-                price: child_path(&parent, "catalogue_price"),
-                meta: child_path(&parent, "catalogue_meta"),
-                open: child_path(&parent, "catalogue_open"),
-            }
-        })
-        .collect()
+pub(in crate::app) fn related_product_card_paths() -> &'static [ProductCardPaths] {
+    static CARDS: OnceLock<Vec<ProductCardPaths>> = OnceLock::new();
+    CARDS.get_or_init(|| build_card_paths("related_product_card", 2))
 }
 
-pub(in crate::app) fn catalogue_row_paths() -> Vec<Vec<LiveId>> {
-    (1..=32)
-        .map(|row| path(&format!("catalogue_row_{row}")))
-        .collect()
+pub(in crate::app) fn catalogue_row_paths() -> &'static [Vec<LiveId>] {
+    static ROWS: OnceLock<Vec<Vec<LiveId>>> = OnceLock::new();
+    ROWS.get_or_init(|| {
+        (1..=32)
+            .map(|row| path(&format!("catalogue_row_{row}")))
+            .collect()
+    })
 }
 
 impl App {
     pub(in crate::app) fn catalogue_image_tap(
         &self,
         cx: &mut Cx,
-        event: &Event,
+        release: &PointerRelease,
     ) -> Option<routes::Route> {
         if matches!(&self.route, Some(routes::Route::Shop)) {
-            for (index, card) in catalogue_card_paths().iter().enumerate() {
-                if index >= self.catalogue_products.len() {
-                    break;
-                }
-                // The child button has its own action in handle_actions. Let
-                // that route the tap so the whole-card hit cannot push the
-                // same product twice onto the navigation stack.
-                if is_details_button_tap(self, cx, event, card) {
-                    continue;
-                }
-                if let Hit::FingerUp(up) = event.hits(cx, self.ui.widget(cx, &card.card).area()) {
-                    let dx = up.abs.x - up.abs_start.x;
-                    let dy = up.abs.y - up.abs_start.y;
-                    if up.is_over && !up.cancelled && dx * dx + dy * dy < 144.0 {
-                        return Some(routes::Route::Product(
-                            self.catalogue_products[index].clone(),
-                        ));
-                    }
-                }
+            if let Some(index) = tapped_card_index(
+                self,
+                cx,
+                catalogue_card_paths(),
+                self.catalogue_products.len(),
+                release,
+            ) {
+                return Some(routes::Route::Product(
+                    self.catalogue_products[index].clone(),
+                ));
             }
         }
 
         if matches!(&self.route, Some(routes::Route::Home)) {
-            for (index, card) in home_dress_card_paths().iter().enumerate() {
-                let Some(product) = self.home_dress_items.get(index) else {
-                    continue;
-                };
-                if is_details_button_tap(self, cx, event, card) {
-                    continue;
-                }
-                if let Hit::FingerUp(up) = event.hits(cx, self.ui.widget(cx, &card.card).area()) {
-                    let dx = up.abs.x - up.abs_start.x;
-                    let dy = up.abs.y - up.abs_start.y;
-                    if up.is_over && !up.cancelled && dx * dx + dy * dy < 144.0 {
-                        return Some(routes::Route::Product(product.slug.clone()));
-                    }
-                }
+            if let Some(index) = tapped_card_index(
+                self,
+                cx,
+                home_dress_card_paths(),
+                self.home_dress_items.len(),
+                release,
+            ) {
+                return Some(routes::Route::Product(
+                    self.home_dress_items[index].slug.clone(),
+                ));
             }
         }
 
-        for (index, card) in related_product_card_paths().iter().enumerate() {
-            let Some(product) = self.related_products.get(index) else {
-                continue;
-            };
-            if is_details_button_tap(self, cx, event, card) {
-                continue;
-            }
-            if let Hit::FingerUp(up) = event.hits(cx, self.ui.widget(cx, &card.card).area()) {
-                let dx = up.abs.x - up.abs_start.x;
-                let dy = up.abs.y - up.abs_start.y;
-                if up.is_over && !up.cancelled && dx * dx + dy * dy < 144.0 {
-                    return Some(routes::Route::Product(product.slug.clone()));
-                }
+        if matches!(&self.route, Some(routes::Route::Product(_))) {
+            if let Some(index) = tapped_card_index(
+                self,
+                cx,
+                related_product_card_paths(),
+                self.related_products.len(),
+                release,
+            ) {
+                return Some(routes::Route::Product(
+                    self.related_products[index].slug.clone(),
+                ));
             }
         }
         None
@@ -333,6 +317,7 @@ impl App {
             && filters.page.unwrap_or(1) == 1
             && filters.page_size == Some(4)
             && filters.category.as_deref() == Some("dress")
+            && filters.q.is_none()
             && filters.sort.as_deref() == Some("newest")
     }
 
@@ -347,7 +332,7 @@ impl App {
                 .widget(cx, ids!(catalogue_content))
                 .set_scroll_pos(cx, Default::default());
             for row in catalogue_row_paths() {
-                self.ui.view(cx, &row).set_visible(cx, false);
+                self.ui.view(cx, row).set_visible(cx, false);
             }
         }
         if self.catalogue_loading_page.is_some()
@@ -371,10 +356,15 @@ impl App {
             let skeleton = self.ui.widget(cx, skeleton_id);
             crate::ui::set_fireflies_active(cx, &skeleton, show_initial_skeleton);
         }
+        let search_query = self.active_search_query();
         self.ui.label(cx, ids!(product_status)).set_text(
             cx,
             if self.catalogue_items.is_empty() {
-                "Loading the live collection…"
+                if search_query.is_some() {
+                    "Searching the live catalogue…"
+                } else {
+                    "Loading the live collection…"
+                }
             } else {
                 "Loading more pieces…"
             },
@@ -388,6 +378,7 @@ impl App {
                 page: Some(page.max(1)),
                 page_size: Some(CATALOGUE_PAGE_SIZE),
                 category: self.selected_category.clone(),
+                q: search_query,
                 sort: Some("newest".to_owned()),
                 ..Default::default()
             }) {
@@ -414,9 +405,11 @@ impl App {
         &self,
         filters: &fsociety_api::ProductFilters,
     ) -> bool {
+        let active_query = self.active_search_query();
         filters.page == self.catalogue_loading_page
             && filters.page_size == Some(CATALOGUE_PAGE_SIZE)
             && filters.category.as_deref() == self.selected_category.as_deref()
+            && filters.q.as_deref() == active_query.as_deref()
             && filters.sort.as_deref() == Some("newest")
     }
 

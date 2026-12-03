@@ -110,9 +110,38 @@ script_mod! {
         }
     }
 
+    let HeaderIconButton = GhostButton{
+        height: 42
+        spacing: 0.
+        text: ""
+        padding: Inset{left: 0 right: 0}
+        icon_walk: Walk{width: 20.0 height: Fit}
+        draw_bg +: {border_radius: 21.0}
+        draw_icon +: {color: theme_paper}
+    }
+
+    let CloseIconButton = GhostButton{
+        width: 36
+        height: 36
+        spacing: 0.
+        text: ""
+        padding: Inset{left: 0 right: 0}
+        icon_walk: Walk{width: 14.0 height: Fit}
+        draw_bg +: {border_radius: 18.0}
+        draw_icon +: {
+            svg: crate_resource("self:resources/icon-close.svg")
+            color: theme_steel
+        }
+    }
+
     let BottomTabButton = GhostButton{
         height: 48
+        spacing: 0.
+        text: ""
+        padding: Inset{left: 0 right: 0}
+        icon_walk: Walk{width: 22.0 height: Fit}
         draw_bg +: {border_radius: 16.0}
+        draw_icon +: {color: theme_steel}
         draw_text +: {
             color: theme_steel
             text_style +: {font_size: 11.0}
@@ -226,13 +255,93 @@ script_mod! {
                             draw_text.text_style.font_size: 17
                         }
                         Filler{}
-                        search_button := Button{text: "Search" width: 72 height: 40}
-                        bag_button := Button{text: "Bag" width: 58 height: 40}
+                        search_button := HeaderIconButton{
+                            width: 42
+                            height: 42
+                            draw_icon +: {
+                                svg: crate_resource("self:resources/icon-search.svg")
+                                color: theme_paper
+                            }
+                        }
+                        bag_button := HeaderIconButton{
+                            width: Fit
+                            height: 42
+                            spacing: 5
+                            padding: Inset{left: 11 right: 11}
+                            draw_icon +: {
+                                svg: crate_resource("self:resources/icon-bag.svg")
+                                color: theme_paper
+                            }
+                            draw_text +: {
+                                color: theme_paper
+                                text_style +: {font_size: 12.0}
+                            }
+                        }
+                    }
+
+                    search_panel := View{
+                        visible: false
+                        width: Fill
+                        height: Fit
+                        flow: Right
+                        spacing: 8
+                        align: Align{y: 0.5}
+                        padding: Inset{left: 16 right: 16 top: 4 bottom: 10}
+                        search_input := TextInputFlat{
+                            width: Fill
+                            height: 44
+                            margin: 0
+                            padding: Inset{left: 14 right: 14 top: 0 bottom: 0}
+                            label_align: Align{y: 0.5}
+                            empty_text: "Search FSOCIETY pieces…"
+                            return_key_type: Search
+                            draw_bg +: {
+                                color: theme_panel_raised
+                                color_hover: theme_panel_hover
+                                color_focus: theme_panel_raised
+                                color_down: theme_panel_raised
+                                color_empty: theme_panel_raised
+                                border_color: theme_panel_border
+                                border_color_focus: theme_signal
+                                border_radius: 22.0
+                                border_size: 1.0
+                            }
+                            draw_text +: {
+                                color: theme_paper
+                                color_hover: theme_paper
+                                color_focus: theme_paper
+                                color_down: theme_paper
+                                color_empty: theme_steel
+                                color_empty_hover: theme_steel
+                                color_empty_focus: theme_steel
+                                text_style +: {font_size: 13.0}
+                            }
+                        }
+                        search_submit_button := PrimaryButton{
+                            width: 44
+                            height: 44
+                            spacing: 0.
+                            text: ""
+                            padding: Inset{left: 0 right: 0}
+                            icon_walk: Walk{width: 18.0 height: Fit}
+                            draw_bg.border_radius: 22.0
+                            draw_icon +: {
+                                svg: crate_resource("self:resources/icon-search.svg")
+                                color: theme_void
+                            }
+                        }
+                        search_close_button := CloseIconButton{
+                            width: 44
+                            height: 44
+                            draw_bg.border_radius: 22.0
+                            draw_icon.color: theme_paper
+                        }
                     }
 
                     catalogue_content := View{
                         width: Fill
                         height: Fill
+                        new_batch: true
                         flow: Down
                         scroll_bars: ScrollBars{
                             show_scroll_x: false
@@ -267,6 +376,7 @@ script_mod! {
                         home_mascot_screen := View{
                             width: Fill
                             height: Fit
+                            new_batch: true
                             flow: Down
                             spacing: 10
                             padding: Inset{top: 18 bottom: 18 left: 16 right: 16}
@@ -317,7 +427,12 @@ script_mod! {
                                 height: 54
                             }
 
-                            firefly_field := FireflyField{}
+                            View{
+                                width: Fill
+                                height: 104
+                                new_batch: true
+                                firefly_field := FireflyField{}
+                            }
 
                         View{
                             width: Fill
@@ -362,6 +477,7 @@ script_mod! {
                             home_dress_loading_skeleton := View{
                                 width: Fill
                                 height: 174
+                                new_batch: true
                                 flow: Right
                                 spacing: 10
                                 home_dress_skeleton_0 := FireflyField{width: Fill height: 174 shimmer: 1.0}
@@ -392,6 +508,7 @@ script_mod! {
                             shop_loading_skeleton := View{
                                 width: Fill
                                 height: 174
+                                new_batch: true
                                 flow: Right
                                 spacing: 10
                                 shop_skeleton_0 := FireflyField{width: Fill height: 174 shimmer: 1.0}
@@ -852,64 +969,80 @@ script_mod! {
                                     height: 82
                                     flow: Right
                                     spacing: 12
+                                    align: Align{y: 0.5}
                                     bag_item_image_0 := Image{width: 64 height: 78 fit: ImageFit.Smallest downscale_to_drawn_size: true}
                                     bag_item_details_0 := BodyLabel{text: "" width: Fill draw_text.color: theme_paper draw_text.text_style.font_size: 13}
+                                    bag_item_remove_0 := CloseIconButton{}
                                 }
                                 bag_item_row_1 := View{
                                     width: Fill
                                     height: 82
                                     flow: Right
                                     spacing: 12
+                                    align: Align{y: 0.5}
                                     bag_item_image_1 := Image{width: 64 height: 78 fit: ImageFit.Smallest downscale_to_drawn_size: true}
                                     bag_item_details_1 := BodyLabel{text: "" width: Fill draw_text.color: theme_paper draw_text.text_style.font_size: 13}
+                                    bag_item_remove_1 := CloseIconButton{}
                                 }
                                 bag_item_row_2 := View{
                                     width: Fill
                                     height: 82
                                     flow: Right
                                     spacing: 12
+                                    align: Align{y: 0.5}
                                     bag_item_image_2 := Image{width: 64 height: 78 fit: ImageFit.Smallest downscale_to_drawn_size: true}
                                     bag_item_details_2 := BodyLabel{text: "" width: Fill draw_text.color: theme_paper draw_text.text_style.font_size: 13}
+                                    bag_item_remove_2 := CloseIconButton{}
                                 }
                                 bag_item_row_3 := View{
                                     width: Fill
                                     height: 82
                                     flow: Right
                                     spacing: 12
+                                    align: Align{y: 0.5}
                                     bag_item_image_3 := Image{width: 64 height: 78 fit: ImageFit.Smallest downscale_to_drawn_size: true}
                                     bag_item_details_3 := BodyLabel{text: "" width: Fill draw_text.color: theme_paper draw_text.text_style.font_size: 13}
+                                    bag_item_remove_3 := CloseIconButton{}
                                 }
                                 bag_item_row_4 := View{
                                     width: Fill
                                     height: 82
                                     flow: Right
                                     spacing: 12
+                                    align: Align{y: 0.5}
                                     bag_item_image_4 := Image{width: 64 height: 78 fit: ImageFit.Smallest downscale_to_drawn_size: true}
                                     bag_item_details_4 := BodyLabel{text: "" width: Fill draw_text.color: theme_paper draw_text.text_style.font_size: 13}
+                                    bag_item_remove_4 := CloseIconButton{}
                                 }
                                 bag_item_row_5 := View{
                                     width: Fill
                                     height: 82
                                     flow: Right
                                     spacing: 12
+                                    align: Align{y: 0.5}
                                     bag_item_image_5 := Image{width: 64 height: 78 fit: ImageFit.Smallest downscale_to_drawn_size: true}
                                     bag_item_details_5 := BodyLabel{text: "" width: Fill draw_text.color: theme_paper draw_text.text_style.font_size: 13}
+                                    bag_item_remove_5 := CloseIconButton{}
                                 }
                                 bag_item_row_6 := View{
                                     width: Fill
                                     height: 82
                                     flow: Right
                                     spacing: 12
+                                    align: Align{y: 0.5}
                                     bag_item_image_6 := Image{width: 64 height: 78 fit: ImageFit.Smallest downscale_to_drawn_size: true}
                                     bag_item_details_6 := BodyLabel{text: "" width: Fill draw_text.color: theme_paper draw_text.text_style.font_size: 13}
+                                    bag_item_remove_6 := CloseIconButton{}
                                 }
                                 bag_item_row_7 := View{
                                     width: Fill
                                     height: 82
                                     flow: Right
                                     spacing: 12
+                                    align: Align{y: 0.5}
                                     bag_item_image_7 := Image{width: 64 height: 78 fit: ImageFit.Smallest downscale_to_drawn_size: true}
                                     bag_item_details_7 := BodyLabel{text: "" width: Fill draw_text.color: theme_paper draw_text.text_style.font_size: 13}
+                                    bag_item_remove_7 := CloseIconButton{}
                                 }
                             }
                             bag_subtotal_label := BodyLabel{text: "" draw_text.color: theme_signal_price draw_text.text_style.font_size: 20}
@@ -919,7 +1052,7 @@ script_mod! {
                                 height: 48
                                 flow: Right
                                 spacing: 10
-                                bag_clear_button := Button{text: "CLEAR BAG" width: Fill height: 46}
+                                bag_checkout_button := PrimaryButton{text: "CHECKOUT" width: Fill height: 48}
                             }
                             checkout_back_button := Button{text: "CONTINUE SHOPPING" width: Fill height: 48}
                         }
@@ -1005,6 +1138,7 @@ script_mod! {
                             reality_mascot_art := View{
                                 width: Fill
                                 height: 360
+                                new_batch: true
                                 align: Align{x: 0.5}
                                 reality_mascot_image := Image{
                                     width: 208
@@ -1114,10 +1248,38 @@ script_mod! {
                         align: Center
                         spacing: 6
                         padding: Inset{left: 5 right: 5 top: 5 bottom: 5}
-                        home_button := BottomTabButton{text: "Home" width: Fill height: 48}
-                        shop_button := BottomTabButton{text: "Shop" width: Fill height: 48}
-                        reality_button := BottomTabButton{text: "Reality" width: Fill height: 48}
-                        account_button := BottomTabButton{text: "Account" width: Fill height: 48}
+                        home_button := BottomTabButton{
+                            width: Fill
+                            height: 48
+                            draw_icon +: {
+                                svg: crate_resource("self:resources/icon-home.svg")
+                                color: theme_paper
+                            }
+                        }
+                        shop_button := BottomTabButton{
+                            width: Fill
+                            height: 48
+                            draw_icon +: {
+                                svg: crate_resource("self:resources/icon-shop.svg")
+                                color: theme_steel
+                            }
+                        }
+                        reality_button := BottomTabButton{
+                            width: Fill
+                            height: 48
+                            draw_icon +: {
+                                svg: crate_resource("self:resources/icon-reality.svg")
+                                color: theme_steel
+                            }
+                        }
+                        account_button := BottomTabButton{
+                            width: Fill
+                            height: 48
+                            draw_icon +: {
+                                svg: crate_resource("self:resources/icon-account.svg")
+                                color: theme_steel
+                            }
+                        }
                     }
                 }
             }
