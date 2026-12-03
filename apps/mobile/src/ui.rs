@@ -64,19 +64,21 @@ script_mod! {
 
     let CatalogueCard = View{
         width: Fill
-        height: 350
+        height: 402
         flow: Down
         spacing: 4
         View{
             width: Fill
-            height: 196
+            height: 248
+            align: Align{x: 0.5 y: 0.5}
+            padding: Inset{left: 4 right: 4 top: 4 bottom: 4}
             show_bg: true
             draw_bg.color: theme_image_surface
             draw_bg.border_radius: 12.0
             catalogue_image := Image{
                 width: Fill
                 height: Fill
-                fit: ImageFit.CropToFill
+                fit: ImageFit.Smallest
                 downscale_to_drawn_size: true
             }
         }
@@ -456,23 +458,28 @@ script_mod! {
                                 spacing: 10
                                 View{
                                     width: Fill
-                                    height: Fit
+                                    height: 420
+                                    align: Align{x: 0.5 y: 0.5}
+                                    padding: Inset{left: 6 right: 6 top: 6 bottom: 6}
+                                    show_bg: true
+                                    draw_bg.color: theme_image_surface
+                                    draw_bg.border_radius: 16.0
                                     featured_product_image := Image{
                                         width: Fill
-                                        height: Fit
-                                        fit: ImageFit.Horizontal
+                                        height: Fill
+                                        fit: ImageFit.Smallest
                                         downscale_to_drawn_size: true
                                     }
                                 }
-                                featured_open_button := Button{text: "VIEW THE LATEST PIECE" width: Fill height: 46}
+                                featured_open_button := Button{text: "VIEW THIS PIECE" width: Fill height: 46}
                             }
                             home_dress_edit := View{
                                 width: Fill
                                 height: Fit
                                 flow: Down
                                 spacing: 10
-                                BodyLabel{text: "THE DRESS EDIT" draw_text.color: theme_signal draw_text.text_style.font_size: 10}
-                                BodyLabel{text: "Dresses worth a second look" draw_text.color: theme_paper draw_text.text_style.font_size: 24}
+                                BodyLabel{text: "FRESH PICKS" draw_text.color: theme_signal draw_text.text_style.font_size: 10}
+                                BodyLabel{text: "Pieces worth a second look" draw_text.color: theme_paper draw_text.text_style.font_size: 24}
                                 home_dress_status := BodyLabel{text: "Finding your next favorite…" draw_text.color: theme_steel draw_text.text_style.font_size: 12}
                             home_dress_loading_skeleton := View{
                                 width: Fill
@@ -821,13 +828,16 @@ script_mod! {
                             }
                             product_image_frame := View{
                                 width: Fill
-                                height: Fit
+                                height: 460
+                                align: Align{x: 0.5 y: 0.5}
+                                padding: Inset{left: 6 right: 6 top: 6 bottom: 6}
                                 show_bg: true
                                 draw_bg.color: theme_image_surface
+                                draw_bg.border_radius: 16.0
                                 product_page_image := Image{
                                     width: Fill
-                                    height: Fit
-                                    fit: ImageFit.Horizontal
+                                    height: Fill
+                                    fit: ImageFit.Smallest
                                     downscale_to_drawn_size: true
                                 }
                             }
@@ -836,10 +846,10 @@ script_mod! {
                                 height: 78
                                 flow: Right
                                 spacing: 8
-                                product_thumb_frame_0 := View{width: 62 height: 78 show_bg: true draw_bg.color: theme_image_surface draw_bg.border_radius: 4.0 product_thumb_0 := Image{width: Fill height: Fill fit: ImageFit.Smallest downscale_to_drawn_size: true}}
-                                product_thumb_frame_1 := View{width: 62 height: 78 show_bg: true draw_bg.color: theme_image_surface draw_bg.border_radius: 4.0 product_thumb_1 := Image{width: Fill height: Fill fit: ImageFit.Smallest downscale_to_drawn_size: true}}
-                                product_thumb_frame_2 := View{width: 62 height: 78 show_bg: true draw_bg.color: theme_image_surface draw_bg.border_radius: 4.0 product_thumb_2 := Image{width: Fill height: Fill fit: ImageFit.Smallest downscale_to_drawn_size: true}}
-                                product_thumb_frame_3 := View{width: 62 height: 78 show_bg: true draw_bg.color: theme_image_surface draw_bg.border_radius: 4.0 product_thumb_3 := Image{width: Fill height: Fill fit: ImageFit.Smallest downscale_to_drawn_size: true}}
+                                product_thumb_frame_0 := View{width: 62 height: 78 align: Align{x: 0.5 y: 0.5} padding: Inset{left: 2 right: 2 top: 2 bottom: 2} show_bg: true draw_bg.color: theme_image_surface draw_bg.border_radius: 4.0 product_thumb_0 := Image{width: Fill height: Fill fit: ImageFit.Smallest downscale_to_drawn_size: true}}
+                                product_thumb_frame_1 := View{width: 62 height: 78 align: Align{x: 0.5 y: 0.5} padding: Inset{left: 2 right: 2 top: 2 bottom: 2} show_bg: true draw_bg.color: theme_image_surface draw_bg.border_radius: 4.0 product_thumb_1 := Image{width: Fill height: Fill fit: ImageFit.Smallest downscale_to_drawn_size: true}}
+                                product_thumb_frame_2 := View{width: 62 height: 78 align: Align{x: 0.5 y: 0.5} padding: Inset{left: 2 right: 2 top: 2 bottom: 2} show_bg: true draw_bg.color: theme_image_surface draw_bg.border_radius: 4.0 product_thumb_2 := Image{width: Fill height: Fill fit: ImageFit.Smallest downscale_to_drawn_size: true}}
+                                product_thumb_frame_3 := View{width: 62 height: 78 align: Align{x: 0.5 y: 0.5} padding: Inset{left: 2 right: 2 top: 2 bottom: 2} show_bg: true draw_bg.color: theme_image_surface draw_bg.border_radius: 4.0 product_thumb_3 := Image{width: Fill height: Fill fit: ImageFit.Smallest downscale_to_drawn_size: true}}
                             }
                             product_image_indicator := BodyLabel{
                                 text: "IMAGE 1 / 1 · SWIPE TO EXPLORE"

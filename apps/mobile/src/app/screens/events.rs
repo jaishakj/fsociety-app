@@ -8,6 +8,7 @@ use std::path::PathBuf;
 
 impl MatchEvent for App {
     fn handle_startup(&mut self, cx: &mut Cx) {
+        self.launch_seed = Self::new_launch_seed();
         self.data = Some(data::DataWorker::new());
         let cache_dir = cx
             .get_data_dir()
