@@ -237,18 +237,8 @@ impl App {
             .widget(cx, ids!(catalogue_content))
             .set_scroll_pos(cx, scroll_position);
         self.next_frame = NextFrame::default();
-        self.hero_boop_pending = false;
-        self.hero_boop_started = None;
-        self.reality_boop_pending = false;
-        self.reality_boop_started = None;
         self.hero_decrypt_started = None;
         self.hero_decrypt_pending = matches!(&route, routes::Route::Home | routes::Route::Shop);
-        self.ui
-            .widget(cx, ids!(hero_boop_hearts))
-            .set_visible(cx, false);
-        self.ui
-            .widget(cx, ids!(reality_boop_hearts))
-            .set_visible(cx, false);
         if self.hero_decrypt_pending {
             self.ui.label(cx, ids!(hero_title)).set_text(
                 cx,
@@ -256,12 +246,14 @@ impl App {
             );
             self.next_frame = cx.new_next_frame();
         }
-        self.ui
-            .image(cx, ids!(hero_mascot_image))
-            .set_uniform(cx, live_id!(rotation), &[0.0]);
-        self.ui
-            .image(cx, ids!(reality_mascot_image))
-            .set_uniform(cx, live_id!(rotation), &[0.0]);
+        let hero_mascot = self.ui.widget(cx, ids!(hero_mascot_image));
+        crate::mascot::set_active(cx, &hero_mascot, matches!(&route, routes::Route::Home));
+        let reality_mascot = self.ui.widget(cx, ids!(reality_mascot_image));
+        crate::mascot::set_active(
+            cx,
+            &reality_mascot,
+            matches!(&route, routes::Route::Reality | routes::Route::Topics),
+        );
         self.route = Some(route.clone());
         let active_tab = self.navigation.active_tab();
         let active_color = theme_vec4(fsociety_theme::PAPER);
