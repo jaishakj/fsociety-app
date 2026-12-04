@@ -93,10 +93,9 @@ script_mod! {
             let curved_x = local.x - self.anim_bend * height_factor * height_factor
             let tile_uv = vec2(curved_x, local.y)
 
-            let in_bounds = if tile_uv.x < 0.0 || tile_uv.x > 1.0 || tile_uv.y < 0.0 || tile_uv.y > 1.0 {
-                0.0
-            } else {
-                1.0
+            let bg_p = glow_p + shadow_p * (1.0 - glow_p.w)
+            if tile_uv.x < 0.0 || tile_uv.x > 1.0 || tile_uv.y < 0.0 || tile_uv.y > 1.0 {
+                return bg_p
             }
 
             let clamped_uv = clamp(tile_uv, vec2(0.002, 0.002), vec2(0.998, 0.998))
@@ -105,9 +104,7 @@ script_mod! {
                 (self.cell.y + clamped_uv.y) / 6.0
             )
             let texel = self.atlas_tex.sample(atlas_uv)
-            let fg_p = Pal.premul(vec4(texel.xyz, texel.w * in_bounds))
-
-            let bg_p = glow_p + shadow_p * (1.0 - glow_p.w)
+            let fg_p = Pal.premul(vec4(texel.x, texel.y, texel.z, texel.w))
             return fg_p + bg_p * (1.0 - fg_p.w)
         }
     }
@@ -625,6 +622,9 @@ impl Widget for LiveMascotWidget {
         }
         self.draw_bg.draw_abs(cx, rect);
         cx.end_turtle_with_area(&mut self.area);
+        if self.active && self.next_frame.0 == 0 {
+            self.next_frame = cx.new_next_frame();
+        }
         DrawStep::done()
     }
 }
