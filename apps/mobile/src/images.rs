@@ -7,7 +7,8 @@ use std::{
     collections::{hash_map::DefaultHasher, HashMap, HashSet},
     fs,
     hash::{Hash, Hasher},
-    io::Write,
+    io::{Read, Write},
+    net::IpAddr,
     path::{Path, PathBuf},
     sync::{
         atomic::{AtomicUsize, Ordering},
@@ -144,6 +145,7 @@ impl ImageLoader {
     /// bytes are returned immediately through the result receiver.
     pub fn load(&self, url: impl Into<String>) -> Result<(), String> {
         let url = url.into();
+        parse_image_url(&url)?;
         let cached = {
             let mut state = self
                 .state
@@ -196,6 +198,13 @@ fn worker(
     let client = reqwest::blocking::Client::builder()
         .connect_timeout(Duration::from_secs(4))
         .timeout(Duration::from_secs(8))
+        .redirect(reqwest::redirect::Policy::custom(|attempt| {
+            if attempt.previous().len() < 3 && validate_image_url(attempt.url()).is_ok() {
+                attempt.follow()
+            } else {
+                attempt.stop()
+            }
+        }))
         .build()
         .map_err(|error| error.to_string());
 
@@ -232,6 +241,7 @@ fn fetch_bytes(
     url: &str,
     cache_dir: &Path,
 ) -> Result<Arc<[u8]>, String> {
+    parse_image_url(url)?;
     let path = cache_path(cache_dir, url);
     if let Ok(metadata) = fs::metadata(&path) {
         if metadata.len() <= MAX_IMAGE_BYTES {
@@ -249,19 +259,18 @@ fn fetch_bytes(
     if !response.status().is_success() {
         return Err(format!("image server returned HTTP {}", response.status()));
     }
+    validate_image_url(response.url())?;
     if response
         .content_length()
         .is_some_and(|length| length > MAX_IMAGE_BYTES)
     {
         return Err("product image exceeds the 16 MiB download limit".to_owned());
     }
-    let bytes = response
-        .bytes()
-        .map_err(|error| format!("image download could not finish: {error}"))?;
-    if bytes.len() as u64 > MAX_IMAGE_BYTES {
+    let (bytes, exceeded) = read_image_bounded(response)?;
+    if exceeded {
         return Err("product image exceeds the 16 MiB download limit".to_owned());
     }
-    let bytes: Arc<[u8]> = Arc::from(bytes.to_vec());
+    let bytes: Arc<[u8]> = Arc::from(bytes);
     if let Some(parent) = path.parent() {
         if fs::create_dir_all(parent).is_ok() {
             let temporary = path.with_extension("tmp");
@@ -278,6 +287,62 @@ fn fetch_bytes(
         }
     }
     Ok(bytes)
+}
+
+fn parse_image_url(value: &str) -> Result<reqwest::Url, String> {
+    let url = reqwest::Url::parse(value).map_err(|_| "product image URL is invalid".to_owned())?;
+    validate_image_url(&url)?;
+    Ok(url)
+}
+
+fn validate_image_url(url: &reqwest::Url) -> Result<(), String> {
+    let host = url
+        .host_str()
+        .ok_or_else(|| "product image URL has no host".to_owned())?;
+    if url.scheme() != "https"
+        || !url.username().is_empty()
+        || url.password().is_some()
+        || host.eq_ignore_ascii_case("localhost")
+        || host.to_ascii_lowercase().ends_with(".localhost")
+        || host.to_ascii_lowercase().ends_with(".local")
+        || host.to_ascii_lowercase().ends_with(".internal")
+    {
+        return Err("product image URL must use a public HTTPS host".to_owned());
+    }
+    if let Ok(address) = host.parse::<IpAddr>() {
+        let is_public = match address {
+            IpAddr::V4(address) => {
+                !address.is_private()
+                    && !address.is_loopback()
+                    && !address.is_link_local()
+                    && !address.is_unspecified()
+                    && !address.is_multicast()
+                    && !address.is_broadcast()
+            }
+            IpAddr::V6(address) => {
+                !address.is_loopback()
+                    && !address.is_unique_local()
+                    && !address.is_unicast_link_local()
+                    && !address.is_unspecified()
+                    && !address.is_multicast()
+            }
+        };
+        if !is_public {
+            return Err("product image URL must use a public HTTPS host".to_owned());
+        }
+    }
+    Ok(())
+}
+
+fn read_image_bounded(reader: impl Read) -> Result<(Vec<u8>, bool), String> {
+    let mut bytes = Vec::with_capacity(MAX_IMAGE_BYTES.min(1024 * 1024) as usize);
+    reader
+        .take(MAX_IMAGE_BYTES.saturating_add(1))
+        .read_to_end(&mut bytes)
+        .map_err(|_| "image download could not finish".to_owned())?;
+    let exceeded = bytes.len() as u64 > MAX_IMAGE_BYTES;
+    bytes.truncate(MAX_IMAGE_BYTES as usize);
+    Ok((bytes, exceeded))
 }
 
 fn cache_path(root: &Path, url: &str) -> PathBuf {
@@ -321,9 +386,9 @@ fn trim_disk_cache(root: &Path, budget_bytes: u64) {
 
 #[cfg(test)]
 mod tests {
-    use super::{cache_path, MemoryCache};
-    use std::path::Path;
+    use super::{cache_path, parse_image_url, read_image_bounded, MemoryCache};
     use std::sync::Arc;
+    use std::{io::Cursor, path::Path};
 
     #[test]
     fn cache_path_is_stable_and_scoped_to_the_private_directory() {
@@ -355,5 +420,25 @@ mod tests {
 
         assert!(cache.get("large").is_none());
         assert_eq!(cache.used_bytes, 0);
+    }
+
+    #[test]
+    fn image_loader_rejects_cleartext_and_private_hosts() {
+        for value in [
+            "http://images.example.test/item.png",
+            "https://localhost/item.png",
+            "https://127.0.0.1/item.png",
+            "https://user:password@images.example.test/item.png",
+        ] {
+            assert!(parse_image_url(value).is_err(), "accepted {value}");
+        }
+    }
+
+    #[test]
+    fn image_payload_limit_is_enforced_while_streaming() {
+        let payload = vec![0_u8; super::MAX_IMAGE_BYTES as usize + 1];
+        let (bytes, exceeded) = read_image_bounded(Cursor::new(payload)).unwrap();
+        assert!(exceeded);
+        assert_eq!(bytes.len() as u64, super::MAX_IMAGE_BYTES);
     }
 }

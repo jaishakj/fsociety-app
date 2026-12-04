@@ -1,10 +1,11 @@
 # Deployed mobile API contract
 
-Contract snapshot fetched on 2026-12-01 from the public OpenAPI document at
+Contract snapshot checked on 2026-12-04 against the public OpenAPI document at
 [`https://api-fsociety.vercel.app/openapi.json`](https://api-fsociety.vercel.app/openapi.json)
 (API version `0.1.0`). Base URL: `https://api-fsociety.vercel.app/api/v1`.
-This document records routes the API client declares; account calls are not yet
-wired to native screens.
+This table records routes observed in the deployed schema and used by the
+native app. It does not include routes that exist only in an unpushed local
+backend worktree.
 
 | Client operation | Endpoint | Request | Response / result | Status |
 | --- | --- | --- | --- | --- |
@@ -23,7 +24,13 @@ wired to native screens.
 | `shipping_profile` | `GET /account/profile` | Bearer token | `ShippingProfileOut` | Exists; client only |
 | `save_shipping_profile` | `PUT /account/profile` | `ShippingProfileInput` | `ShippingProfileOut` | Exists; client only |
 | Former quote call | `POST /cart/merchandise-quote` | Formerly sent product IDs, quantities and sizes | No matching path in OpenAPI | Removed; bag subtotal is local |
-| Former cart sync | `GET`, `PUT`, or `DELETE /cart` | Formerly expected a customer cart | No matching path in OpenAPI | Removed; bag is local to this app session |
+| Former cart sync | `GET`, `PUT`, or `DELETE /cart` | Formerly expected a customer cart | No matching path in OpenAPI | Removed; bag stays on this device and does not sync with the web app |
+
+The deployed schema also has no order creation, provider order, payment
+verification, payment webhook, or order history endpoint. A local checkout
+summary must not be treated as an accepted order or payable quote. The app's
+payment status page keeps Pay disabled until these server routes are deployed
+and the server can verify payment before recording an order as paid.
 
 `ProductOut` requires `id`, `name`, `slug`, nullable `description`, string
 `price`, `currency`, product-level `stock`, `status`, `category`, and `images`.

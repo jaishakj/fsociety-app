@@ -85,8 +85,13 @@ impl App {
             ),
             routes::Route::Checkout => (
                 "YOUR BAG.",
-                "CHECKOUT / MERCHANDISE QUOTE",
-                "Review your items and request a current merchandise quote.",
+                "BAG / ORDER REVIEW",
+                "Review your saved pieces before continuing.",
+            ),
+            routes::Route::Payment => (
+                "PAYMENT SETUP.",
+                "PAYMENT / SECURE CHECKOUT",
+                "Your bag is preserved while secure payment is being configured.",
             ),
             routes::Route::Product(_) => (
                 "THE DETAILS.",
@@ -154,6 +159,9 @@ impl App {
         self.ui
             .view(cx, ids!(checkout_screen))
             .set_visible(cx, matches!(&route, routes::Route::Checkout));
+        self.ui
+            .view(cx, ids!(payment_screen))
+            .set_visible(cx, matches!(&route, routes::Route::Payment));
         self.ui.view(cx, ids!(account_screen)).set_visible(
             cx,
             matches!(
@@ -453,6 +461,7 @@ impl App {
                 }
             }
             routes::Route::Checkout => self.render_bag(cx),
+            routes::Route::Payment => self.render_payment(cx),
             _ => {}
         }
     }

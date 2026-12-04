@@ -357,8 +357,17 @@ impl MatchEvent for App {
             .ui
             .button(cx, ids!(bag_checkout_button))
             .clicked(actions)
+            && !self.persistent_state.cart.items.is_empty()
         {
-            self.checkout_bag(cx);
+            self.navigate_to(cx, routes::Route::Payment);
+        }
+        if self
+            .ui
+            .button(cx, ids!(payment_back_button))
+            .clicked(actions)
+            && !self.navigate_back(cx)
+        {
+            self.navigate_to(cx, routes::Route::Checkout);
         }
         if let Some(slot_index) = super::bag::bag_remove_button_ids()
             .iter()
