@@ -485,16 +485,14 @@ impl MatchEvent for App {
         }
 
         if self.ui.button(cx, ids!(boop_button)).clicked(actions) {
-            self.boop_count += 1;
-            let message = match self.boop_count % 3 {
-                1 => "Hope sends you a little love.",
-                2 => "Hope heard you. Tap again for a surprise.",
-                _ => "Okay, okay — Hope is a little dizzy.",
-            };
-            self.ui.label(cx, ids!(mascot_status)).set_text(cx, message);
-            self.hero_boop_started = None;
-            self.hero_boop_pending = true;
-            self.next_frame = cx.new_next_frame();
+            let mascot = self.ui.widget(cx, ids!(hero_mascot_image));
+            if let Some((count, dizzy)) = crate::mascot::trigger_boop(cx, &mascot) {
+                self.update_hero_mascot_status(cx, count, dizzy);
+            }
+        } else if let Some((count, dizzy)) =
+            crate::mascot::booped_action(&self.ui.widget(cx, ids!(hero_mascot_image)), actions)
+        {
+            self.update_hero_mascot_status(cx, count, dizzy);
         }
 
         if self
@@ -502,23 +500,44 @@ impl MatchEvent for App {
             .button(cx, ids!(reality_boop_button))
             .clicked(actions)
         {
-            self.reality_boop_count += 1;
-            let message = if self.reality_boop_count.is_multiple_of(3) {
-                "System overheat. Take a breath."
-            } else {
-                "A little more reality, a little less autopilot."
-            };
-            self.ui
-                .label(cx, ids!(reality_mascot_status))
-                .set_text(cx, message);
-            self.reality_boop_started = None;
-            self.reality_boop_pending = true;
-            self.next_frame = cx.new_next_frame();
+            let mascot = self.ui.widget(cx, ids!(reality_mascot_image));
+            if let Some((count, dizzy)) = crate::mascot::trigger_boop(cx, &mascot) {
+                self.update_reality_mascot_status(cx, count, dizzy);
+            }
+        } else if let Some((count, dizzy)) =
+            crate::mascot::booped_action(&self.ui.widget(cx, ids!(reality_mascot_image)), actions)
+        {
+            self.update_reality_mascot_status(cx, count, dizzy);
         }
     }
 }
 
 impl App {
+    fn update_hero_mascot_status(&self, cx: &mut Cx, count: u32, dizzy: bool) {
+        let message = if dizzy {
+            "Whoa — Hope is dizzy! Give it a second…"
+        } else {
+            match count % 3 {
+                1 => "Hope sends you a little love.",
+                2 => "Hope heard you! Tap again for a surprise.",
+                _ => "Hope is delighted — keep exploring.",
+            }
+        };
+        self.ui.label(cx, ids!(mascot_status)).set_text(cx, message);
+    }
+
+    fn update_reality_mascot_status(&self, cx: &mut Cx, count: u32, dizzy: bool) {
+        let message = if dizzy {
+            "System overheat! Reality is spinning."
+        } else if count.is_multiple_of(3) {
+            "System overheat. Take a breath."
+        } else {
+            "A little more reality, a little less autopilot."
+        };
+        self.ui
+            .label(cx, ids!(reality_mascot_status))
+            .set_text(cx, message);
+    }
     fn set_search_panel_open(&mut self, cx: &mut Cx, open: bool) {
         self.search_open = open;
         self.ui.widget(cx, ids!(search_panel)).set_visible(cx, open);

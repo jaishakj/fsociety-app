@@ -392,19 +392,15 @@ script_mod! {
                             }
                             View{
                                 width: Fill
-                                height: 320
-                                align: Align{x: 0.5}
-                                hero_mascot_image := Image{
-                                    width: 240
-                                    height: 320
-                                    src: crate_resource("self:resources/mascot-idle.png")
+                                height: 280
+                                align: Align{x: 0.5 y: 0.5}
+                                hero_mascot_image := LiveMascot{
+                                    width: 280
+                                    height: 280
+                                    directions_src: crate_resource("self:resources/hope-directions.webp")
+                                    reactions_src: crate_resource("self:resources/hope-reactions.webp")
+                                    accent: vec4(1.0, 0.25, 0.36, 1.0)
                                 }
-                            }
-                            hero_boop_hearts := BodyLabel{
-                                text: "♥   ✦   ♥"
-                                visible: false
-                                draw_text.color: theme_signal
-                                draw_text.text_style.font_size: 20
                             }
                             BodyLabel{
                                 text: "HOPE / Tap to say hello"
@@ -1147,20 +1143,16 @@ script_mod! {
                             }
                             reality_mascot_art := View{
                                 width: Fill
-                                height: 360
+                                height: 290
                                 new_batch: true
-                                align: Align{x: 0.5}
-                                reality_mascot_image := Image{
-                                    width: 208
-                                    height: 360
-                                    src: crate_resource("self:resources/reality-mascot-idle.png")
+                                align: Align{x: 0.5 y: 0.5}
+                                reality_mascot_image := LiveMascot{
+                                    width: 290
+                                    height: 290
+                                    directions_src: crate_resource("self:resources/reality-directions.webp")
+                                    reactions_src: crate_resource("self:resources/reality-reactions.webp")
+                                    accent: vec4(0.95, 0.42, 0.62, 1.0)
                                 }
-                            }
-                            reality_boop_hearts := BodyLabel{
-                                text: "♥   ✦   ♥"
-                                visible: false
-                                draw_text.color: theme_signal
-                                draw_text.text_style.font_size: 20
                             }
 
                             reality_status := BodyLabel{text: "Reality topics will appear here." draw_text.color: theme_steel draw_text.text_style.font_size: 12}
@@ -1381,5 +1373,6 @@ pub(crate) fn set_fireflies_active(cx: &mut Cx, widget: &WidgetRef, active: bool
 
 pub(crate) fn register_script_mod(vm: &mut ScriptVm) -> ScriptValue {
     makepad_widgets::script_mod(vm);
+    crate::mascot::script_mod(vm);
     script_mod(vm)
 }

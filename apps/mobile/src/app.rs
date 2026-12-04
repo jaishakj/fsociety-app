@@ -72,23 +72,11 @@ pub struct App {
     #[rust]
     next_frame: NextFrame,
     #[rust]
-    boop_count: u32,
-    #[rust]
-    reality_boop_count: u32,
-    #[rust]
-    hero_boop_started: Option<f64>,
-    #[rust]
-    hero_boop_pending: bool,
-    #[rust]
     hero_title_target: String,
     #[rust]
     hero_decrypt_started: Option<f64>,
     #[rust]
     hero_decrypt_pending: bool,
-    #[rust]
-    reality_boop_started: Option<f64>,
-    #[rust]
-    reality_boop_pending: bool,
     #[rust]
     featured_slug: Option<String>,
     #[rust]
@@ -764,10 +752,6 @@ impl AppMain for App {
         if let Some(next) = self.next_frame.is_event(event) {
             let home_visible =
                 matches!(&self.route, Some(routes::Route::Home | routes::Route::Shop));
-            let reality_visible = matches!(
-                &self.route,
-                Some(routes::Route::Reality | routes::Route::Topics)
-            );
             let mut animation_active = false;
 
             if home_visible {
@@ -792,69 +776,9 @@ impl AppMain for App {
                             .set_text(cx, &self.hero_title_target);
                     }
                 }
-                if self.hero_boop_pending {
-                    self.ui
-                        .label(cx, ids!(hero_boop_hearts))
-                        .set_text(cx, "♥   ✦   ♥");
-                    self.ui
-                        .widget(cx, ids!(hero_boop_hearts))
-                        .set_visible(cx, true);
-                    self.hero_boop_started = Some(next.time);
-                    self.hero_boop_pending = false;
-                }
-                if let Some(started) = self.hero_boop_started {
-                    let angle = mascot_angle(next.time, Some(started));
-                    self.ui.image(cx, ids!(hero_mascot_image)).set_uniform(
-                        cx,
-                        live_id!(rotation),
-                        &[angle],
-                    );
-                    if next.time - started < 0.48 {
-                        animation_active = true;
-                    } else {
-                        self.hero_boop_started = None;
-                        self.ui
-                            .widget(cx, ids!(hero_boop_hearts))
-                            .set_visible(cx, false);
-                    }
-                }
             } else {
-                self.hero_boop_pending = false;
-                self.hero_boop_started = None;
                 self.hero_decrypt_pending = false;
                 self.hero_decrypt_started = None;
-            }
-
-            if reality_visible {
-                if self.reality_boop_pending {
-                    self.ui
-                        .label(cx, ids!(reality_boop_hearts))
-                        .set_text(cx, "♥   ✦   ♥");
-                    self.ui
-                        .widget(cx, ids!(reality_boop_hearts))
-                        .set_visible(cx, true);
-                    self.reality_boop_started = Some(next.time);
-                    self.reality_boop_pending = false;
-                }
-                if let Some(started) = self.reality_boop_started {
-                    let angle = mascot_angle(next.time, Some(started));
-                    self.ui.image(cx, ids!(reality_mascot_image)).set_uniform(
-                        cx,
-                        live_id!(rotation),
-                        &[angle],
-                    );
-                    if next.time - started < 0.48 {
-                        animation_active = true;
-                    } else {
-                        self.reality_boop_started = None;
-                        self.ui
-                            .widget(cx, ids!(reality_boop_hearts))
-                            .set_visible(cx, false);
-                    }
-                }
-            } else {
-                self.reality_boop_pending = false;
-                self.reality_boop_started = None;
             }
 
             self.next_frame = if animation_active {
@@ -928,35 +852,12 @@ fn decrypt_hero_text(target: &str, progress: f32, frame: u32) -> String {
         .collect()
 }
 
-fn mascot_angle(now: f64, boop_started: Option<f64>) -> f32 {
-    if let Some(started) = boop_started {
-        let elapsed = now - started;
-        if (0.0..0.48).contains(&elapsed) {
-            let progress = elapsed as f32 / 0.48;
-            let envelope = fsociety_fx::ease_out_soft(1.0 - progress);
-            return (elapsed as f32 * 22.0).sin() * 13.0 * envelope;
-        }
-    }
-    0.0
-}
-
 #[cfg(test)]
 mod tests {
+    use super::decrypt_hero_text;
     use super::formatting::{
         format_bag_subtotal, format_concept_detail, format_product_card, product_sizes_for_category,
     };
-    use super::{decrypt_hero_text, mascot_angle};
-
-    #[test]
-    fn mascot_is_still_without_an_active_boop() {
-        assert_eq!(mascot_angle(42.0, None), 0.0);
-    }
-
-    #[test]
-    fn mascot_boop_returns_to_rest_after_480_milliseconds() {
-        assert_ne!(mascot_angle(4.24, Some(4.0)), 0.0);
-        assert_eq!(mascot_angle(4.48, Some(4.0)), 0.0);
-    }
 
     #[test]
     fn hero_decrypt_reveals_the_final_title_and_preserves_spacing() {
