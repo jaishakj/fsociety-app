@@ -47,9 +47,14 @@ pub const SIGNAL_PRESSED: Rgb = Rgb(0x9f, 0x1f, 0x2e);
 pub const SIGNAL_HOVER: Rgb = Rgb(0xff, 0x50, 0x63);
 pub const SIGNAL_PRICE: Rgb = Rgb(0xff, 0x59, 0x69);
 pub const IMAGE_SURFACE: Rgb = Rgb(0xf3, 0xf2, 0xef);
-pub const GLASS_TINT: Rgb = Rgb(0x14, 0x16, 0x1c);
-pub const GLASS_EDGE_LIGHT: Rgb = Rgb(0xf2, 0xf5, 0xff);
+pub const GLASS_TINT: Rgb = Rgb(0x16, 0x17, 0x1b);
+pub const GLASS_SURFACE: Rgb = Rgb(0x1c, 0x1c, 0x1e);
+pub const GLASS_RAISED: Rgb = Rgb(0x2c, 0x2c, 0x2e);
+pub const GLASS_EDGE_LIGHT: Rgb = Rgb(0xf5, 0xf5, 0xf7);
 pub const GLASS_SHADOW: Rgb = Rgb(0x00, 0x00, 0x00);
+pub const SIGNAL_APPLE_CTA: Rgb = Rgb(0xd1, 0x1e, 0x35);
+pub const SIGNAL_APPLE_CTA_HOVER: Rgb = Rgb(0xe0, 0x28, 0x40);
+pub const SIGNAL_APPLE_CTA_DOWN: Rgb = Rgb(0xa8, 0x17, 0x2a);
 
 pub const FONT_DISPLAY: &str = "Clash Display";
 pub const FONT_BODY: &str = "General Sans";
@@ -58,7 +63,7 @@ pub const EASE_OUT_SOFT: [f32; 4] = [0.16, 1.0, 0.3, 1.0];
 
 #[cfg(test)]
 mod tests {
-    use super::{Rgb, PANEL, PAPER, SIGNAL, SIGNAL_DIM, STEEL, VOID};
+    use super::{Rgb, PANEL, PAPER, SIGNAL, SIGNAL_APPLE_CTA, SIGNAL_DIM, STEEL, VOID};
 
     #[test]
     fn makepad_color_packing_is_rgba() {
@@ -74,6 +79,7 @@ mod tests {
             (STEEL, VOID),
             (SIGNAL, VOID),
             (VOID, SIGNAL),
+            (PAPER, SIGNAL_APPLE_CTA),
             (PAPER, SIGNAL_DIM),
             (STEEL, PANEL),
         ] {
