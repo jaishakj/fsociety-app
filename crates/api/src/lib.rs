@@ -141,12 +141,14 @@ impl ApiClient {
             .unwrap_or(host);
         let is_loopback = host.eq_ignore_ascii_case("localhost")
             || host.to_ascii_lowercase().ends_with(".localhost")
-            || normalized_host.parse::<IpAddr>().is_ok_and(|address| match address {
-                IpAddr::V4(v4) => v4.is_loopback(),
-                IpAddr::V6(v6) => {
-                    v6.is_loopback() || v6.to_ipv4_mapped().is_some_and(|v4| v4.is_loopback())
-                }
-            });
+            || normalized_host
+                .parse::<IpAddr>()
+                .is_ok_and(|address| match address {
+                    IpAddr::V4(v4) => v4.is_loopback(),
+                    IpAddr::V6(v6) => {
+                        v6.is_loopback() || v6.to_ipv4_mapped().is_some_and(|v4| v4.is_loopback())
+                    }
+                });
         let secure_transport = parsed_base.scheme() == "https"
             || (cfg!(debug_assertions) && parsed_base.scheme() == "http" && is_loopback);
         if !secure_transport
