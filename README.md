@@ -1,31 +1,153 @@
-# FSOCIETY Android
+<div align="center">
 
-Native Android storefront written in Rust with Makepad. The app uses the existing FSOCIETY API and does not embed a WebView, browser, or JavaScript runtime.
+<img src="apps/mobile/assets/favicon.svg" alt="FSOCIETY Logo" width="96" height="96" />
 
-## Current state
+# FSOCIETY Mobile
 
-The current source includes API-backed products and Reality content, product details, a locally persisted bag and wishlist, decimal-exact bag subtotal, the website mascot artwork, and native motion effects. The deployed API does not expose cart or quote routes; checkout/payment, native account screens, and full website motion parity remain incomplete. Installed-device behavior remains **unverified (needs device)**.
+**Native Android storefront and editorial app built in pure Rust with Makepad.**
 
-## Validation on 2026-12-02
+[![Android APK CI](https://github.com/jaishakj/fsociety-app/actions/workflows/android.yml/badge.svg)](https://github.com/jaishakj/fsociety-app/actions/workflows/android.yml)
+![Version](https://img.shields.io/badge/version-0.1.0-FF2E43?style=flat)
+![Rust](https://img.shields.io/badge/rust-1.88%2B-0B0B0E?style=flat&logo=rust)
+![Platform](https://img.shields.io/badge/android-arm64--v8a-0B0B0E?style=flat&logo=android)
+![License](https://img.shields.io/badge/license-MIT-EDEDE8?style=flat)
 
-- `cargo fmt --all -- --check`: **verified (`cargo fmt --all -- --check`)** on this checkout.
-- `python apps/mobile/scripts/check-assets.py`: **verified (`check-assets.py`)** — 3 bundled resources and 138 UI IDs.
-- `cargo test --workspace --offline` (40 tests) and `cargo clippy --workspace --all-targets --offline -- -D warnings`: **verified (isolated Windows build copy)** using the exact pinned Makepad revision from its source archive. The copy changes only Makepad's dependency transport to a local path; the Rust source matches this checkout.
-- `cargo fmt --all -- --check`: **verified (`cargo fmt --all -- --check`)** on this checkout.
-- Public API response decoding and the mobile data worker both returned live products on this host. The Android screenshot's “API worker unavailable” state was not reproduced here; Android runtime behavior is **unverified (needs device)**.
-- Current branch has not been run in GitHub Actions. Android SDK/Java/Bash were not available through this host, so no APK or device result was produced in this session.
+No WebView. No embedded browser engine. No JavaScript runtime.
 
-See [the API contract](docs/mobile/api-contract.md), [baseline](docs/mobile/baseline.md), and [overnight report](docs/mobile/overnight-report.md) for evidence and limitations.
+</div>
 
-## Build and install
+---
 
-Requirements: Rust stable 1.88 or later, Git, Android SDK/NDK and Java 17. From the repository root:
+## Overview
 
-```sh
+FSOCIETY Mobile (`com.fsociety.mobile`) is a hardware-accelerated native Android application rendered directly through **Makepad** over OpenGL ES 2.0+ and backed by the live FSOCIETY FastAPI service (`https://api-fsociety.vercel.app/api/v1`).
+
+| Property | Value |
+| :--- | :--- |
+| **App Name** | `Fsociety` |
+| **Package ID** | `com.fsociety.mobile` |
+| **App Version** | `0.1.0` |
+| **Target ABI** | `arm64-v8a` (`aarch64-linux-android`) |
+| **Android SDK** | Min SDK `26` (Android 8.0+) · Target SDK `35` |
+| **Rust Toolchain** | Stable `1.88+` (Edition `2021`) |
+| **UI Framework** | Makepad (`rev 506ec051`) |
+| **License** | MIT (`Cargo.toml`) |
+
+---
+
+## Features
+
+- **Home & Live Shop Storefront**
+  - Fresh randomized showcase product order on each app launch
+  - Live product search bar accessible from the top header search icon
+  - Category filter chips (`Dress`, `Foot Wears`, `Inner Wears`, `Saree`, `Skirts`, `T-Shirts`, `Tops`), paginated browsing, and infinite-scroll prefetching
+  - Uniform aspect-correct product cards with skeleton shimmer loaders and bounded image caching
+- **Product Detail Experience**
+  - Swipeable full-ratio image gallery with indicator counters
+  - Category-aware size selection, live stock badge, sticky `ADD TO BAG` footer, share action, and wishlist saving
+- **Bag & Payment Status**
+  - Live header bag icon counter badge, quantity/size breakdown, per-item `×` remove buttons, and decimal-exact subtotal calculation via `rust_decimal`
+  - **Checkout** action routes to an explicit payment-status view while server-side order and payment endpoints remain unimplemented on the backend
+- **Reality Knowledge Hub**
+  - Filterable topics and concept cards with reading time, evidence context, tags, and related concepts
+- **Interactive Live Mascots (`Hope` & `Reality Companion`)**
+  - Custom `LiveMascot` widget animated with dual sprite atlases (`-directions.webp` and `-reactions.webp`) featuring pointer/touch gaze tracking, blinking, spring squash-and-stretch physics, and tap/boop reactions
+- **Account & Customer Profile**
+  - Customer sign-in and registration against the shared FSOCIETY API, Android Keystore credential storage, and shipping address editing
+- **Smooth Mobile UX**
+  - Tuned inertial touch scrolling across all pages, shader firefly background effects, title decrypt transitions, and a curved icon-based bottom navigation bar (`Home`, `Shop`, `Reality`, `Account`) with per-tab back stacks and Android system Back support
+
+---
+
+## Workspace Architecture
+
+```text
+fsociety-app/
+├── apps/mobile/                 # Android & desktop Makepad UI application (v0.1.0)
+│   ├── assets/                  # Web-derived brand icons & favicon SVG
+│   ├── resources/               # Bundled SVGs, sprite atlases (.webp), and Android manifest/icons
+│   │   └── android/             # Custom AndroidManifest.xml.template & adaptive mipmap icons
+│   ├── scripts/                 # build-android.sh & check-assets.py validator
+│   └── src/
+│       ├── main.rs              # App entry point using FontSet::System
+│       ├── app.rs               # Event loop, touch inertia, and screen state
+│       ├── mascot.rs            # Animated LiveMascot widget & spring/gaze math
+│       ├── images.rs            # Multi-worker bounded HTTPS image loader & LRU/disk cache
+│       ├── data.rs              # Background API worker with request deduplication & cancellation
+│       ├── routes.rs            # Typed routes and per-tab navigation stacks
+│       ├── ui.rs                # Makepad live DSL layout, theme tokens & shaders
+│       └── app/screens/         # Screen controllers (catalogue, product, bag, reality, events)
+├── crates/
+│   ├── api/                     # Typed blocking REST client, AuthSession & Keystore persistence
+│   ├── store/                   # Persistent local cart, wishlist & atomic JSON storage
+│   ├── theme/                   # Design system color tokens & contrast tests
+│   └── fx/                      # Reusable animation easing & spring math primitives
+└── docs/mobile/                 # API contract, parity matrix, security audit & design docs
+```
+
+---
+
+## Security & Build Hardening
+
+- **Least-Privilege Android Manifest**: Ships a custom [AndroidManifest.xml.template](apps/mobile/resources/android/AndroidManifest.xml.template) requesting only `INTERNET` and `ACCESS_NETWORK_STATE`, with `android:allowBackup="false"` and `android:usesCleartextTraffic="false"`.
+- **Network & SSRF Protections**: Enforces HTTPS (`rustls-tls`) in release builds, blocks embedded URL credentials, private/loopback IPv4, bracketed IPv6 (`[::1]`, `[fe80::1]`), and IPv4-mapped IPv6 (`[::ffff:127.0.0.1]`) addresses in image loading, validates API path slugs against traversal/delimiters, and bounds response sizes (`8 MiB` API / `16 MiB` images) with same-origin redirect limits.
+- **APK Size Optimization**: Configures `app_main!(App, font_set: System)` to use Android `/system/fonts/` fallback instead of bundling ~46 MB of CJK/Emoji font files, alongside `[profile.release]` (`opt-level = 3`, `lto = "thin"`, `codegen-units = 1`, `strip = "debuginfo"`).
+
+---
+
+## Getting Started
+
+### Prerequisites
+
+- **Rust** `1.88+` (`rustup`, `cargo`, `rustc`)
+- **Java 17** & **Android SDK / NDK** (automatically provisioned by `cargo-makepad`)
+- **Git** & an `arm64-v8a` Android device (with `adb` for local install)
+
+### 1. Install `cargo-makepad` & Android Toolchain
+
+Run from the repository root:
+
+```bash
 cargo install --git https://github.com/makepad/makepad.git --rev 506ec05105b9adb08d1d21f9879df181b5244ea7 cargo-makepad
 cargo makepad android --abi=aarch64 install-toolchain
+```
+
+### 2. Build & Install the APK
+
+```bash
+# Release build (recommended for everyday use)
+bash apps/mobile/scripts/build-android.sh release
+adb install -r apps/mobile/dist/fsociety-release-arm64.apk
+
+# Debug build (for development diagnostics only)
 bash apps/mobile/scripts/build-android.sh debug
 adb install -r apps/mobile/dist/fsociety-debug-arm64.apk
 ```
 
-See [the mobile build guide](apps/mobile/README.md) for release builds and validation commands. The APK targets arm64-v8a.
+Artifacts are written to `apps/mobile/dist/`:
+- **Release (`fsociety-release-arm64.apk`)**: Optimized, `debuggable="false"`, HTTPS-only. Note that CI release APKs without a `--keystore` flag are signed with Makepad's test keystore—sign with your own private release keystore before Play Store or public distribution.
+- **Debug (`fsociety-debug-arm64.apk`)**: Unoptimized (`opt-level = 0`), larger binary with DWARF debug info, `debuggable="true"`, and loopback HTTP support enabled.
+
+---
+
+## Validation & CI Checks
+
+GitHub Actions ([`.github/workflows/android.yml`](.github/workflows/android.yml)) enforces every check below on pushes to `main` and `codex/**`:
+
+```bash
+cargo fmt --all -- --check
+cargo clippy --workspace --all-targets -- -D warnings
+python apps/mobile/scripts/check-assets.py
+cargo test --workspace
+cargo tree --workspace --target aarch64-linux-android
+```
+
+---
+
+## Documentation
+
+- [Mobile Build & API Notes](apps/mobile/README.md)
+- [API Contract](docs/mobile/api-contract.md)
+- [Parity Matrix](docs/mobile/parity.md)
+- [Security Audit](docs/mobile/security-audit.md)
+- [Architecture Decisions](docs/mobile/decisions.md)
