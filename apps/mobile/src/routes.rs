@@ -92,7 +92,9 @@ impl Tab {
 fn tab_for_route(route: &Route) -> Option<Tab> {
     match route {
         Route::Home => Some(Tab::Home),
-        Route::Shop | Route::Product(_) | Route::Checkout | Route::Wishlist => Some(Tab::Shop),
+        Route::Shop | Route::Product(_) | Route::Checkout | Route::Payment | Route::Wishlist => {
+            Some(Tab::Shop)
+        }
         Route::Reality
         | Route::Topics
         | Route::TopicDetail(_)
@@ -109,6 +111,7 @@ pub enum Route {
     Shop,
     Product(String),
     Checkout,
+    Payment,
     SignUp,
     SignIn,
     Account,
@@ -135,6 +138,7 @@ impl Route {
             "" | "/" => Self::Home,
             "/shop" => Self::Shop,
             "/checkout" => Self::Checkout,
+            "/payment" => Self::Payment,
             "/sign-up" => Self::SignUp,
             "/sign-in" => Self::SignIn,
             "/account" => Self::Account,
@@ -162,6 +166,7 @@ impl Route {
             Self::Shop => "/shop".into(),
             Self::Product(slug) => format!("/product/{slug}"),
             Self::Checkout => "/checkout".into(),
+            Self::Payment => "/payment".into(),
             Self::SignUp => "/sign-up".into(),
             Self::SignIn => "/sign-in".into(),
             Self::Account => "/account".into(),
@@ -184,6 +189,7 @@ impl Route {
             Self::Shop => "Shop",
             Self::Product(_) => "Product",
             Self::Checkout => "Checkout",
+            Self::Payment => "Payment",
             Self::SignUp => "Create account",
             Self::SignIn => "Sign in",
             Self::Account => "Account",
@@ -219,6 +225,7 @@ mod tests {
             "/shop",
             "/product/dress",
             "/checkout",
+            "/payment",
             "/sign-up",
             "/sign-in",
             "/account",
@@ -267,5 +274,15 @@ mod tests {
         assert_eq!(navigation.back(), Some(Route::Reality));
         assert_eq!(navigation.back(), Some(Route::Home));
         assert_eq!(navigation.back(), None);
+    }
+
+    #[test]
+    fn payment_route_returns_to_the_bag_with_system_back() {
+        let mut navigation = NavigationState::default();
+        navigation.push(Route::Checkout);
+        navigation.push(Route::Payment);
+
+        assert_eq!(navigation.back(), Some(Route::Checkout));
+        assert_eq!(Route::parse("/payment"), Route::Payment);
     }
 }

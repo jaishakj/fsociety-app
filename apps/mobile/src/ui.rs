@@ -1059,9 +1059,54 @@ script_mod! {
                                 height: 48
                                 flow: Right
                                 spacing: 10
-                                bag_checkout_button := PrimaryButton{text: "CHECKOUT" width: Fill height: 48}
+                                bag_checkout_button := PrimaryButton{text: "CONTINUE TO PAYMENT" width: Fill height: 48}
                             }
                             checkout_back_button := Button{text: "CONTINUE SHOPPING" width: Fill height: 48}
+                        }
+
+                        payment_screen := View{
+                            width: Fill
+                            height: Fit
+                            flow: Down
+                            spacing: 14
+                            padding: Inset{top: 24 bottom: 28 left: 18 right: 18}
+                            show_bg: true
+                            draw_bg.color: theme_panel
+                            draw_bg.border_radius: 20.0
+                            BodyLabel{text: "PAYMENT / SECURE CHECKOUT" draw_text.color: theme_signal draw_text.text_style.font_size: 11}
+                            payment_heading := BodyLabel{
+                                text: "Payment isn't ready yet."
+                                width: Fill
+                                draw_text.color: theme_paper
+                                draw_text.text_style.font_size: 26
+                            }
+                            BodyLabel{
+                                text: "The live service does not yet create orders or verify payments. No order has been placed and no money has been taken."
+                                width: Fill
+                                draw_text.color: theme_steel
+                                draw_text.text_style.font_size: 14
+                            }
+                            View{
+                                width: Fill
+                                height: Fit
+                                flow: Down
+                                spacing: 8
+                                padding: Inset{top: 16 bottom: 16 left: 16 right: 16}
+                                show_bg: true
+                                draw_bg.color: theme_void
+                                draw_bg.border_radius: 14.0
+                                BodyLabel{text: "SAVED BAG SUBTOTAL · NOT A PAYMENT TOTAL" width: Fill draw_text.color: theme_steel draw_text.text_style.font_size: 10}
+                                payment_subtotal := BodyLabel{text: "" width: Fill draw_text.color: theme_signal_price draw_text.text_style.font_size: 24}
+                                payment_item_count := BodyLabel{text: "" width: Fill draw_text.color: theme_steel draw_text.text_style.font_size: 12}
+                            }
+                            BodyLabel{
+                                text: "Shipping, tax, stock, and the final payable amount still need server-side confirmation. Your saved bag is unchanged."
+                                width: Fill
+                                draw_text.color: theme_steel
+                                draw_text.text_style.font_size: 12
+                            }
+                            payment_start_button := PrimaryButton{text: "PAYMENT NOT AVAILABLE" width: Fill height: 52}
+                            payment_back_button := GhostButton{text: "BACK TO BAG" width: Fill height: 48}
                         }
 
                         account_screen := View{

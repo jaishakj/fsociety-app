@@ -7,10 +7,14 @@ use rust_decimal::Decimal;
 use serde::{de::DeserializeOwned, Deserialize, Serialize};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
+use std::{io::Read, net::IpAddr};
 use thiserror::Error;
 
 pub const DEFAULT_BASE_URL: &str = "https://api-fsociety.vercel.app/api/v1";
 const READ_REQUEST_BUDGET: Duration = Duration::from_secs(8);
+const MAX_API_RESPONSE_BYTES: usize = 8 * 1024 * 1024;
+const MAX_ERROR_RESPONSE_BYTES: usize = 4 * 1024;
+const MAX_ERROR_DETAIL_CHARS: usize = 512;
 
 #[derive(Debug, Error)]
 pub enum ApiError {
@@ -20,16 +24,45 @@ pub enum ApiError {
     Http { status: u16, detail: String },
     #[error("secure token storage failed: {0}")]
     SecureStorage(String),
+    #[error("API base URL must use HTTPS (HTTP is allowed only for loopback debug builds)")]
+    InvalidBaseUrl,
+    #[error("API response exceeded the 8 MiB response limit")]
+    ResponseTooLarge,
+    #[error("API response could not be read")]
+    ResponseRead,
     #[error("response decoding failed: {0}")]
     Decode(#[from] serde_json::Error),
     #[error("network request exceeded the 8-second read budget")]
     ReadTimeout,
+    #[error("request path identifier is invalid")]
+    InvalidIdentifier,
 }
 
-fn error_response(response: Response) -> ApiError {
-    let status = response.status().as_u16();
-    let body = response.text().unwrap_or_default();
-    let detail = serde_json::from_str::<serde_json::Value>(&body)
+fn validate_slug(slug: &str) -> Result<&str, ApiError> {
+    if slug.is_empty()
+        || slug == "."
+        || slug.contains("..")
+        || !slug
+            .bytes()
+            .all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'-' | b'_' | b'.'))
+    {
+        return Err(ApiError::InvalidIdentifier);
+    }
+    Ok(slug)
+}
+
+fn read_bounded(reader: impl Read, max_bytes: usize) -> std::io::Result<(Vec<u8>, bool)> {
+    let mut bytes = Vec::with_capacity(max_bytes.saturating_add(1).min(64 * 1024));
+    reader
+        .take((max_bytes as u64).saturating_add(1))
+        .read_to_end(&mut bytes)?;
+    let exceeded = bytes.len() > max_bytes;
+    bytes.truncate(max_bytes);
+    Ok((bytes, exceeded))
+}
+
+fn error_detail(body: &[u8]) -> String {
+    let message = serde_json::from_slice::<serde_json::Value>(body)
         .ok()
         .and_then(|value| value.get("detail").cloned())
         .map(|value| {
@@ -38,7 +71,25 @@ fn error_response(response: Response) -> ApiError {
                 .map(str::to_owned)
                 .unwrap_or_else(|| value.to_string())
         })
-        .unwrap_or(body);
+        .unwrap_or_else(|| "The server returned an error response.".to_owned());
+    let detail = message
+        .chars()
+        .filter(|character| !character.is_control())
+        .take(MAX_ERROR_DETAIL_CHARS)
+        .collect::<String>();
+    if detail.is_empty() {
+        "The server returned an error response.".to_owned()
+    } else {
+        detail
+    }
+}
+
+fn error_response(response: Response) -> ApiError {
+    let status = response.status().as_u16();
+    let body = read_bounded(response, MAX_ERROR_RESPONSE_BYTES)
+        .map(|(bytes, _)| bytes)
+        .unwrap_or_default();
+    let detail = error_detail(&body);
     ApiError::Http { status, detail }
 }
 
@@ -46,7 +97,18 @@ fn parse<T: DeserializeOwned>(response: Response) -> Result<T, ApiError> {
     if !response.status().is_success() {
         return Err(error_response(response));
     }
-    Ok(response.json()?)
+    if response
+        .content_length()
+        .is_some_and(|length| length > MAX_API_RESPONSE_BYTES as u64)
+    {
+        return Err(ApiError::ResponseTooLarge);
+    }
+    let (body, exceeded) =
+        read_bounded(response, MAX_API_RESPONSE_BYTES).map_err(|_| ApiError::ResponseRead)?;
+    if exceeded {
+        return Err(ApiError::ResponseTooLarge);
+    }
+    Ok(serde_json::from_slice(&body)?)
 }
 
 fn retry_delay() -> Duration {
@@ -67,13 +129,48 @@ pub struct ApiClient {
 
 impl ApiClient {
     pub fn new(base_url: Option<&str>) -> Result<Self, ApiError> {
-        let base = base_url
+        let configured_base = base_url
             .or(option_env!("FSOCIETY_API_URL"))
-            .unwrap_or(DEFAULT_BASE_URL)
-            .trim_end_matches('/');
+            .unwrap_or(DEFAULT_BASE_URL);
+        let parsed_base =
+            reqwest::Url::parse(configured_base).map_err(|_| ApiError::InvalidBaseUrl)?;
+        let host = parsed_base.host_str().ok_or(ApiError::InvalidBaseUrl)?;
+        let normalized_host = host
+            .strip_prefix('[')
+            .and_then(|rest| rest.strip_suffix(']'))
+            .unwrap_or(host);
+        let is_loopback = host.eq_ignore_ascii_case("localhost")
+            || host.to_ascii_lowercase().ends_with(".localhost")
+            || normalized_host
+                .parse::<IpAddr>()
+                .is_ok_and(|address| match address {
+                    IpAddr::V4(v4) => v4.is_loopback(),
+                    IpAddr::V6(v6) => {
+                        v6.is_loopback() || v6.to_ipv4_mapped().is_some_and(|v4| v4.is_loopback())
+                    }
+                });
+        let secure_transport = parsed_base.scheme() == "https"
+            || (cfg!(debug_assertions) && parsed_base.scheme() == "http" && is_loopback);
+        if !secure_transport
+            || !parsed_base.username().is_empty()
+            || parsed_base.password().is_some()
+            || parsed_base.query().is_some()
+            || parsed_base.fragment().is_some()
+        {
+            return Err(ApiError::InvalidBaseUrl);
+        }
+        let base = parsed_base.as_str().trim_end_matches('/').to_owned();
+        let allowed_origin = parsed_base.origin();
         let http = HttpClient::builder()
             .connect_timeout(std::time::Duration::from_secs(12))
             .timeout(std::time::Duration::from_secs(30))
+            .redirect(reqwest::redirect::Policy::custom(move |attempt| {
+                if attempt.previous().len() < 3 && attempt.url().origin() == allowed_origin {
+                    attempt.follow()
+                } else {
+                    attempt.stop()
+                }
+            }))
             .build()?;
         Ok(Self {
             base_url: Arc::from(base),
@@ -199,6 +296,7 @@ impl ApiClient {
     }
 
     pub fn product(&self, slug: &str) -> Result<Product, ApiError> {
+        let slug = validate_slug(slug)?;
         self.get(&format!("/products/{slug}"), false)
     }
     pub fn categories(&self) -> Result<Vec<Category>, ApiError> {
@@ -227,9 +325,11 @@ impl ApiClient {
     }
 
     pub fn concept(&self, slug: &str) -> Result<Concept, ApiError> {
+        let slug = validate_slug(slug)?;
         self.get(&format!("/reality/concepts/{slug}"), false)
     }
     pub fn related_concepts(&self, slug: &str) -> Result<Vec<ConceptRelation>, ApiError> {
+        let slug = validate_slug(slug)?;
         self.get(&format!("/reality/concepts/{slug}/related"), false)
     }
 
@@ -684,6 +784,42 @@ mod tests {
     }
 
     #[test]
+    fn base_url_rejects_remote_http_and_embedded_credentials() {
+        assert!(matches!(
+            ApiClient::new(Some("http://example.test/api/v1")),
+            Err(ApiError::InvalidBaseUrl)
+        ));
+        assert!(matches!(
+            ApiClient::new(Some("https://user:password@example.test/api/v1")),
+            Err(ApiError::InvalidBaseUrl)
+        ));
+        assert!(matches!(
+            ApiClient::new(Some("https://example.test/api/v1?token=secret")),
+            Err(ApiError::InvalidBaseUrl)
+        ));
+        assert!(ApiClient::new(Some("http://127.0.0.1:8000/api/v1")).is_ok());
+    }
+
+    #[test]
+    fn api_response_reader_stops_at_the_configured_limit() {
+        let payload = vec![b'x'; 10];
+        let (bytes, exceeded) = read_bounded(std::io::Cursor::new(payload), 4).unwrap();
+        assert!(exceeded);
+        assert_eq!(bytes, b"xxxx");
+    }
+
+    #[test]
+    fn api_error_detail_is_bounded_and_does_not_expose_non_json_bodies() {
+        let long_detail = "x".repeat(MAX_ERROR_DETAIL_CHARS + 100);
+        let json = serde_json::to_vec(&serde_json::json!({"detail": long_detail})).unwrap();
+        assert_eq!(error_detail(&json).chars().count(), MAX_ERROR_DETAIL_CHARS);
+        assert_eq!(
+            error_detail(b"<html>internal server error</html>"),
+            "The server returned an error response."
+        );
+    }
+
+    #[test]
     fn idempotent_get_retries_one_server_error_within_the_budget() {
         let listener = TcpListener::bind("127.0.0.1:0").unwrap();
         listener.set_nonblocking(true).unwrap();
@@ -786,5 +922,16 @@ mod tests {
             normalize_email("  Person@Example.COM "),
             "person@example.com"
         );
+    }
+
+    #[test]
+    fn slug_validation_rejects_traversal_and_delimiters() {
+        assert!(validate_slug("scarlet-mini-dress").is_ok());
+        assert!(validate_slug("adhd_v2.1").is_ok());
+        let err = validate_slug("a/b").unwrap_err();
+        assert!(err.to_string().contains("invalid"));
+        for bad in ["", ".", "..", "a..b", "../admin", "a/b", "a?b=1", "a#frag"] {
+            assert!(validate_slug(bad).is_err(), "accepted {bad:?}");
+        }
     }
 }
