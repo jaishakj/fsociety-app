@@ -4,9 +4,14 @@
 pub struct Rgb(pub u8, pub u8, pub u8);
 
 impl Rgb {
+    /// Packs this RGB token with `alpha` in Makepad's `RRGGBBAA` color format.
+    pub const fn with_alpha(self, alpha: u8) -> u32 {
+        ((self.0 as u32) << 24) | ((self.1 as u32) << 16) | ((self.2 as u32) << 8) | (alpha as u32)
+    }
+
     /// Packs this opaque RGB token in Makepad's `RRGGBBAA` color format.
     pub const fn to_rgba_u32(self) -> u32 {
-        ((self.0 as u32) << 24) | ((self.1 as u32) << 16) | ((self.2 as u32) << 8) | 0xff
+        self.with_alpha(0xff)
     }
 
     pub fn contrast_ratio(self, other: Self) -> f32 {
@@ -42,6 +47,9 @@ pub const SIGNAL_PRESSED: Rgb = Rgb(0x9f, 0x1f, 0x2e);
 pub const SIGNAL_HOVER: Rgb = Rgb(0xff, 0x50, 0x63);
 pub const SIGNAL_PRICE: Rgb = Rgb(0xff, 0x59, 0x69);
 pub const IMAGE_SURFACE: Rgb = Rgb(0xf3, 0xf2, 0xef);
+pub const GLASS_TINT: Rgb = Rgb(0x14, 0x16, 0x1c);
+pub const GLASS_EDGE_LIGHT: Rgb = Rgb(0xf2, 0xf5, 0xff);
+pub const GLASS_SHADOW: Rgb = Rgb(0x00, 0x00, 0x00);
 
 pub const FONT_DISPLAY: &str = "Clash Display";
 pub const FONT_BODY: &str = "General Sans";
@@ -55,6 +63,7 @@ mod tests {
     #[test]
     fn makepad_color_packing_is_rgba() {
         assert_eq!(Rgb(0x12, 0x34, 0x56).to_rgba_u32(), 0x1234_56ff);
+        assert_eq!(Rgb(0x12, 0x34, 0x56).with_alpha(0x80), 0x1234_5680);
         assert_eq!(SIGNAL.to_rgba_u32(), 0xff2e_43ff);
     }
 

@@ -165,6 +165,21 @@ impl App {
         (!trimmed.is_empty()).then(|| trimmed.to_owned())
     }
 
+    fn is_over_floating_chrome(&self, cx: &mut Cx, release: &PointerRelease) -> bool {
+        let hits = |widget_id| {
+            let rect = self.ui.widget(cx, widget_id).area().rect(cx);
+            rect.size.x > 0.0
+                && rect.size.y > 0.0
+                && (rect.contains(release.abs_start) || rect.contains(release.abs_end))
+        };
+        let search_open = self.ui.view(cx, ids!(search_panel)).visible();
+        let sticky_open = self.ui.view(cx, ids!(product_sticky_buy_bar)).visible();
+        hits(ids!(floating_header_bar))
+            || hits(ids!(floating_navbar_bar))
+            || (search_open && hits(ids!(search_panel)))
+            || (sticky_open && hits(ids!(product_sticky_buy_bar)))
+    }
+
     fn collect_pointer_releases(&mut self, event: &Event) -> Vec<PointerRelease> {
         let mut releases = Vec::new();
         match event {
@@ -793,15 +808,17 @@ impl AppMain for App {
         // handles pointer events without calling event.hits on passive Views,
         // so Makepad's ScrollBar stays in ScrollDirection::Free on every swipe.
         for release in self.collect_pointer_releases(event) {
-            if let Some(route) = self.catalogue_image_tap(cx, &release) {
-                self.navigate_to(cx, route);
-            }
-            if let Some(index) = self.product_thumbnail_tap(cx, &release) {
-                self.product_image_index = index;
-                self.load_product_gallery(cx);
-            } else if let Some(index) = self.product_gallery_swipe(cx, &release) {
-                self.product_image_index = index;
-                self.load_product_gallery(cx);
+            if !self.is_over_floating_chrome(cx, &release) {
+                if let Some(route) = self.catalogue_image_tap(cx, &release) {
+                    self.navigate_to(cx, route);
+                }
+                if let Some(index) = self.product_thumbnail_tap(cx, &release) {
+                    self.product_image_index = index;
+                    self.load_product_gallery(cx);
+                } else if let Some(index) = self.product_gallery_swipe(cx, &release) {
+                    self.product_image_index = index;
+                    self.load_product_gallery(cx);
+                }
             }
             if release.is_tap_in(self.ui.widget(cx, ids!(app_wordmark)).area().rect(cx)) {
                 if self.wordmark_egg_active {
