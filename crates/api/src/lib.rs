@@ -135,9 +135,13 @@ impl ApiClient {
         let parsed_base =
             reqwest::Url::parse(configured_base).map_err(|_| ApiError::InvalidBaseUrl)?;
         let host = parsed_base.host_str().ok_or(ApiError::InvalidBaseUrl)?;
+        let normalized_host = host
+            .strip_prefix('[')
+            .and_then(|rest| rest.strip_suffix(']'))
+            .unwrap_or(host);
         let is_loopback = host.eq_ignore_ascii_case("localhost")
             || host.to_ascii_lowercase().ends_with(".localhost")
-            || host.parse::<IpAddr>().is_ok_and(|address| match address {
+            || normalized_host.parse::<IpAddr>().is_ok_and(|address| match address {
                 IpAddr::V4(v4) => v4.is_loopback(),
                 IpAddr::V6(v6) => {
                     v6.is_loopback() || v6.to_ipv4_mapped().is_some_and(|v4| v4.is_loopback())

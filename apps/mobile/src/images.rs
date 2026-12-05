@@ -308,7 +308,11 @@ fn validate_image_url(url: &reqwest::Url) -> Result<(), String> {
     {
         return Err("product image URL must use a public HTTPS host".to_owned());
     }
-    if let Ok(address) = host.parse::<IpAddr>() {
+    let normalized_host = host
+        .strip_prefix('[')
+        .and_then(|rest| rest.strip_suffix(']'))
+        .unwrap_or(host);
+    if let Ok(address) = normalized_host.parse::<IpAddr>() {
         let is_public = match address {
             IpAddr::V4(address) => is_public_ipv4(address),
             IpAddr::V6(address) => {
