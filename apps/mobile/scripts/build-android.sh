@@ -21,6 +21,10 @@ cargo makepad android --abi=aarch64 install-toolchain
 
 BUILD_ARGS=(android --abi=aarch64 --package-name=com.fsociety.mobile --app-label=Fsociety build -p fsociety-mobile)
 if [[ "$MODE" == "release" ]]; then
+  export CARGO_PROFILE_RELEASE_OPT_LEVEL="${CARGO_PROFILE_RELEASE_OPT_LEVEL:-3}"
+  export CARGO_PROFILE_RELEASE_LTO="${CARGO_PROFILE_RELEASE_LTO:-thin}"
+  export CARGO_PROFILE_RELEASE_CODEGEN_UNITS="${CARGO_PROFILE_RELEASE_CODEGEN_UNITS:-1}"
+  export CARGO_PROFILE_RELEASE_STRIP="${CARGO_PROFILE_RELEASE_STRIP:-debuginfo}"
   BUILD_ARGS+=(--release)
 fi
 cargo makepad "${BUILD_ARGS[@]}"

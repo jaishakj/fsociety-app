@@ -7,7 +7,6 @@ rust-version = "1.88"
 
 [dependencies]
 makepad-widgets = { git = "https://github.com/makepad/makepad.git", rev = "506ec05105b9adb08d1d21f9879df181b5244ea7" }
-fsociety-fx = { path = "../../crates/fx" }
 fsociety-api = { path = "../../crates/api" }
 fsociety-store = { path = "../../crates/store" }
 fsociety-theme = { path = "../../crates/theme" }

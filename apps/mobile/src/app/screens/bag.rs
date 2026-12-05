@@ -22,6 +22,45 @@ pub(in crate::app) fn bag_remove_button_ids() -> [&'static [LiveId]; BAG_IMAGE_S
     ]
 }
 
+fn bag_row_ids() -> [&'static [LiveId]; BAG_IMAGE_SLOTS] {
+    [
+        ids!(bag_item_row_0),
+        ids!(bag_item_row_1),
+        ids!(bag_item_row_2),
+        ids!(bag_item_row_3),
+        ids!(bag_item_row_4),
+        ids!(bag_item_row_5),
+        ids!(bag_item_row_6),
+        ids!(bag_item_row_7),
+    ]
+}
+
+fn bag_image_ids() -> [&'static [LiveId]; BAG_IMAGE_SLOTS] {
+    [
+        ids!(bag_item_image_0),
+        ids!(bag_item_image_1),
+        ids!(bag_item_image_2),
+        ids!(bag_item_image_3),
+        ids!(bag_item_image_4),
+        ids!(bag_item_image_5),
+        ids!(bag_item_image_6),
+        ids!(bag_item_image_7),
+    ]
+}
+
+fn bag_detail_ids() -> [&'static [LiveId]; BAG_IMAGE_SLOTS] {
+    [
+        ids!(bag_item_details_0),
+        ids!(bag_item_details_1),
+        ids!(bag_item_details_2),
+        ids!(bag_item_details_3),
+        ids!(bag_item_details_4),
+        ids!(bag_item_details_5),
+        ids!(bag_item_details_6),
+        ids!(bag_item_details_7),
+    ]
+}
+
 impl App {
     pub(in crate::app) fn render_bag(&mut self, cx: &mut Cx) {
         let count = self.persistent_state.cart.total_count();
@@ -34,9 +73,12 @@ impl App {
             .widget(cx, ids!(bag_button))
             .set_text(cx, &count_label);
 
-        for index in 0..BAG_IMAGE_SLOTS {
-            let row = [LiveId::from_str(&format!("bag_item_row_{index}"))];
-            self.ui.view(cx, &row).set_visible(cx, false);
+        let row_ids = bag_row_ids();
+        let image_ids = bag_image_ids();
+        let detail_ids = bag_detail_ids();
+
+        for row in row_ids {
+            self.ui.view(cx, row).set_visible(cx, false);
         }
 
         let is_empty = self.persistent_state.cart.items.is_empty();
@@ -81,16 +123,16 @@ impl App {
             .cloned()
             .collect::<Vec<_>>();
         for (index, item) in items.iter().enumerate() {
-            let row = [LiveId::from_str(&format!("bag_item_row_{index}"))];
-            let image = [LiveId::from_str(&format!("bag_item_image_{index}"))];
-            let details = [LiveId::from_str(&format!("bag_item_details_{index}"))];
-            self.ui.view(cx, &row).set_visible(cx, true);
+            let row = row_ids[index];
+            let image = image_ids[index];
+            let details = detail_ids[index];
+            self.ui.view(cx, row).set_visible(cx, true);
             let size = item
                 .size
                 .as_ref()
                 .map(|size| format!(" · {}", cart_size_label(size)))
                 .unwrap_or_default();
-            self.ui.label(cx, &details).set_text(
+            self.ui.label(cx, details).set_text(
                 cx,
                 &format!(
                     "{}\n{} × {} {}{}",
@@ -98,7 +140,7 @@ impl App {
                 ),
             );
             if let Some(url) = item.image.as_deref() {
-                self.queue_image(cx, &image, url);
+                self.queue_image(cx, image, url);
             }
         }
 

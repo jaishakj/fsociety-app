@@ -11,4 +11,4 @@ mod ui;
 
 pub use app::App;
 
-app_main!(App);
+app_main!(App, font_set: System);

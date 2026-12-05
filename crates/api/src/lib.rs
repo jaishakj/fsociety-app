@@ -34,6 +34,21 @@ pub enum ApiError {
     Decode(#[from] serde_json::Error),
     #[error("network request exceeded the 8-second read budget")]
     ReadTimeout,
+    #[error("request path identifier is invalid")]
+    InvalidIdentifier,
+}
+
+fn validate_slug(slug: &str) -> Result<&str, ApiError> {
+    if slug.is_empty()
+        || slug == "."
+        || slug.contains("..")
+        || !slug
+            .bytes()
+            .all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'-' | b'_' | b'.'))
+    {
+        return Err(ApiError::InvalidIdentifier);
+    }
+    Ok(slug)
 }
 
 fn read_bounded(reader: impl Read, max_bytes: usize) -> std::io::Result<(Vec<u8>, bool)> {
@@ -122,9 +137,12 @@ impl ApiClient {
         let host = parsed_base.host_str().ok_or(ApiError::InvalidBaseUrl)?;
         let is_loopback = host.eq_ignore_ascii_case("localhost")
             || host.to_ascii_lowercase().ends_with(".localhost")
-            || host
-                .parse::<IpAddr>()
-                .is_ok_and(|address| address.is_loopback());
+            || host.parse::<IpAddr>().is_ok_and(|address| match address {
+                IpAddr::V4(v4) => v4.is_loopback(),
+                IpAddr::V6(v6) => {
+                    v6.is_loopback() || v6.to_ipv4_mapped().is_some_and(|v4| v4.is_loopback())
+                }
+            });
         let secure_transport = parsed_base.scheme() == "https"
             || (cfg!(debug_assertions) && parsed_base.scheme() == "http" && is_loopback);
         if !secure_transport
@@ -272,6 +290,7 @@ impl ApiClient {
     }
 
     pub fn product(&self, slug: &str) -> Result<Product, ApiError> {
+        let slug = validate_slug(slug)?;
         self.get(&format!("/products/{slug}"), false)
     }
     pub fn categories(&self) -> Result<Vec<Category>, ApiError> {
@@ -300,9 +319,11 @@ impl ApiClient {
     }
 
     pub fn concept(&self, slug: &str) -> Result<Concept, ApiError> {
+        let slug = validate_slug(slug)?;
         self.get(&format!("/reality/concepts/{slug}"), false)
     }
     pub fn related_concepts(&self, slug: &str) -> Result<Vec<ConceptRelation>, ApiError> {
+        let slug = validate_slug(slug)?;
         self.get(&format!("/reality/concepts/{slug}/related"), false)
     }
 
@@ -895,5 +916,16 @@ mod tests {
             normalize_email("  Person@Example.COM "),
             "person@example.com"
         );
+    }
+
+    #[test]
+    fn slug_validation_rejects_traversal_and_delimiters() {
+        assert!(validate_slug("scarlet-mini-dress").is_ok());
+        assert!(validate_slug("adhd_v2.1").is_ok());
+        let err = validate_slug("a/b").unwrap_err();
+        assert!(err.to_string().contains("invalid"));
+        for bad in ["", ".", "..", "a..b", "../admin", "a/b", "a?b=1", "a#frag"] {
+            assert!(validate_slug(bad).is_err(), "accepted {bad:?}");
+        }
     }
 }

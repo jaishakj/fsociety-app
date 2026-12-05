@@ -4,11 +4,10 @@
 
 use makepad_widgets::makepad_platform::thread::SignalToUI;
 use std::{
-    collections::{hash_map::DefaultHasher, HashMap, HashSet},
+    collections::{HashMap, HashSet},
     fs,
-    hash::{Hash, Hasher},
     io::{Read, Write},
-    net::IpAddr,
+    net::{IpAddr, Ipv4Addr},
     path::{Path, PathBuf},
     sync::{
         atomic::{AtomicUsize, Ordering},
@@ -18,7 +17,7 @@ use std::{
     time::Duration,
 };
 
-const WORKER_COUNT: usize = 2;
+const WORKER_COUNT: usize = 4;
 const MEMORY_CACHE_BUDGET: usize = 64 * 1024 * 1024;
 const DISK_CACHE_BUDGET: u64 = 128 * 1024 * 1024;
 const MAX_IMAGE_BYTES: u64 = 16 * 1024 * 1024;
@@ -311,20 +310,14 @@ fn validate_image_url(url: &reqwest::Url) -> Result<(), String> {
     }
     if let Ok(address) = host.parse::<IpAddr>() {
         let is_public = match address {
-            IpAddr::V4(address) => {
-                !address.is_private()
-                    && !address.is_loopback()
-                    && !address.is_link_local()
-                    && !address.is_unspecified()
-                    && !address.is_multicast()
-                    && !address.is_broadcast()
-            }
+            IpAddr::V4(address) => is_public_ipv4(address),
             IpAddr::V6(address) => {
                 !address.is_loopback()
                     && !address.is_unique_local()
                     && !address.is_unicast_link_local()
                     && !address.is_unspecified()
                     && !address.is_multicast()
+                    && address.to_ipv4_mapped().is_none_or(is_public_ipv4)
             }
         };
         if !is_public {
@@ -332,6 +325,15 @@ fn validate_image_url(url: &reqwest::Url) -> Result<(), String> {
         }
     }
     Ok(())
+}
+
+fn is_public_ipv4(address: Ipv4Addr) -> bool {
+    !address.is_private()
+        && !address.is_loopback()
+        && !address.is_link_local()
+        && !address.is_unspecified()
+        && !address.is_multicast()
+        && !address.is_broadcast()
 }
 
 fn read_image_bounded(reader: impl Read) -> Result<(Vec<u8>, bool), String> {
@@ -346,9 +348,12 @@ fn read_image_bounded(reader: impl Read) -> Result<(Vec<u8>, bool), String> {
 }
 
 fn cache_path(root: &Path, url: &str) -> PathBuf {
-    let mut hasher = DefaultHasher::new();
-    url.hash(&mut hasher);
-    root.join(format!("{:016x}.image", hasher.finish()))
+    let mut hash: u64 = 0xcbf29ce484222325;
+    for byte in url.as_bytes() {
+        hash ^= u64::from(*byte);
+        hash = hash.wrapping_mul(0x100000001b3);
+    }
+    root.join(format!("{hash:016x}.image"))
 }
 
 fn trim_disk_cache(root: &Path, budget_bytes: u64) {
@@ -428,6 +433,10 @@ mod tests {
             "http://images.example.test/item.png",
             "https://localhost/item.png",
             "https://127.0.0.1/item.png",
+            "https://[::1]/item.png",
+            "https://[fe80::1]/item.png",
+            "https://[::ffff:127.0.0.1]/item.png",
+            "https://[::ffff:10.0.0.1]/item.png",
             "https://user:password@images.example.test/item.png",
         ] {
             assert!(parse_image_url(value).is_err(), "accepted {value}");
