@@ -1218,6 +1218,213 @@ script_mod! {
                             checkout_back_button := GlassActionButton{text: "CONTINUE SHOPPING" width: Fill height: 48 draw_bg.border_radius: 24.0}
                         }
 
+                        wishlist_screen := GlassCardView{
+                            width: Fill
+                            height: Fit
+                            flow: Down
+                            spacing: 12
+                            padding: Inset{top: 24 bottom: 28 left: 16 right: 16}
+                            draw_bg.color: theme_glass_surface
+                            draw_bg.border_radius: 11.0
+                            BodyLabel{text: "SAVED / WISHLIST" draw_text.color: theme_signal draw_text.text_style.font_size: 11}
+                            wishlist_heading := BodyLabel{text: "Your saved pieces." draw_text.color: theme_paper draw_text.text_style.font_size: 24}
+                            wishlist_intro := BodyLabel{
+                                text: "Tap Open on any saved piece to view sizes and details, or tap X to remove it."
+                                draw_text.color: theme_steel
+                                draw_text.text_style.font_size: 14
+                            }
+                            wishlist_empty_state := BodyLabel{text: "No saved pieces yet. Tap Save on any product to keep it here." draw_text.color: theme_steel draw_text.text_style.font_size: 14}
+                            wishlist_items_list := View{
+                                width: Fill
+                                height: Fit
+                                flow: Down
+                                spacing: 10
+                                wishlist_item_row_0 := GlassCardView{
+                                    width: Fill
+                                    height: 102
+                                    flow: Right
+                                    spacing: 8
+                                    padding: Inset{left: 10 right: 10 top: 8 bottom: 8}
+                                    align: Align{y: 0.5}
+                                    draw_bg.color: theme_glass_well
+                                    draw_bg.border_color: theme_glass_border_soft
+                                    draw_bg.border_radius: 8.0
+                                    wishlist_item_image_0 := Image{width: 58 height: 76 fit: ImageFit.Smallest downscale_to_drawn_size: true}
+                                    wishlist_item_details_0 := BodyLabel{text: "" width: Fill draw_text.color: theme_paper draw_text.text_style.font_size: 12}
+                                    wishlist_item_open_0 := GlassActionButton{text: "OPEN" width: 58 height: 34 padding: Inset{left: 8 right: 8} draw_bg.border_radius: 17.0 draw_text.text_style.font_size: 11.0}
+                                    wishlist_item_remove_0 := CloseIconButton{}
+                                }
+                                wishlist_item_row_1 := GlassCardView{
+                                    width: Fill
+                                    height: 102
+                                    flow: Right
+                                    spacing: 8
+                                    padding: Inset{left: 10 right: 10 top: 8 bottom: 8}
+                                    align: Align{y: 0.5}
+                                    draw_bg.color: theme_glass_well
+                                    draw_bg.border_color: theme_glass_border_soft
+                                    draw_bg.border_radius: 8.0
+                                    wishlist_item_image_1 := Image{width: 58 height: 76 fit: ImageFit.Smallest downscale_to_drawn_size: true}
+                                    wishlist_item_details_1 := BodyLabel{text: "" width: Fill draw_text.color: theme_paper draw_text.text_style.font_size: 12}
+                                    wishlist_item_open_1 := GlassActionButton{text: "OPEN" width: 58 height: 34 padding: Inset{left: 8 right: 8} draw_bg.border_radius: 17.0 draw_text.text_style.font_size: 11.0}
+                                    wishlist_item_remove_1 := CloseIconButton{}
+                                }
+                                wishlist_item_row_2 := GlassCardView{
+                                    width: Fill
+                                    height: 102
+                                    flow: Right
+                                    spacing: 8
+                                    padding: Inset{left: 10 right: 10 top: 8 bottom: 8}
+                                    align: Align{y: 0.5}
+                                    draw_bg.color: theme_glass_well
+                                    draw_bg.border_color: theme_glass_border_soft
+                                    draw_bg.border_radius: 8.0
+                                    wishlist_item_image_2 := Image{width: 58 height: 76 fit: ImageFit.Smallest downscale_to_drawn_size: true}
+                                    wishlist_item_details_2 := BodyLabel{text: "" width: Fill draw_text.color: theme_paper draw_text.text_style.font_size: 12}
+                                    wishlist_item_open_2 := GlassActionButton{text: "OPEN" width: 58 height: 34 padding: Inset{left: 8 right: 8} draw_bg.border_radius: 17.0 draw_text.text_style.font_size: 11.0}
+                                    wishlist_item_remove_2 := CloseIconButton{}
+                                }
+                                wishlist_item_row_3 := GlassCardView{
+                                    width: Fill
+                                    height: 102
+                                    flow: Right
+                                    spacing: 8
+                                    padding: Inset{left: 10 right: 10 top: 8 bottom: 8}
+                                    align: Align{y: 0.5}
+                                    draw_bg.color: theme_glass_well
+                                    draw_bg.border_color: theme_glass_border_soft
+                                    draw_bg.border_radius: 8.0
+                                    wishlist_item_image_3 := Image{width: 58 height: 76 fit: ImageFit.Smallest downscale_to_drawn_size: true}
+                                    wishlist_item_details_3 := BodyLabel{text: "" width: Fill draw_text.color: theme_paper draw_text.text_style.font_size: 12}
+                                    wishlist_item_open_3 := GlassActionButton{text: "OPEN" width: 58 height: 34 padding: Inset{left: 8 right: 8} draw_bg.border_radius: 17.0 draw_text.text_style.font_size: 11.0}
+                                    wishlist_item_remove_3 := CloseIconButton{}
+                                }
+                                wishlist_item_row_4 := GlassCardView{
+                                    width: Fill
+                                    height: 102
+                                    flow: Right
+                                    spacing: 8
+                                    padding: Inset{left: 10 right: 10 top: 8 bottom: 8}
+                                    align: Align{y: 0.5}
+                                    draw_bg.color: theme_glass_well
+                                    draw_bg.border_color: theme_glass_border_soft
+                                    draw_bg.border_radius: 8.0
+                                    wishlist_item_image_4 := Image{width: 58 height: 76 fit: ImageFit.Smallest downscale_to_drawn_size: true}
+                                    wishlist_item_details_4 := BodyLabel{text: "" width: Fill draw_text.color: theme_paper draw_text.text_style.font_size: 12}
+                                    wishlist_item_open_4 := GlassActionButton{text: "OPEN" width: 58 height: 34 padding: Inset{left: 8 right: 8} draw_bg.border_radius: 17.0 draw_text.text_style.font_size: 11.0}
+                                    wishlist_item_remove_4 := CloseIconButton{}
+                                }
+                                wishlist_item_row_5 := GlassCardView{
+                                    width: Fill
+                                    height: 102
+                                    flow: Right
+                                    spacing: 8
+                                    padding: Inset{left: 10 right: 10 top: 8 bottom: 8}
+                                    align: Align{y: 0.5}
+                                    draw_bg.color: theme_glass_well
+                                    draw_bg.border_color: theme_glass_border_soft
+                                    draw_bg.border_radius: 8.0
+                                    wishlist_item_image_5 := Image{width: 58 height: 76 fit: ImageFit.Smallest downscale_to_drawn_size: true}
+                                    wishlist_item_details_5 := BodyLabel{text: "" width: Fill draw_text.color: theme_paper draw_text.text_style.font_size: 12}
+                                    wishlist_item_open_5 := GlassActionButton{text: "OPEN" width: 58 height: 34 padding: Inset{left: 8 right: 8} draw_bg.border_radius: 17.0 draw_text.text_style.font_size: 11.0}
+                                    wishlist_item_remove_5 := CloseIconButton{}
+                                }
+                                wishlist_item_row_6 := GlassCardView{
+                                    width: Fill
+                                    height: 102
+                                    flow: Right
+                                    spacing: 8
+                                    padding: Inset{left: 10 right: 10 top: 8 bottom: 8}
+                                    align: Align{y: 0.5}
+                                    draw_bg.color: theme_glass_well
+                                    draw_bg.border_color: theme_glass_border_soft
+                                    draw_bg.border_radius: 8.0
+                                    wishlist_item_image_6 := Image{width: 58 height: 76 fit: ImageFit.Smallest downscale_to_drawn_size: true}
+                                    wishlist_item_details_6 := BodyLabel{text: "" width: Fill draw_text.color: theme_paper draw_text.text_style.font_size: 12}
+                                    wishlist_item_open_6 := GlassActionButton{text: "OPEN" width: 58 height: 34 padding: Inset{left: 8 right: 8} draw_bg.border_radius: 17.0 draw_text.text_style.font_size: 11.0}
+                                    wishlist_item_remove_6 := CloseIconButton{}
+                                }
+                                wishlist_item_row_7 := GlassCardView{
+                                    width: Fill
+                                    height: 102
+                                    flow: Right
+                                    spacing: 8
+                                    padding: Inset{left: 10 right: 10 top: 8 bottom: 8}
+                                    align: Align{y: 0.5}
+                                    draw_bg.color: theme_glass_well
+                                    draw_bg.border_color: theme_glass_border_soft
+                                    draw_bg.border_radius: 8.0
+                                    wishlist_item_image_7 := Image{width: 58 height: 76 fit: ImageFit.Smallest downscale_to_drawn_size: true}
+                                    wishlist_item_details_7 := BodyLabel{text: "" width: Fill draw_text.color: theme_paper draw_text.text_style.font_size: 12}
+                                    wishlist_item_open_7 := GlassActionButton{text: "OPEN" width: 58 height: 34 padding: Inset{left: 8 right: 8} draw_bg.border_radius: 17.0 draw_text.text_style.font_size: 11.0}
+                                    wishlist_item_remove_7 := CloseIconButton{}
+                                }
+                                wishlist_item_row_8 := GlassCardView{
+                                    width: Fill
+                                    height: 102
+                                    flow: Right
+                                    spacing: 8
+                                    padding: Inset{left: 10 right: 10 top: 8 bottom: 8}
+                                    align: Align{y: 0.5}
+                                    draw_bg.color: theme_glass_well
+                                    draw_bg.border_color: theme_glass_border_soft
+                                    draw_bg.border_radius: 8.0
+                                    wishlist_item_image_8 := Image{width: 58 height: 76 fit: ImageFit.Smallest downscale_to_drawn_size: true}
+                                    wishlist_item_details_8 := BodyLabel{text: "" width: Fill draw_text.color: theme_paper draw_text.text_style.font_size: 12}
+                                    wishlist_item_open_8 := GlassActionButton{text: "OPEN" width: 58 height: 34 padding: Inset{left: 8 right: 8} draw_bg.border_radius: 17.0 draw_text.text_style.font_size: 11.0}
+                                    wishlist_item_remove_8 := CloseIconButton{}
+                                }
+                                wishlist_item_row_9 := GlassCardView{
+                                    width: Fill
+                                    height: 102
+                                    flow: Right
+                                    spacing: 8
+                                    padding: Inset{left: 10 right: 10 top: 8 bottom: 8}
+                                    align: Align{y: 0.5}
+                                    draw_bg.color: theme_glass_well
+                                    draw_bg.border_color: theme_glass_border_soft
+                                    draw_bg.border_radius: 8.0
+                                    wishlist_item_image_9 := Image{width: 58 height: 76 fit: ImageFit.Smallest downscale_to_drawn_size: true}
+                                    wishlist_item_details_9 := BodyLabel{text: "" width: Fill draw_text.color: theme_paper draw_text.text_style.font_size: 12}
+                                    wishlist_item_open_9 := GlassActionButton{text: "OPEN" width: 58 height: 34 padding: Inset{left: 8 right: 8} draw_bg.border_radius: 17.0 draw_text.text_style.font_size: 11.0}
+                                    wishlist_item_remove_9 := CloseIconButton{}
+                                }
+                                wishlist_item_row_10 := GlassCardView{
+                                    width: Fill
+                                    height: 102
+                                    flow: Right
+                                    spacing: 8
+                                    padding: Inset{left: 10 right: 10 top: 8 bottom: 8}
+                                    align: Align{y: 0.5}
+                                    draw_bg.color: theme_glass_well
+                                    draw_bg.border_color: theme_glass_border_soft
+                                    draw_bg.border_radius: 8.0
+                                    wishlist_item_image_10 := Image{width: 58 height: 76 fit: ImageFit.Smallest downscale_to_drawn_size: true}
+                                    wishlist_item_details_10 := BodyLabel{text: "" width: Fill draw_text.color: theme_paper draw_text.text_style.font_size: 12}
+                                    wishlist_item_open_10 := GlassActionButton{text: "OPEN" width: 58 height: 34 padding: Inset{left: 8 right: 8} draw_bg.border_radius: 17.0 draw_text.text_style.font_size: 11.0}
+                                    wishlist_item_remove_10 := CloseIconButton{}
+                                }
+                                wishlist_item_row_11 := GlassCardView{
+                                    width: Fill
+                                    height: 102
+                                    flow: Right
+                                    spacing: 8
+                                    padding: Inset{left: 10 right: 10 top: 8 bottom: 8}
+                                    align: Align{y: 0.5}
+                                    draw_bg.color: theme_glass_well
+                                    draw_bg.border_color: theme_glass_border_soft
+                                    draw_bg.border_radius: 8.0
+                                    wishlist_item_image_11 := Image{width: 58 height: 76 fit: ImageFit.Smallest downscale_to_drawn_size: true}
+                                    wishlist_item_details_11 := BodyLabel{text: "" width: Fill draw_text.color: theme_paper draw_text.text_style.font_size: 12}
+                                    wishlist_item_open_11 := GlassActionButton{text: "OPEN" width: 58 height: 34 padding: Inset{left: 8 right: 8} draw_bg.border_radius: 17.0 draw_text.text_style.font_size: 11.0}
+                                    wishlist_item_remove_11 := CloseIconButton{}
+                                }
+                            }
+                            wishlist_status := BodyLabel{text: "" draw_text.color: theme_steel draw_text.text_style.font_size: 12}
+                            wishlist_shop_button := PrimaryButton{text: "EXPLORE SHOP" width: Fill height: 48}
+                            wishlist_back_button := GlassActionButton{text: "CONTINUE BROWSING" width: Fill height: 48 draw_bg.border_radius: 24.0}
+                        }
+
                         payment_screen := GlassCardView{
                             width: Fill
                             height: Fit
@@ -1436,7 +1643,7 @@ script_mod! {
                             width: Fill
                             height: 52
                             flow: Right
-                            spacing: 10
+                            spacing: 8
                             padding: Inset{left: 14 right: 8}
                             align: Align{y: 0.5}
                             draw_bg.border_radius: 26.0
@@ -1459,11 +1666,25 @@ script_mod! {
                                     color: theme_paper
                                 }
                             }
+                            saved_button := HeaderIconButton{
+                                width: Fit
+                                height: 40
+                                spacing: 5
+                                padding: Inset{left: 10 right: 10}
+                                draw_icon +: {
+                                    svg: crate_resource("self:resources/icon-saved.svg")
+                                    color: theme_paper
+                                }
+                                draw_text +: {
+                                    color: theme_paper
+                                    text_style +: {font_size: 12.0}
+                                }
+                            }
                             bag_button := HeaderIconButton{
                                 width: Fit
                                 height: 40
                                 spacing: 5
-                                padding: Inset{left: 11 right: 11}
+                                padding: Inset{left: 10 right: 10}
                                 draw_icon +: {
                                     svg: crate_resource("self:resources/icon-bag.svg")
                                     color: theme_paper

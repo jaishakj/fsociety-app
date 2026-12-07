@@ -174,6 +174,10 @@ impl Wishlist {
         }
     }
 
+    pub fn remove(&mut self, id: &str) {
+        self.items.retain(|current| current.id != id);
+    }
+
     pub fn has(&self, id: &str) -> bool {
         self.items.iter().any(|item| item.id == id)
     }
@@ -294,7 +298,11 @@ mod tests {
         let mut wishlist = Wishlist::default();
         wishlist.toggle(item.clone());
         assert!(wishlist.has("p1"));
+        wishlist.toggle(item.clone());
+        assert!(!wishlist.has("p1"));
         wishlist.toggle(item);
+        assert!(wishlist.has("p1"));
+        wishlist.remove("p1");
         assert!(!wishlist.has("p1"));
     }
 

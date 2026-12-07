@@ -484,15 +484,36 @@ impl App {
                 } if matches!(&self.route, Some(routes::Route::Product(current)) if current == &slug) =>
                 {
                     product.images.sort_by_key(|image| image.position);
-                    self.selected_product_size = None;
+                    let same_product = self
+                        .current_product
+                        .as_ref()
+                        .is_some_and(|prev| prev.slug == slug || prev.id == product.id);
+                    let same_images = same_product
+                        && self.current_product.as_ref().is_some_and(|prev| {
+                            prev.images.len() == product.images.len()
+                                && prev
+                                    .images
+                                    .iter()
+                                    .zip(product.images.iter())
+                                    .all(|(a, b)| a.url == b.url)
+                        });
+                    if same_product {
+                        self.product_image_index = self
+                            .product_image_index
+                            .min(product.images.len().saturating_sub(1));
+                    } else {
+                        self.selected_product_size = None;
+                        self.product_image_index = 0;
+                        self.product_quantity = 1;
+                        self.ui
+                            .label(cx, ids!(product_action_status))
+                            .set_text(cx, "");
+                    }
                     self.current_product = Some(product);
-                    self.product_image_index = 0;
-                    self.product_quantity = 1;
-                    self.ui
-                        .label(cx, ids!(product_action_status))
-                        .set_text(cx, "");
                     self.render_product(cx);
-                    self.load_product_gallery(cx);
+                    if !same_images {
+                        self.load_product_gallery(cx);
+                    }
                     self.render_related_products(cx);
                 }
                 data::DataEvent::Product {
@@ -500,41 +521,47 @@ impl App {
                     result: Err(error),
                 } if matches!(&self.route, Some(routes::Route::Product(current)) if current == &slug) =>
                 {
-                    self.current_product = None;
-                    self.related_products.clear();
-                    self.ui
-                        .view(cx, ids!(related_products_section))
-                        .set_visible(cx, false);
-                    self.ui
-                        .view(cx, ids!(product_image_frame))
-                        .set_visible(cx, false);
-                    self.ui
-                        .view(cx, ids!(product_thumb_frame_0))
-                        .set_visible(cx, false);
-                    self.ui
-                        .view(cx, ids!(product_thumb_frame_1))
-                        .set_visible(cx, false);
-                    self.ui
-                        .view(cx, ids!(product_thumb_frame_2))
-                        .set_visible(cx, false);
-                    self.ui
-                        .view(cx, ids!(product_thumb_frame_3))
-                        .set_visible(cx, false);
-                    self.ui
-                        .label(cx, ids!(product_name_label))
-                        .set_text(cx, "Product unavailable");
-                    self.ui
-                        .label(cx, ids!(product_action_status))
-                        .set_text(cx, &format!("This piece could not be loaded: {error}"));
-                    self.ui
-                        .widget(cx, ids!(product_add_to_bag_button))
-                        .set_disabled(cx, true);
-                    self.ui
-                        .widget(cx, ids!(product_save_button))
-                        .set_disabled(cx, true);
-                    self.ui
-                        .widget(cx, ids!(product_share_button))
-                        .set_disabled(cx, true);
+                    let has_cached = self
+                        .current_product
+                        .as_ref()
+                        .is_some_and(|product| product.slug == slug || product.id == slug);
+                    if !has_cached {
+                        self.current_product = None;
+                        self.related_products.clear();
+                        self.ui
+                            .view(cx, ids!(related_products_section))
+                            .set_visible(cx, false);
+                        self.ui
+                            .view(cx, ids!(product_image_frame))
+                            .set_visible(cx, false);
+                        self.ui
+                            .view(cx, ids!(product_thumb_frame_0))
+                            .set_visible(cx, false);
+                        self.ui
+                            .view(cx, ids!(product_thumb_frame_1))
+                            .set_visible(cx, false);
+                        self.ui
+                            .view(cx, ids!(product_thumb_frame_2))
+                            .set_visible(cx, false);
+                        self.ui
+                            .view(cx, ids!(product_thumb_frame_3))
+                            .set_visible(cx, false);
+                        self.ui
+                            .label(cx, ids!(product_name_label))
+                            .set_text(cx, "Product unavailable");
+                        self.ui
+                            .label(cx, ids!(product_action_status))
+                            .set_text(cx, &format!("This piece could not be loaded: {error}"));
+                        self.ui
+                            .widget(cx, ids!(product_add_to_bag_button))
+                            .set_disabled(cx, true);
+                        self.ui
+                            .widget(cx, ids!(product_save_button))
+                            .set_disabled(cx, true);
+                        self.ui
+                            .widget(cx, ids!(product_share_button))
+                            .set_disabled(cx, true);
+                    }
                 }
                 data::DataEvent::Categories(Ok(categories)) => {
                     self.catalogue_categories = categories;
