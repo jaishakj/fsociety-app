@@ -198,6 +198,7 @@ pub struct PersistentState {
     pub cart: Cart,
     pub wishlist: Wishlist,
     pub search: SearchState,
+    pub last_home_category: Option<String>,
 }
 
 impl SearchState {

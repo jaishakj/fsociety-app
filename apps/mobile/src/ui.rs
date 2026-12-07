@@ -303,6 +303,26 @@ script_mod! {
         catalogue_open := GlassActionButton{text: "VIEW DETAILS" width: Fill height: 36 draw_bg.border_radius: 9.0}
     }
 
+    let HomeStripPosterCard = RoundedView{
+        width: 152
+        height: 228
+        align: Align{x: 0.5 y: 0.5}
+        padding: Inset{left: 4 right: 4 top: 4 bottom: 4}
+        show_bg: true
+        draw_bg +: {
+            color: theme_image_surface
+            border_color: theme_glass_border_soft
+            border_size: 0.75
+            border_radius: 10.0
+        }
+        strip_image := Image{
+            width: Fill
+            height: Fill
+            fit: ImageFit.Smallest
+            downscale_to_drawn_size: true
+        }
+    }
+
     let ChipButton = GhostButton{
         height: 46
         draw_bg +: {border_radius: 9.0}
@@ -604,6 +624,61 @@ script_mod! {
                                 height: 104
                                 new_batch: true
                                 firefly_field := FireflyField{}
+                            }
+
+                            home_category_section := View{
+                                width: Fill
+                                height: Fit
+                                flow: Down
+                                spacing: 8
+                                View{
+                                    width: Fill
+                                    height: Fit
+                                    flow: Right
+                                    spacing: 8
+                                    align: Align{y: 0.5}
+                                    RoundedView{
+                                        width: 3
+                                        height: 18
+                                        show_bg: true
+                                        draw_bg.color: theme_signal
+                                        draw_bg.border_radius: 1.5
+                                    }
+                                    home_category_title := BodyLabel{
+                                        text: "Featured Category"
+                                        draw_text.color: theme_paper
+                                        draw_text.text_style.font_size: 20
+                                    }
+                                }
+                                home_category_subtitle := BodyLabel{
+                                    text: "Swipe through today's category edit"
+                                    draw_text.color: theme_steel
+                                    draw_text.text_style.font_size: 12
+                                }
+                                home_category_strip_scroll := View{
+                                    width: Fill
+                                    height: 236
+                                    new_batch: true
+                                    flow: Right
+                                    spacing: 10
+                                    clip_x: true
+                                    clip_y: true
+                                    scroll_bars: ScrollBars{
+                                        show_scroll_x: true
+                                        show_scroll_y: false
+                                        scroll_bar_x.drag_scrolling: true
+                                    }
+                                    home_strip_card_0 := HomeStripPosterCard{}
+                                    home_strip_card_1 := HomeStripPosterCard{}
+                                    home_strip_card_2 := HomeStripPosterCard{}
+                                    home_strip_card_3 := HomeStripPosterCard{}
+                                    home_strip_card_4 := HomeStripPosterCard{}
+                                    home_strip_card_5 := HomeStripPosterCard{}
+                                    home_strip_card_6 := HomeStripPosterCard{}
+                                    home_strip_card_7 := HomeStripPosterCard{}
+                                    home_strip_card_8 := HomeStripPosterCard{}
+                                    home_strip_card_9 := HomeStripPosterCard{}
+                                }
                             }
 
                         View{

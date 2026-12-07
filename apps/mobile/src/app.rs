@@ -82,6 +82,18 @@ pub struct App {
     #[rust]
     featured_product: Option<fsociety_api::Product>,
     #[rust]
+    home_category_slug: Option<String>,
+    #[rust]
+    home_category_name: Option<String>,
+    #[rust]
+    home_category_items: Vec<fsociety_api::Product>,
+    #[rust]
+    home_category_loaded: bool,
+    #[rust]
+    home_category_loading_slug: Option<String>,
+    #[rust]
+    home_category_tried_slugs: Vec<String>,
+    #[rust]
     home_dress_items: Vec<fsociety_api::Product>,
     #[rust]
     home_dress_loaded: bool,
@@ -340,6 +352,40 @@ impl App {
                 data::DataEvent::Products {
                     filters,
                     result: Ok(response),
+                } if self.is_home_category_request(&filters) => {
+                    self.home_category_loading_slug = None;
+                    if response.items.is_empty()
+                        && self.home_category_tried_slugs.len() < self.catalogue_categories.len()
+                    {
+                        self.request_home_category_products(cx);
+                        continue;
+                    }
+                    self.home_category_items = response
+                        .items
+                        .into_iter()
+                        .take(crate::app::screens::catalogue::HOME_CATEGORY_STRIP_SLOTS)
+                        .collect();
+                    self.home_category_loaded = true;
+                    if !self.home_category_items.is_empty() {
+                        self.persistent_state.last_home_category = self.home_category_slug.clone();
+                        self.persist_state();
+                    }
+                    self.render_home_category_products(cx);
+                }
+                data::DataEvent::Products {
+                    filters,
+                    result: Err(error),
+                } if self.is_home_category_request(&filters) => {
+                    self.home_category_loading_slug = None;
+                    self.home_category_loaded = true;
+                    self.ui
+                        .label(cx, ids!(home_category_subtitle))
+                        .set_text(cx, &format!("Category spotlight unavailable: {error}"));
+                    self.render_home_category_products(cx);
+                }
+                data::DataEvent::Products {
+                    filters,
+                    result: Ok(response),
                 } if self.is_home_dress_request(&filters) => {
                     if response.items.is_empty() && filters.page.unwrap_or(1) > 1 {
                         self.home_showcase_page = None;
@@ -568,8 +614,13 @@ impl App {
                 data::DataEvent::Categories(Ok(categories)) => {
                     self.catalogue_categories = categories;
                     self.render_category_buttons(cx);
+                    self.request_home_category_products(cx);
                 }
                 data::DataEvent::Categories(Err(error)) => {
+                    self.home_category_loaded = true;
+                    self.ui
+                        .label(cx, ids!(home_category_subtitle))
+                        .set_text(cx, &format!("Category spotlight unavailable: {error}"));
                     self.ui
                         .label(cx, ids!(product_status))
                         .set_text(cx, &format!("Category filters unavailable: {error}"));
@@ -1010,5 +1061,44 @@ mod tests {
         second.sort_unstable();
         assert_eq!(first, [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]);
         assert_eq!(second, [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]);
+    }
+
+    #[test]
+    fn home_category_picker_rotates_away_from_previous_launch() {
+        let categories = vec![
+            fsociety_api::Category {
+                id: "1".into(),
+                name: "Dress".into(),
+                slug: "dress".into(),
+            },
+            fsociety_api::Category {
+                id: "2".into(),
+                name: "Saree".into(),
+                slug: "saree".into(),
+            },
+            fsociety_api::Category {
+                id: "3".into(),
+                name: "Tops".into(),
+                slug: "tops".into(),
+            },
+        ];
+        for seed in 0..20 {
+            let index = crate::app::screens::catalogue::choose_home_category_index(
+                &categories,
+                &[],
+                Some("dress"),
+                seed,
+            )
+            .unwrap();
+            assert_ne!(categories[index].slug, "dress");
+        }
+        let excluded = vec!["saree".to_owned(), "tops".to_owned()];
+        let fallback = crate::app::screens::catalogue::choose_home_category_index(
+            &categories,
+            &excluded,
+            Some("dress"),
+            0,
+        );
+        assert_eq!(fallback, Some(0));
     }
 }

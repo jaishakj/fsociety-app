@@ -126,6 +126,9 @@ impl App {
             .view(cx, ids!(home_mascot_screen))
             .set_visible(cx, matches!(&route, routes::Route::Home));
         self.ui
+            .view(cx, ids!(home_category_section))
+            .set_visible(cx, matches!(&route, routes::Route::Home));
+        self.ui
             .view(cx, ids!(home_dress_edit))
             .set_visible(cx, matches!(&route, routes::Route::Home));
         self.ui
@@ -320,6 +323,12 @@ impl App {
         match route {
             routes::Route::Home => {
                 self.render_category_buttons(cx);
+                if self.home_category_loaded {
+                    self.render_home_category_products(cx);
+                } else {
+                    self.render_home_category_products(cx);
+                    self.request_home_category_products(cx);
+                }
                 if self.home_dress_loaded {
                     let featured_product = self
                         .featured_product
@@ -498,6 +507,7 @@ impl App {
         self.current_product
             .iter()
             .chain(self.featured_product.iter())
+            .chain(self.home_category_items.iter())
             .chain(self.home_dress_items.iter())
             .chain(self.catalogue_items.iter())
             .chain(self.related_products.iter())
