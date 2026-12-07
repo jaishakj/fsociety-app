@@ -407,7 +407,7 @@ impl App {
                 }
             }
             routes::Route::Product(slug) => {
-                if let Some(mut cached) = self.find_cached_product(slug) {
+                if let Some(mut cached) = self.find_cached_product(&slug) {
                     cached.images.sort_by_key(|image| image.position);
                     self.selected_product_size = None;
                     self.current_product = Some(cached);

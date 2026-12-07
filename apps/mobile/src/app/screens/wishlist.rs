@@ -205,6 +205,5 @@ impl App {
         self.persistent_state.wishlist.remove(&item_id);
         self.persist_state();
         self.render_wishlist(cx);
-        self.render_product(cx);
     }
 }
