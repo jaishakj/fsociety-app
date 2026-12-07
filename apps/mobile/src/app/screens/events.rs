@@ -25,6 +25,7 @@ impl MatchEvent for App {
             .unwrap_or_default();
         self.render_category_buttons(cx);
         self.render_bag(cx);
+        self.render_wishlist(cx);
         self.set_search_panel_open(cx, false);
         if let Some(worker) = self.data.as_ref() {
             let _ = worker.categories();
@@ -227,6 +228,14 @@ impl MatchEvent for App {
             .or(selected_related_product)
         {
             Some(route)
+        } else if self.ui.button(cx, ids!(saved_button)).clicked(actions) {
+            Some(routes::Route::Wishlist)
+        } else if self
+            .ui
+            .button(cx, ids!(wishlist_shop_button))
+            .clicked(actions)
+        {
+            Some(routes::Route::Shop)
         } else if self.ui.button(cx, ids!(bag_button)).clicked(actions) {
             Some(routes::Route::Checkout)
         } else if self
@@ -249,6 +258,10 @@ impl MatchEvent for App {
             || self
                 .ui
                 .button(cx, ids!(checkout_back_button))
+                .clicked(actions)
+            || self
+                .ui
+                .button(cx, ids!(wishlist_back_button))
                 .clicked(actions)
         {
             self.back_to_collection(cx);
@@ -316,6 +329,7 @@ impl MatchEvent for App {
                 };
                 self.persistent_state.wishlist.toggle(item);
                 self.persist_state();
+                self.render_wishlist(cx);
                 self.render_product(cx);
             }
         }
@@ -374,6 +388,18 @@ impl MatchEvent for App {
             .position(|button_id| self.ui.button(cx, button_id).clicked(actions))
         {
             self.remove_bag_item(cx, slot_index);
+        }
+        if let Some(slot_index) = super::wishlist::wishlist_open_button_ids()
+            .iter()
+            .position(|button_id| self.ui.button(cx, button_id).clicked(actions))
+        {
+            self.open_wishlist_item(cx, slot_index);
+        }
+        if let Some(slot_index) = super::wishlist::wishlist_remove_button_ids()
+            .iter()
+            .position(|button_id| self.ui.button(cx, button_id).clicked(actions))
+        {
+            self.remove_wishlist_item(cx, slot_index);
         }
 
         if self

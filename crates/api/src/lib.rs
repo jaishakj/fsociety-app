@@ -39,12 +39,12 @@ pub enum ApiError {
 }
 
 fn validate_slug(slug: &str) -> Result<&str, ApiError> {
-    if slug.is_empty()
+    if slug.trim().is_empty()
         || slug == "."
         || slug.contains("..")
-        || !slug
-            .bytes()
-            .all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'-' | b'_' | b'.'))
+        || slug
+            .chars()
+            .any(|ch| ch.is_control() || matches!(ch, '/' | '\\' | '?' | '#' | '%'))
     {
         return Err(ApiError::InvalidIdentifier);
     }
@@ -179,9 +179,21 @@ impl ApiClient {
         })
     }
 
-    fn request(&self, method: Method, path: &str, bearer: bool) -> RequestBuilder {
-        let url = format!("{}{path}", self.base_url);
-        let request = self.http.request(method, url);
+    fn segment_url(&self, segments: &[&str]) -> Result<reqwest::Url, ApiError> {
+        let mut url = reqwest::Url::parse(&self.base_url).map_err(|_| ApiError::InvalidBaseUrl)?;
+        {
+            let mut path = url
+                .path_segments_mut()
+                .map_err(|_| ApiError::InvalidBaseUrl)?;
+            path.pop_if_empty();
+            for segment in segments {
+                path.push(segment);
+            }
+        }
+        Ok(url)
+    }
+
+    fn with_bearer(&self, request: RequestBuilder, bearer: bool) -> RequestBuilder {
         if bearer {
             if let Some(token) = self
                 .access_token
@@ -195,8 +207,25 @@ impl ApiClient {
         request
     }
 
+    fn request(&self, method: Method, path: &str, bearer: bool) -> RequestBuilder {
+        let url = format!("{}{path}", self.base_url);
+        self.with_bearer(self.http.request(method, url), bearer)
+    }
+
     fn get<T: DeserializeOwned>(&self, path: &str, bearer: bool) -> Result<T, ApiError> {
         self.get_with_retry(|| self.request(Method::GET, path, bearer))
+    }
+
+    fn get_segments<T: DeserializeOwned>(
+        &self,
+        segments: &[&str],
+        bearer: bool,
+    ) -> Result<T, ApiError> {
+        let url = self.segment_url(segments)?;
+        self.get_with_retry(|| {
+            let request = self.http.request(Method::GET, url.clone());
+            self.with_bearer(request, bearer)
+        })
     }
 
     fn get_with_retry<T: DeserializeOwned>(
@@ -297,7 +326,7 @@ impl ApiClient {
 
     pub fn product(&self, slug: &str) -> Result<Product, ApiError> {
         let slug = validate_slug(slug)?;
-        self.get(&format!("/products/{slug}"), false)
+        self.get_segments(&["products", slug], false)
     }
     pub fn categories(&self) -> Result<Vec<Category>, ApiError> {
         self.get("/products/categories", false)
@@ -326,11 +355,11 @@ impl ApiClient {
 
     pub fn concept(&self, slug: &str) -> Result<Concept, ApiError> {
         let slug = validate_slug(slug)?;
-        self.get(&format!("/reality/concepts/{slug}"), false)
+        self.get_segments(&["reality", "concepts", slug], false)
     }
     pub fn related_concepts(&self, slug: &str) -> Result<Vec<ConceptRelation>, ApiError> {
         let slug = validate_slug(slug)?;
-        self.get(&format!("/reality/concepts/{slug}/related"), false)
+        self.get_segments(&["reality", "concepts", slug, "related"], false)
     }
 
     pub fn register(&self, input: &RegisterRequest) -> Result<User, ApiError> {
@@ -928,10 +957,37 @@ mod tests {
     fn slug_validation_rejects_traversal_and_delimiters() {
         assert!(validate_slug("scarlet-mini-dress").is_ok());
         assert!(validate_slug("adhd_v2.1").is_ok());
+        assert!(validate_slug("Scarlet Coral Embroidered Tiered Mini Dress").is_ok());
+        assert!(validate_slug("Silk & Linen Dress (Ruby)").is_ok());
         let err = validate_slug("a/b").unwrap_err();
         assert!(err.to_string().contains("invalid"));
-        for bad in ["", ".", "..", "a..b", "../admin", "a/b", "a?b=1", "a#frag"] {
+        for bad in [
+            "",
+            "   ",
+            ".",
+            "..",
+            "a..b",
+            "../admin",
+            "a/b",
+            "a\\b",
+            "a?b=1",
+            "a#frag",
+            "a%2fb",
+            "a\nb",
+        ] {
             assert!(validate_slug(bad).is_err(), "accepted {bad:?}");
         }
+    }
+
+    #[test]
+    fn segment_url_percent_encodes_spaces_in_product_slugs() {
+        let client = ApiClient::new(Some("https://api.test/v1/")).unwrap();
+        let url = client
+            .segment_url(&["products", "Scarlet Coral Mini Dress"])
+            .unwrap();
+        assert_eq!(
+            url.as_str(),
+            "https://api.test/v1/products/Scarlet%20Coral%20Mini%20Dress"
+        );
     }
 }

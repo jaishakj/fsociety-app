@@ -88,6 +88,11 @@ impl App {
                 "BAG / ORDER REVIEW",
                 "Review your saved pieces before continuing.",
             ),
+            routes::Route::Wishlist => (
+                "SAVED PIECES.",
+                "SAVED / YOUR WISHLIST",
+                "Keep your favorite pieces close and jump back into any fit.",
+            ),
             routes::Route::Payment => (
                 "PAYMENT SETUP.",
                 "PAYMENT / SECURE CHECKOUT",
@@ -159,6 +164,9 @@ impl App {
         self.ui
             .view(cx, ids!(checkout_screen))
             .set_visible(cx, matches!(&route, routes::Route::Checkout));
+        self.ui
+            .view(cx, ids!(wishlist_screen))
+            .set_visible(cx, matches!(&route, routes::Route::Wishlist));
         self.ui
             .view(cx, ids!(payment_screen))
             .set_visible(cx, matches!(&route, routes::Route::Payment));
@@ -399,71 +407,102 @@ impl App {
                 }
             }
             routes::Route::Product(slug) => {
-                self.current_product = None;
-                self.related_products.clear();
-                self.ui
-                    .view(cx, ids!(related_products_section))
-                    .set_visible(cx, false);
-                self.ui
-                    .label(cx, ids!(product_image_indicator))
-                    .set_text(cx, "");
-                self.selected_product_size = None;
-                self.product_image_index = 0;
-                self.product_quantity = 1;
-                self.ui
-                    .label(cx, ids!(product_name_label))
-                    .set_text(cx, "Loading piece…");
-                self.ui
-                    .label(cx, ids!(product_action_status))
-                    .set_text(cx, "Loading live product details…");
-                self.ui
-                    .view(cx, ids!(product_image_frame))
-                    .set_visible(cx, false);
-                self.ui
-                    .widget(cx, ids!(product_add_to_bag_button))
-                    .set_disabled(cx, true);
-                self.ui
-                    .widget(cx, ids!(product_save_button))
-                    .set_disabled(cx, true);
-                self.ui
-                    .widget(cx, ids!(product_share_button))
-                    .set_disabled(cx, true);
-                self.ui
-                    .widget(cx, ids!(product_quantity_minus))
-                    .set_disabled(cx, true);
-                self.ui
-                    .widget(cx, ids!(product_quantity_plus))
-                    .set_disabled(cx, true);
-                self.ui
-                    .widget(cx, ids!(product_size_heading))
-                    .set_visible(cx, false);
-                self.ui
-                    .view(cx, ids!(product_size_row))
-                    .set_visible(cx, false);
-                self.ui
-                    .view(cx, ids!(product_thumb_frame_0))
-                    .set_visible(cx, false);
-                self.ui
-                    .view(cx, ids!(product_thumb_frame_1))
-                    .set_visible(cx, false);
-                self.ui
-                    .view(cx, ids!(product_thumb_frame_2))
-                    .set_visible(cx, false);
-                self.ui
-                    .view(cx, ids!(product_thumb_frame_3))
-                    .set_visible(cx, false);
+                if let Some(mut cached) = self.find_cached_product(slug) {
+                    cached.images.sort_by_key(|image| image.position);
+                    self.selected_product_size = None;
+                    self.current_product = Some(cached);
+                    self.product_image_index = 0;
+                    self.product_quantity = 1;
+                    self.ui
+                        .label(cx, ids!(product_action_status))
+                        .set_text(cx, "");
+                    self.render_product(cx);
+                    self.load_product_gallery(cx);
+                    self.render_related_products(cx);
+                } else {
+                    self.current_product = None;
+                    self.related_products.clear();
+                    self.ui
+                        .view(cx, ids!(related_products_section))
+                        .set_visible(cx, false);
+                    self.ui
+                        .label(cx, ids!(product_image_indicator))
+                        .set_text(cx, "");
+                    self.selected_product_size = None;
+                    self.product_image_index = 0;
+                    self.product_quantity = 1;
+                    self.ui
+                        .label(cx, ids!(product_name_label))
+                        .set_text(cx, "Loading piece…");
+                    self.ui
+                        .label(cx, ids!(product_action_status))
+                        .set_text(cx, "Loading live product details…");
+                    self.ui
+                        .view(cx, ids!(product_image_frame))
+                        .set_visible(cx, false);
+                    self.ui
+                        .widget(cx, ids!(product_add_to_bag_button))
+                        .set_disabled(cx, true);
+                    self.ui
+                        .widget(cx, ids!(product_save_button))
+                        .set_disabled(cx, true);
+                    self.ui
+                        .widget(cx, ids!(product_share_button))
+                        .set_disabled(cx, true);
+                    self.ui
+                        .widget(cx, ids!(product_quantity_minus))
+                        .set_disabled(cx, true);
+                    self.ui
+                        .widget(cx, ids!(product_quantity_plus))
+                        .set_disabled(cx, true);
+                    self.ui
+                        .widget(cx, ids!(product_size_heading))
+                        .set_visible(cx, false);
+                    self.ui
+                        .view(cx, ids!(product_size_row))
+                        .set_visible(cx, false);
+                    self.ui
+                        .view(cx, ids!(product_thumb_frame_0))
+                        .set_visible(cx, false);
+                    self.ui
+                        .view(cx, ids!(product_thumb_frame_1))
+                        .set_visible(cx, false);
+                    self.ui
+                        .view(cx, ids!(product_thumb_frame_2))
+                        .set_visible(cx, false);
+                    self.ui
+                        .view(cx, ids!(product_thumb_frame_3))
+                        .set_visible(cx, false);
+                }
                 if let Some(worker) = self.data.as_ref() {
                     if let Err(error) = worker.product(slug) {
-                        self.ui
-                            .label(cx, ids!(product_action_status))
-                            .set_text(cx, &error);
+                        if self.current_product.is_none() {
+                            self.ui
+                                .label(cx, ids!(product_action_status))
+                                .set_text(cx, &error);
+                        }
                     }
                 }
             }
             routes::Route::Checkout => self.render_bag(cx),
+            routes::Route::Wishlist => self.render_wishlist(cx),
             routes::Route::Payment => self.render_payment(cx),
             _ => {}
         }
+    }
+
+    pub(in crate::app) fn find_cached_product(
+        &self,
+        slug_or_id: &str,
+    ) -> Option<fsociety_api::Product> {
+        self.current_product
+            .iter()
+            .chain(self.featured_product.iter())
+            .chain(self.home_dress_items.iter())
+            .chain(self.catalogue_items.iter())
+            .chain(self.related_products.iter())
+            .find(|product| product.slug == slug_or_id || product.id == slug_or_id)
+            .cloned()
     }
 }
 
