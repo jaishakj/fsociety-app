@@ -576,6 +576,8 @@ impl App {
     fn set_search_panel_open(&mut self, cx: &mut Cx, open: bool) {
         self.search_open = open;
         self.ui.widget(cx, ids!(search_panel)).set_visible(cx, open);
+        let search_button = self.ui.button(cx, ids!(search_button));
+        search_button.set_open(cx, open);
         let input = self.ui.text_input(cx, ids!(search_input));
         if open {
             input.set_text(cx, &self.search_query);

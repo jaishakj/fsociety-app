@@ -272,8 +272,8 @@ impl App {
         );
         self.route = Some(route.clone());
         let active_tab = self.navigation.active_tab();
-        let active_color = theme_vec4(fsociety_theme::PAPER);
-        let inactive_color = theme_vec4(fsociety_theme::STEEL);
+        let active_color = theme_vec4(fsociety_theme::GLASS_EDGE_LIGHT);
+        let inactive_color = theme_vec4(fsociety_theme::GLASS_TAB_INACTIVE);
         for (button_id, tab) in [
             (ids!(home_button), routes::Tab::Home),
             (ids!(shop_button), routes::Tab::Shop),

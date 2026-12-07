@@ -175,7 +175,9 @@ impl App {
         let search_open = self.ui.view(cx, ids!(search_panel)).visible();
         let sticky_open = self.ui.view(cx, ids!(product_sticky_buy_bar)).visible();
         hits(ids!(floating_header_bar))
+            || hits(ids!(floating_navbar_dock))
             || hits(ids!(floating_navbar_bar))
+            || hits(ids!(search_button))
             || (search_open && hits(ids!(search_panel)))
             || (sticky_open && hits(ids!(product_sticky_buy_bar)))
     }

@@ -20,8 +20,9 @@ script_mod! {
     let theme_signal_hover = #(ScriptValue::from_color(fsociety_theme::SIGNAL_HOVER.to_rgba_u32()))
     let theme_signal_price = #(ScriptValue::from_color(fsociety_theme::SIGNAL_PRICE.to_rgba_u32()))
     let theme_image_surface = #(ScriptValue::from_color(fsociety_theme::IMAGE_SURFACE.to_rgba_u32()))
-    let theme_glass_tint = #(ScriptValue::from_color(fsociety_theme::GLASS_TINT.with_alpha(0xe2)))
+    let theme_glass_tint = #(ScriptValue::from_color(fsociety_theme::GLASS_TINT.with_alpha(0xb4)))
     let theme_glass_rim = #(ScriptValue::from_color(fsociety_theme::GLASS_EDGE_LIGHT.to_rgba_u32()))
+    let theme_glass_rim_border = #(ScriptValue::from_color(fsociety_theme::GLASS_EDGE_LIGHT.with_alpha(0x52)))
     let theme_glass_border_none = #(ScriptValue::from_color(fsociety_theme::GLASS_EDGE_LIGHT.with_alpha(0x00)))
     let theme_glass_border_soft = #(ScriptValue::from_color(fsociety_theme::GLASS_EDGE_LIGHT.with_alpha(0x18)))
     let theme_glass_border = #(ScriptValue::from_color(fsociety_theme::GLASS_EDGE_LIGHT.with_alpha(0x28)))
@@ -29,7 +30,10 @@ script_mod! {
     let theme_glass_button = #(ScriptValue::from_color(fsociety_theme::GLASS_RAISED.with_alpha(0xb8)))
     let theme_glass_button_hover = #(ScriptValue::from_color(fsociety_theme::PANEL_HOVER.with_alpha(0xd8)))
     let theme_glass_tab_idle = #(ScriptValue::from_color(fsociety_theme::GLASS_RAISED.with_alpha(0x00)))
-    let theme_glass_tab_active = #(ScriptValue::from_color(fsociety_theme::GLASS_EDGE_LIGHT.with_alpha(0x24)))
+    let theme_glass_tab_active = #(ScriptValue::from_color(fsociety_theme::GLASS_EDGE_LIGHT.with_alpha(0x4a)))
+    let theme_glass_tab_border = #(ScriptValue::from_color(fsociety_theme::GLASS_EDGE_LIGHT.with_alpha(0x74)))
+    let theme_glass_tab_icon_active = #(ScriptValue::from_color(fsociety_theme::GLASS_EDGE_LIGHT.to_rgba_u32()))
+    let theme_glass_tab_icon_idle = #(ScriptValue::from_color(fsociety_theme::GLASS_TAB_INACTIVE.to_rgba_u32()))
     let theme_glass_chip_active = #(ScriptValue::from_color(fsociety_theme::SIGNAL_DIM.with_alpha(0xdc)))
     let theme_glass_primary = #(ScriptValue::from_color(fsociety_theme::SIGNAL_APPLE_CTA.with_alpha(0xf4)))
     let theme_glass_primary_hover = #(ScriptValue::from_color(fsociety_theme::SIGNAL_APPLE_CTA_HOVER.with_alpha(0xf8)))
@@ -53,9 +57,9 @@ script_mod! {
         show_bg: true
         draw_bg +: {
             color: theme_glass_tint
-            border_color: theme_glass_border
-            border_size: 0.75
-            border_radius: 26.0
+            border_color: theme_glass_rim_border
+            border_size: 1.0
+            border_radius: 30.0
             pixel: fn() {
                 let sdf = Sdf2d.viewport(self.pos * self.rect_size)
                 let inset = self.border_size
@@ -73,15 +77,18 @@ script_mod! {
                 )
                 let depth = max(-sdf.shape, 0.0)
                 let uv = self.pos
-                let v_grad = smoothstep(0.0, 0.65, uv.y)
-                let top_lift = (1.0 - v_grad) * 0.045
-                let top_edge = smoothstep(1.8, 0.0, depth) * clamp(1.12 - uv.y * 2.6, 0.0, 1.0) * 0.24
-                let bot_edge = smoothstep(1.6, 0.0, depth) * smoothstep(0.68, 1.0, uv.y) * 0.07
-                var col = self.color.rgb + vec3(top_lift, top_lift, top_lift + 0.004)
-                col = mix(col, vec3(0.96, 0.97, 1.0), top_edge + bot_edge)
+                let top_dome = (1.0 - smoothstep(0.0, 0.52, uv.y)) * 0.075
+                let wall_glow = smoothstep(7.0, 0.0, depth) * 0.055
+                let top_arc = clamp(1.15 - uv.y * 2.35, 0.0, 1.0)
+                let bot_arc = smoothstep(0.66, 1.0, uv.y)
+                let top_edge = smoothstep(1.8, 0.0, depth) * top_arc * 0.36
+                let bot_edge = smoothstep(1.5, 0.0, depth) * bot_arc * 0.16
+                var col = self.color.rgb + vec3(top_dome + wall_glow, top_dome + wall_glow, top_dome + wall_glow + 0.008)
+                col = mix(col, vec3(0.97, 0.98, 1.0), clamp(top_edge + bot_edge, 0.0, 0.72))
                 let clamped = clamp(col, vec3(0.0, 0.0, 0.0), vec3(1.0, 1.0, 1.0))
                 sdf.fill_keep(vec4(clamped, self.color.a))
-                sdf.stroke(self.border_color, self.border_size)
+                let rim_factor = clamp(0.32 + top_arc * 0.68 + bot_arc * 0.36, 0.0, 1.0)
+                sdf.stroke(vec4(self.border_color.rgb, self.border_color.a * rim_factor), self.border_size)
                 return sdf.result
             }
         }
@@ -175,18 +182,24 @@ script_mod! {
                     .mix(self.border_color_down, self.down)
                     .mix(self.border_color_disabled, self.disabled)
 
-                let top_lift = (1.0 - smoothstep(0.0, 0.55, uv.y)) * self.glass_dome_strength * (1.0 + 0.25 * self.hover) * (1.0 - self.disabled)
-                let top_rim = smoothstep(1.6, 0.0, depth) * clamp(1.10 - uv.y * 2.4, 0.0, 1.0) * self.glass_rim_strength * (1.0 + 0.20 * self.hover) * (1.0 - 0.35 * self.down) * (1.0 - self.disabled)
-                let press_dim = 1.0 - self.down * 0.16
+                let vis = clamp(fill.a * 2.5, 0.0, 1.0)
+                let top_arc = clamp(1.15 - uv.y * 2.35, 0.0, 1.0)
+                let bot_arc = smoothstep(0.66, 1.0, uv.y)
+                let top_lift = (1.0 - smoothstep(0.0, 0.56, uv.y)) * self.glass_dome_strength * (1.0 + 0.22 * self.hover) * (1.0 - self.disabled) * vis
+                let wall_glow = smoothstep(6.0, 0.0, depth) * (self.glass_dome_strength * 0.55) * vis * (1.0 - self.disabled)
+                let top_rim = smoothstep(1.8, 0.0, depth) * top_arc * self.glass_rim_strength * (1.0 + 0.18 * self.hover) * (1.0 - 0.35 * self.down) * (1.0 - self.disabled)
+                let bot_rim = smoothstep(1.5, 0.0, depth) * bot_arc * (self.glass_rim_strength * 0.44) * (1.0 - self.disabled)
+                let press_dim = 1.0 - self.down * 0.14
 
-                var col = fill.rgb * press_dim + vec3(top_lift, top_lift, top_lift + 0.004)
-                col = mix(col, vec3(0.96, 0.97, 1.0), top_rim * clamp(fill.a * 2.5, 0.0, 1.0))
+                var col = fill.rgb * press_dim + vec3(top_lift + wall_glow, top_lift + wall_glow, top_lift + wall_glow + 0.006)
+                col = mix(col, vec3(0.97, 0.98, 1.0), clamp((top_rim + bot_rim) * vis, 0.0, 0.78))
                 let clamped = clamp(col, vec3(0.0, 0.0, 0.0), vec3(1.0, 1.0, 1.0))
                 let alpha = clamp(fill.a * (1.0 - 0.08 * self.down), 0.0, 1.0)
 
                 sdf.fill_keep(vec4(clamped, alpha))
                 if self.border_size > 0.0 && stroke.a > 0.001 {
-                    sdf.stroke(stroke, self.border_size)
+                    let rim_factor = clamp(0.32 + top_arc * 0.68 + bot_arc * 0.36, 0.0, 1.0)
+                    sdf.stroke(vec4(stroke.rgb, stroke.a * rim_factor), self.border_size)
                 }
 
                 if self.loading > 0.0 {
@@ -348,7 +361,7 @@ script_mod! {
     }
 
     let BottomTabButton = GhostButton{
-        height: 48
+        height: 50
         spacing: 0.
         text: ""
         padding: Inset{left: 0 right: 0}
@@ -358,15 +371,16 @@ script_mod! {
             color_hover: theme_glass_tab_active
             color_down: theme_glass_tab_active
             border_color: theme_glass_border_none
-            border_color_hover: theme_glass_border_soft
-            border_color_down: theme_glass_border
-            border_radius: 23.0
-            glass_rim_strength: 0.24
-            glass_dome_strength: 0.08
+            border_color_hover: theme_glass_tab_border
+            border_color_down: theme_glass_tab_border
+            border_size: 1.0
+            border_radius: 25.0
+            glass_rim_strength: 0.52
+            glass_dome_strength: 0.16
         }
-        draw_icon +: {color: theme_steel}
+        draw_icon +: {color: theme_glass_tab_icon_idle}
         draw_text +: {
-            color: theme_steel
+            color: theme_glass_tab_icon_idle
             text_style +: {font_size: 11.0}
         }
         animator +: {
@@ -377,15 +391,56 @@ script_mod! {
                     from: {all: Forward {duration: 0.16}}
                     apply: {
                         draw_bg: {color: theme_glass_tab_idle border_color: theme_glass_border_none}
-                        draw_text: {color: theme_steel}
+                        draw_text: {color: theme_glass_tab_icon_idle}
                     }
                 }
                 on: AnimatorState{
                     ease: OutQuad
                     from: {all: Forward {duration: 0.16}}
                     apply: {
-                        draw_bg: {color: theme_glass_tab_active border_color: theme_glass_border}
-                        draw_text: {color: theme_paper}
+                        draw_bg: {color: theme_glass_tab_active border_color: theme_glass_tab_border}
+                        draw_text: {color: theme_glass_tab_icon_active}
+                    }
+                }
+            }
+        }
+    }
+
+    let SearchGlassBubble = GhostButton{
+        width: 60
+        height: 60
+        spacing: 0.
+        text: ""
+        padding: Inset{left: 0 right: 0}
+        icon_walk: Walk{width: 22.0 height: Fit}
+        draw_bg +: {
+            color: theme_glass_tint
+            color_hover: theme_glass_button_hover
+            color_down: theme_glass_tab_active
+            border_color: theme_glass_rim_border
+            border_color_hover: theme_glass_tab_border
+            border_color_down: theme_glass_tab_border
+            border_size: 1.0
+            border_radius: 30.0
+            glass_rim_strength: 0.42
+            glass_dome_strength: 0.11
+        }
+        draw_icon +: {color: theme_glass_tab_icon_active}
+        animator +: {
+            open: {
+                default: @off
+                off: AnimatorState{
+                    ease: OutQuad
+                    from: {all: Forward {duration: 0.16}}
+                    apply: {
+                        draw_bg: {color: theme_glass_tint border_color: theme_glass_rim_border}
+                    }
+                }
+                on: AnimatorState{
+                    ease: OutQuad
+                    from: {all: Forward {duration: 0.16}}
+                    apply: {
+                        draw_bg: {color: theme_glass_tab_active border_color: theme_glass_tab_border}
                     }
                 }
             }
@@ -1658,14 +1713,6 @@ script_mod! {
                                 draw_text.text_style.font_size: 17
                             }
                             Filler{}
-                            search_button := HeaderIconButton{
-                                width: 40
-                                height: 40
-                                draw_icon +: {
-                                    svg: crate_resource("self:resources/icon-search.svg")
-                                    color: theme_paper
-                                }
-                            }
                             saved_button := HeaderIconButton{
                                 width: Fit
                                 height: 40
@@ -1766,8 +1813,8 @@ script_mod! {
                         height: Fill
                         flow: Down
                         align: Align{y: 1.0}
-                        padding: Inset{left: 12 right: 12 bottom: 10}
-                        spacing: 8
+                        padding: Inset{left: 16 right: 16 bottom: 12}
+                        spacing: 10
 
                         product_sticky_buy_bar := View{
                             visible: false
@@ -1786,44 +1833,61 @@ script_mod! {
                             }
                         }
 
-                        floating_navbar_bar := FloatingGlassBar{
+                        floating_navbar_dock := View{
                             width: Fill
-                            height: 58
+                            height: Fit
                             flow: Right
+                            spacing: 10
                             align: Align{y: 0.5}
-                            spacing: 6
-                            padding: Inset{left: 6 right: 6 top: 5 bottom: 5}
-                            draw_bg.border_radius: 29.0
-                            home_button := BottomTabButton{
+
+                            floating_navbar_bar := FloatingGlassBar{
                                 width: Fill
-                                height: 48
-                                draw_icon +: {
-                                    svg: crate_resource("self:resources/icon-home.svg")
-                                    color: theme_paper
+                                height: 60
+                                flow: Right
+                                align: Align{y: 0.5}
+                                spacing: 4
+                                padding: Inset{left: 5 right: 5 top: 5 bottom: 5}
+                                draw_bg.border_radius: 30.0
+                                home_button := BottomTabButton{
+                                    width: Fill
+                                    height: 50
+                                    draw_icon +: {
+                                        svg: crate_resource("self:resources/icon-home.svg")
+                                        color: theme_glass_tab_icon_active
+                                    }
+                                }
+                                shop_button := BottomTabButton{
+                                    width: Fill
+                                    height: 50
+                                    draw_icon +: {
+                                        svg: crate_resource("self:resources/icon-shop.svg")
+                                        color: theme_glass_tab_icon_idle
+                                    }
+                                }
+                                reality_button := BottomTabButton{
+                                    width: Fill
+                                    height: 50
+                                    draw_icon +: {
+                                        svg: crate_resource("self:resources/icon-reality.svg")
+                                        color: theme_glass_tab_icon_idle
+                                    }
+                                }
+                                account_button := BottomTabButton{
+                                    width: Fill
+                                    height: 50
+                                    draw_icon +: {
+                                        svg: crate_resource("self:resources/icon-account.svg")
+                                        color: theme_glass_tab_icon_idle
+                                    }
                                 }
                             }
-                            shop_button := BottomTabButton{
-                                width: Fill
-                                height: 48
+
+                            search_button := SearchGlassBubble{
+                                width: 60
+                                height: 60
                                 draw_icon +: {
-                                    svg: crate_resource("self:resources/icon-shop.svg")
-                                    color: theme_steel
-                                }
-                            }
-                            reality_button := BottomTabButton{
-                                width: Fill
-                                height: 48
-                                draw_icon +: {
-                                    svg: crate_resource("self:resources/icon-reality.svg")
-                                    color: theme_steel
-                                }
-                            }
-                            account_button := BottomTabButton{
-                                width: Fill
-                                height: 48
-                                draw_icon +: {
-                                    svg: crate_resource("self:resources/icon-account.svg")
-                                    color: theme_steel
+                                    svg: crate_resource("self:resources/icon-search.svg")
+                                    color: theme_glass_tab_icon_active
                                 }
                             }
                         }
