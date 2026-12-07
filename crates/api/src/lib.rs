@@ -962,17 +962,7 @@ mod tests {
         let err = validate_slug("a/b").unwrap_err();
         assert!(err.to_string().contains("invalid"));
         for bad in [
-            "",
-            "   ",
-            ".",
-            "..",
-            "a..b",
-            "../admin",
-            "a/b",
-            "a\\b",
-            "a?b=1",
-            "a#frag",
-            "a%2fb",
+            "", "   ", ".", "..", "a..b", "../admin", "a/b", "a\\b", "a?b=1", "a#frag", "a%2fb",
             "a\nb",
         ] {
             assert!(validate_slug(bad).is_err(), "accepted {bad:?}");

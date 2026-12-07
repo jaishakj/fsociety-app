@@ -174,7 +174,9 @@ impl App {
         } else {
             "Saved on this device. Tap Open for live stock and pricing.".to_owned()
         };
-        self.ui.label(cx, ids!(wishlist_status)).set_text(cx, &status);
+        self.ui
+            .label(cx, ids!(wishlist_status))
+            .set_text(cx, &status);
     }
 
     pub(in crate::app) fn open_wishlist_item(&mut self, cx: &mut Cx, slot_index: usize) {
