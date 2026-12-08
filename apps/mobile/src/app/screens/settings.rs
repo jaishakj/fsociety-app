@@ -29,10 +29,7 @@ impl App {
         let preferred = self.persistent_state.settings.default_size.as_ref()?;
         let valid_sizes =
             product_sizes_for_category(&product.category.slug, &product.category.name);
-        valid_sizes
-            .iter()
-            .find(|size| *size == preferred)
-            .cloned()
+        valid_sizes.iter().find(|size| *size == preferred).cloned()
     }
 
     pub(in crate::app) fn render_settings(&mut self, cx: &mut Cx) {
@@ -549,11 +546,7 @@ impl App {
             }
             return None;
         }
-        if self
-            .ui
-            .button(cx, ids!(legal_back_button))
-            .clicked(actions)
-        {
+        if self.ui.button(cx, ids!(legal_back_button)).clicked(actions) {
             if !self.navigate_back(cx) {
                 return Some(routes::Route::Settings);
             }

@@ -355,7 +355,10 @@ impl MatchEvent for App {
             if let Some(product) = self.current_product.as_ref() {
                 let url = format!("https://fsociety-63.vercel.app/product/{}", product.slug);
                 let share_text = if self.persistent_state.settings.include_price_in_share {
-                    format!("{} · {} {}\n{url}", product.name, product.currency, product.price)
+                    format!(
+                        "{} · {} {}\n{url}",
+                        product.name, product.currency, product.price
+                    )
                 } else {
                     format!("{}\n{url}", product.name)
                 };

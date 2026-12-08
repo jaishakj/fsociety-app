@@ -271,7 +271,11 @@ impl App {
             self.ui.label(cx, &card.name).set_text(cx, &product.name);
             let show_badges = self.persistent_state.settings.show_stock_badges;
             let meta_text = if show_badges {
-                format!("{}  ·  {}", product.category.name, stock_summary(product.stock))
+                format!(
+                    "{}  ·  {}",
+                    product.category.name,
+                    stock_summary(product.stock)
+                )
             } else {
                 product.category.name.clone()
             };
