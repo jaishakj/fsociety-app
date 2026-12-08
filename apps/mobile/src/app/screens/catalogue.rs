@@ -269,13 +269,16 @@ impl App {
                 continue;
             };
             self.ui.label(cx, &card.name).set_text(cx, &product.name);
-            let stock = stock_summary(product.stock);
+            let show_badges = self.persistent_state.settings.show_stock_badges;
+            let meta_text = if show_badges {
+                format!("{}  ·  {}", product.category.name, stock_summary(product.stock))
+            } else {
+                product.category.name.clone()
+            };
             self.ui
                 .label(cx, &card.price)
                 .set_text(cx, &format!("{} {}", product.currency, product.price));
-            self.ui
-                .label(cx, &card.meta)
-                .set_text(cx, &format!("{}  ·  {stock}", product.category.name));
+            self.ui.label(cx, &card.meta).set_text(cx, &meta_text);
             let image_url = product
                 .images
                 .iter()
@@ -316,14 +319,16 @@ impl App {
             self.ui
                 .label(cx, &card.price)
                 .set_text(cx, &format!("{} {}", product.currency, product.price));
-            self.ui.label(cx, &card.meta).set_text(
-                cx,
-                &format!(
+            let meta_text = if self.persistent_state.settings.show_stock_badges {
+                format!(
                     "{}  ·  {}",
                     product.category.name,
                     stock_summary(product.stock)
-                ),
-            );
+                )
+            } else {
+                product.category.name.clone()
+            };
+            self.ui.label(cx, &card.meta).set_text(cx, &meta_text);
             let image_url = product
                 .images
                 .iter()
@@ -445,13 +450,34 @@ impl App {
             return;
         }
         let seed = self.ensure_launch_seed();
-        let last_slug = self.persistent_state.last_home_category.as_deref();
-        let Some(index) = choose_home_category_index(
-            &self.catalogue_categories,
-            &self.home_category_tried_slugs,
-            last_slug,
-            seed,
-        ) else {
+        let index = if !self.persistent_state.settings.rotate_home_category {
+            self.catalogue_categories
+                .iter()
+                .position(|category| category.slug.eq_ignore_ascii_case("dress"))
+                .filter(|idx| {
+                    !self
+                        .home_category_tried_slugs
+                        .iter()
+                        .any(|slug| slug == &self.catalogue_categories[*idx].slug)
+                })
+                .or_else(|| {
+                    choose_home_category_index(
+                        &self.catalogue_categories,
+                        &self.home_category_tried_slugs,
+                        None,
+                        seed,
+                    )
+                })
+        } else {
+            let last_slug = self.persistent_state.last_home_category.as_deref();
+            choose_home_category_index(
+                &self.catalogue_categories,
+                &self.home_category_tried_slugs,
+                last_slug,
+                seed,
+            )
+        };
+        let Some(index) = index else {
             self.home_category_loaded = true;
             self.render_home_category_products(cx);
             return;
@@ -467,12 +493,18 @@ impl App {
             .set_scroll_pos(cx, Default::default());
         self.render_home_category_products(cx);
 
+        let sort_param = self
+            .persistent_state
+            .settings
+            .default_sort
+            .as_api_param()
+            .to_owned();
         if let Some(worker) = self.data.as_ref() {
             if let Err(error) = worker.products(fsociety_api::ProductFilters {
                 page: Some(1),
                 page_size: Some(HOME_CATEGORY_STRIP_SLOTS as u32),
                 category: Some(category.slug),
-                sort: Some("newest".to_owned()),
+                sort: Some(sort_param),
                 ..Default::default()
             }) {
                 self.home_category_loading_slug = None;
@@ -493,7 +525,8 @@ impl App {
             && filters.page_size == Some(HOME_CATEGORY_STRIP_SLOTS as u32)
             && filters.category.as_deref() == self.home_category_loading_slug.as_deref()
             && filters.q.is_none()
-            && filters.sort.as_deref() == Some("newest")
+            && filters.sort.as_deref()
+                == Some(self.persistent_state.settings.default_sort.as_api_param())
     }
 
     pub(in crate::app) fn is_home_dress_request(
@@ -560,13 +593,19 @@ impl App {
             .widget(cx, ids!(catalogue_page_label))
             .set_visible(cx, true);
 
+        let sort_param = self
+            .persistent_state
+            .settings
+            .default_sort
+            .as_api_param()
+            .to_owned();
         if let Some(worker) = self.data.as_ref() {
             if let Err(error) = worker.products(fsociety_api::ProductFilters {
                 page: Some(page.max(1)),
                 page_size: Some(CATALOGUE_PAGE_SIZE),
                 category: self.selected_category.clone(),
                 q: search_query,
-                sort: Some("newest".to_owned()),
+                sort: Some(sort_param),
                 ..Default::default()
             }) {
                 self.catalogue_loading_page = None;
@@ -597,7 +636,8 @@ impl App {
             && filters.page_size == Some(CATALOGUE_PAGE_SIZE)
             && filters.category.as_deref() == self.selected_category.as_deref()
             && filters.q.as_deref() == active_query.as_deref()
-            && filters.sort.as_deref() == Some("newest")
+            && filters.sort.as_deref()
+                == Some(self.persistent_state.settings.default_sort.as_api_param())
     }
 
     pub(in crate::app) fn maybe_load_more_products(&mut self, cx: &mut Cx) {

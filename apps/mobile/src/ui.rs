@@ -347,6 +347,25 @@ script_mod! {
         }
     }
 
+    let SettingChip = ChipButton{
+        height: 42
+        padding: Inset{left: 10 right: 10}
+        draw_text +: {
+            text_style +: {font_size: 11.5}
+        }
+    }
+
+    let SettingGroupCard = GlassCardView{
+        width: Fill
+        height: Fit
+        flow: Down
+        spacing: 8
+        padding: Inset{top: 14 bottom: 14 left: 14 right: 14}
+        draw_bg.color: theme_glass_well
+        draw_bg.border_color: theme_glass_border_soft
+        draw_bg.border_radius: 10.0
+    }
+
     let HeaderIconButton = GhostButton{
         height: 40
         spacing: 0.
@@ -619,7 +638,7 @@ script_mod! {
                                 height: 54
                             }
 
-                            View{
+                            home_firefly_container := View{
                                 width: Fill
                                 height: 104
                                 new_batch: true
@@ -1607,8 +1626,38 @@ script_mod! {
                             padding: Inset{top: 24 bottom: 28 left: 18 right: 18}
                             draw_bg.color: theme_glass_surface
                             draw_bg.border_radius: 11.0
-                            BodyLabel{text: "ACCOUNT / YOUR SPACE" draw_text.color: theme_signal draw_text.text_style.font_size: 11}
-                            BodyLabel{text: "Your FSOCIETY." draw_text.color: theme_paper draw_text.text_style.font_size: 28}
+                            View{
+                                width: Fill
+                                height: Fit
+                                flow: Right
+                                spacing: 10
+                                align: Align{y: 0.5}
+                                View{
+                                    width: Fill
+                                    height: Fit
+                                    flow: Down
+                                    spacing: 4
+                                    BodyLabel{text: "ACCOUNT / YOUR SPACE" draw_text.color: theme_signal draw_text.text_style.font_size: 11}
+                                    BodyLabel{text: "Your FSOCIETY." draw_text.color: theme_paper draw_text.text_style.font_size: 28}
+                                }
+                                account_settings_button := GlassActionButton{
+                                    width: Fit
+                                    height: 40
+                                    spacing: 6
+                                    text: "SETTINGS"
+                                    padding: Inset{left: 12 right: 14}
+                                    icon_walk: Walk{width: 17.0 height: Fit}
+                                    draw_bg.border_radius: 20.0
+                                    draw_icon +: {
+                                        svg: crate_resource("self:resources/icon-settings.svg")
+                                        color: theme_paper
+                                    }
+                                    draw_text +: {
+                                        color: theme_paper
+                                        text_style +: {font_size: 11.5}
+                                    }
+                                }
+                            }
                             account_greeting := BodyLabel{text: "A little space that's yours." draw_text.color: theme_steel draw_text.text_style.font_size: 14}
                             BodyLabel{text: "Sign in to keep your profile close on every device." draw_text.color: theme_steel draw_text.text_style.font_size: 14}
                             account_auth_panel := View{
@@ -1654,6 +1703,130 @@ script_mod! {
                                     account_sign_out_button := GhostButton{text: "SIGN OUT" width: Fill height: 48}
                                 }
                             }
+                            account_open_settings_button := GlassActionButton{
+                                width: Fill
+                                height: 46
+                                spacing: 8
+                                text: "APP PREFERENCES, CACHE & PRIVACY"
+                                icon_walk: Walk{width: 16.0 height: Fit}
+                                draw_bg.border_radius: 23.0
+                                draw_icon +: {
+                                    svg: crate_resource("self:resources/icon-settings.svg")
+                                    color: theme_paper
+                                }
+                            }
+                        }
+
+                        settings_screen := GlassCardView{
+                            width: Fill
+                            height: Fit
+                            flow: Down
+                            spacing: 14
+                            padding: Inset{top: 24 bottom: 28 left: 16 right: 16}
+                            draw_bg.color: theme_glass_surface
+                            draw_bg.border_radius: 11.0
+                            BodyLabel{text: "SYSTEM / PREFERENCES" draw_text.color: theme_signal draw_text.text_style.font_size: 11}
+                            BodyLabel{text: "Settings" draw_text.color: theme_paper draw_text.text_style.font_size: 28}
+                            BodyLabel{
+                                text: "Customize shopping defaults, motion, mascots, glass style, storage cache, and legal details."
+                                draw_text.color: theme_steel
+                                draw_text.text_style.font_size: 13
+                            }
+
+                            SettingGroupCard{
+                                BodyLabel{text: "STOREFRONT & SHOPPING" draw_text.color: theme_signal draw_text.text_style.font_size: 10}
+                                BodyLabel{text: "Default catalogue sort" draw_text.color: theme_paper draw_text.text_style.font_size: 13}
+                                View{
+                                    width: Fill
+                                    height: 44
+                                    flow: Right
+                                    spacing: 6
+                                    settings_sort_newest := SettingChip{text: "NEWEST" width: Fill}
+                                    settings_sort_price_asc := SettingChip{text: "LOW → HIGH" width: Fill}
+                                    settings_sort_price_desc := SettingChip{text: "HIGH → LOW" width: Fill}
+                                }
+                                BodyLabel{text: "Preferred apparel size (auto-selected on product open)" draw_text.color: theme_paper draw_text.text_style.font_size: 13}
+                                View{
+                                    width: Fill
+                                    height: 44
+                                    flow: Right
+                                    spacing: 6
+                                    settings_size_none := SettingChip{text: "ASK" width: Fill}
+                                    settings_size_xs := SettingChip{text: "XS" width: Fill}
+                                    settings_size_s := SettingChip{text: "S" width: Fill}
+                                    settings_size_m := SettingChip{text: "M" width: Fill}
+                                }
+                                View{
+                                    width: Fill
+                                    height: 44
+                                    flow: Right
+                                    spacing: 6
+                                    settings_size_l := SettingChip{text: "L" width: Fill}
+                                    settings_size_xl := SettingChip{text: "XL" width: Fill}
+                                    settings_size_xxl := SettingChip{text: "XXL" width: Fill}
+                                }
+                                settings_stock_toggle := SettingChip{text: "Hide Sold-Out Pieces: OFF" width: Fill height: 44}
+                                settings_badges_toggle := SettingChip{text: "Show Stock Badges: ON" width: Fill height: 44}
+                            }
+
+                            SettingGroupCard{
+                                BodyLabel{text: "HOME, MASCOTS & MOTION" draw_text.color: theme_signal draw_text.text_style.font_size: 10}
+                                settings_rotation_toggle := SettingChip{text: "Home Category Rotation: EACH LAUNCH" width: Fill height: 44}
+                                settings_mascots_toggle := SettingChip{text: "Interactive Live Mascots (HOPE & Reality): ON" width: Fill height: 44}
+                                settings_fireflies_toggle := SettingChip{text: "Ambient Fireflies & Glow: ON" width: Fill height: 44}
+                                settings_motion_toggle := SettingChip{text: "Reduced Motion & Scramble: OFF" width: Fill height: 44}
+                            }
+
+                            SettingGroupCard{
+                                BodyLabel{text: "ACCOUNT & SHARING" draw_text.color: theme_signal draw_text.text_style.font_size: 10}
+                                settings_greeting_toggle := SettingChip{text: "Time-of-Day Greeting: ON" width: Fill height: 44}
+                                settings_share_price_toggle := SettingChip{text: "Include Price in Share Links: ON" width: Fill height: 44}
+                            }
+
+                            SettingGroupCard{
+                                BodyLabel{text: "STORAGE, CACHE & DATA" draw_text.color: theme_signal draw_text.text_style.font_size: 10}
+                                settings_cache_info := BodyLabel{text: "Image cache: calculating…" draw_text.color: theme_steel draw_text.text_style.font_size: 12}
+                                settings_clear_cache_button := GlassActionButton{text: "CLEAR IMAGE CACHE" width: Fill height: 44 draw_bg.border_radius: 22.0}
+                                View{
+                                    width: Fill
+                                    height: 46
+                                    flow: Right
+                                    spacing: 8
+                                    settings_clear_bag_button := GlassActionButton{text: "CLEAR BAG" width: Fill height: 44 draw_bg.border_radius: 22.0}
+                                    settings_clear_wishlist_button := GlassActionButton{text: "CLEAR SAVED" width: Fill height: 44 draw_bg.border_radius: 22.0}
+                                }
+                                settings_reset_button := GlassActionButton{text: "RESET ALL SETTINGS TO DEFAULTS" width: Fill height: 44 draw_bg.border_radius: 22.0}
+                            }
+
+                            SettingGroupCard{
+                                BodyLabel{text: "SYSTEM & LEGAL" draw_text.color: theme_signal draw_text.text_style.font_size: 10}
+                                settings_system_info := BodyLabel{text: "" draw_text.color: theme_steel draw_text.text_style.font_size: 12}
+                                View{
+                                    width: Fill
+                                    height: 46
+                                    flow: Right
+                                    spacing: 8
+                                    settings_privacy_button := GlassActionButton{text: "PRIVACY POLICY" width: Fill height: 44 draw_bg.border_radius: 22.0}
+                                    settings_terms_button := GlassActionButton{text: "TERMS OF SERVICE" width: Fill height: 44 draw_bg.border_radius: 22.0}
+                                }
+                            }
+
+                            settings_status := BodyLabel{text: "" draw_text.color: theme_signal_price draw_text.text_style.font_size: 12}
+                            settings_back_button := PrimaryButton{text: "BACK TO ACCOUNT" width: Fill height: 48}
+                        }
+
+                        legal_screen := GlassCardView{
+                            width: Fill
+                            height: Fit
+                            flow: Down
+                            spacing: 12
+                            padding: Inset{top: 24 bottom: 28 left: 18 right: 18}
+                            draw_bg.color: theme_glass_surface
+                            draw_bg.border_radius: 11.0
+                            legal_eyebrow := BodyLabel{text: "LEGAL / POLICY" draw_text.color: theme_signal draw_text.text_style.font_size: 11}
+                            legal_heading := BodyLabel{text: "Privacy Policy" draw_text.color: theme_paper draw_text.text_style.font_size: 26}
+                            legal_body := BodyLabel{text: "" draw_text.color: theme_steel draw_text.text_style.font_size: 13}
+                            legal_back_button := GlassActionButton{text: "BACK TO SETTINGS" width: Fill height: 48 draw_bg.border_radius: 24.0}
                         }
 
                         reality_screen := GlassCardView{

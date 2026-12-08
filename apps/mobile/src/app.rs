@@ -360,9 +360,11 @@ impl App {
                         self.request_home_category_products(cx);
                         continue;
                     }
+                    let hide_sold_out = self.persistent_state.settings.hide_out_of_stock;
                     self.home_category_items = response
                         .items
                         .into_iter()
+                        .filter(|product| !hide_sold_out || product.stock > 0)
                         .take(crate::app::screens::catalogue::HOME_CATEGORY_STRIP_SLOTS)
                         .collect();
                     self.home_category_loaded = true;
@@ -394,7 +396,12 @@ impl App {
                     }
                     self.home_showcase_page = None;
                     let seed = self.ensure_launch_seed();
-                    let mut pool = response.items;
+                    let hide_sold_out = self.persistent_state.settings.hide_out_of_stock;
+                    let mut pool: Vec<_> = response
+                        .items
+                        .into_iter()
+                        .filter(|product| !hide_sold_out || product.stock > 0)
+                        .collect();
                     crate::app::screens::catalogue::shuffle_with_seed(&mut pool, seed);
                     let featured = pool.first().cloned();
                     self.home_dress_items = if pool.len() > 4 {
@@ -447,7 +454,11 @@ impl App {
                         .set_visible(cx, false);
                     self.catalogue_page = response.page.max(1);
                     self.catalogue_total = response.total;
+                    let hide_sold_out = self.persistent_state.settings.hide_out_of_stock;
                     for product in response.items {
+                        if hide_sold_out && product.stock == 0 {
+                            continue;
+                        }
                         if self.catalogue_items.len()
                             >= crate::app::screens::catalogue::CATALOGUE_CAPACITY
                         {
@@ -550,7 +561,7 @@ impl App {
                             .product_image_index
                             .min(product.images.len().saturating_sub(1));
                     } else {
-                        self.selected_product_size = None;
+                        self.selected_product_size = self.default_size_for_product(&product);
                         self.product_image_index = 0;
                         self.product_quantity = 1;
                         self.ui

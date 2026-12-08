@@ -240,6 +240,16 @@ impl MatchEvent for App {
             Some(routes::Route::Checkout)
         } else if self
             .ui
+            .button(cx, ids!(account_settings_button))
+            .clicked(actions)
+            || self
+                .ui
+                .button(cx, ids!(account_open_settings_button))
+                .clicked(actions)
+        {
+            Some(routes::Route::Settings)
+        } else if self
+            .ui
             .button(cx, ids!(all_concepts_button))
             .clicked(actions)
         {
@@ -247,7 +257,11 @@ impl MatchEvent for App {
         } else {
             None
         };
-        if let Some(route) = selected_topic.or(selected_concept).or(next_route) {
+        if let Some(route) = selected_topic
+            .or(selected_concept)
+            .or(next_route)
+            .or_else(|| self.handle_settings_actions(cx, actions))
+        {
             self.navigate_to(cx, route);
         }
 
@@ -339,10 +353,12 @@ impl MatchEvent for App {
             .clicked(actions)
         {
             if let Some(product) = self.current_product.as_ref() {
-                let share_text = format!(
-                    "{} · {} {}\nhttps://fsociety-63.vercel.app/product/{}",
-                    product.name, product.currency, product.price, product.slug,
-                );
+                let url = format!("https://fsociety-63.vercel.app/product/{}", product.slug);
+                let share_text = if self.persistent_state.settings.include_price_in_share {
+                    format!("{} · {} {}\n{url}", product.name, product.currency, product.price)
+                } else {
+                    format!("{}\n{url}", product.name)
+                };
                 cx.share_text(&share_text);
             }
         }

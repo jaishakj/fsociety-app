@@ -190,6 +190,57 @@ pub struct SearchState {
     pub is_open: bool,
 }
 
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum SortPreference {
+    #[default]
+    Newest,
+    PriceAsc,
+    PriceDesc,
+}
+
+impl SortPreference {
+    pub fn as_api_param(self) -> &'static str {
+        match self {
+            Self::Newest => "newest",
+            Self::PriceAsc => "price_asc",
+            Self::PriceDesc => "price_desc",
+        }
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct AppSettings {
+    pub default_sort: SortPreference,
+    pub default_size: Option<ProductSize>,
+    pub hide_out_of_stock: bool,
+    pub show_stock_badges: bool,
+    pub rotate_home_category: bool,
+    pub mascots_enabled: bool,
+    pub ambient_fireflies: bool,
+    pub reduced_motion: bool,
+    pub show_greeting: bool,
+    pub include_price_in_share: bool,
+}
+
+impl Default for AppSettings {
+    fn default() -> Self {
+        Self {
+            default_sort: SortPreference::Newest,
+            default_size: None,
+            hide_out_of_stock: false,
+            show_stock_badges: true,
+            rotate_home_category: true,
+            mascots_enabled: true,
+            ambient_fireflies: true,
+            reduced_motion: false,
+            show_greeting: true,
+            include_price_in_share: true,
+        }
+    }
+}
+
 /// User-owned data saved together so a restart cannot restore only part of a
 /// bag or wishlist update.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -199,6 +250,7 @@ pub struct PersistentState {
     pub wishlist: Wishlist,
     pub search: SearchState,
     pub last_home_category: Option<String>,
+    pub settings: AppSettings,
 }
 
 impl SearchState {
@@ -339,5 +391,24 @@ mod tests {
         save_json(&path, &state).unwrap();
         assert_eq!(load_json::<PersistentState>(&path), state);
         std::fs::remove_file(path).unwrap();
+    }
+
+    #[test]
+    fn app_settings_defaults_and_round_trip() {
+        let mut settings = AppSettings {
+            default_sort: SortPreference::PriceAsc,
+            default_size: Some(ProductSize::M),
+            hide_out_of_stock: true,
+            reduced_motion: true,
+            ..AppSettings::default()
+        };
+        assert_eq!(settings.default_sort.as_api_param(), "price_asc");
+        let encoded = serde_json::to_string(&settings).unwrap();
+        let decoded: AppSettings = serde_json::from_str(&encoded).unwrap();
+        assert_eq!(decoded, settings);
+        settings = AppSettings::default();
+        assert!(settings.mascots_enabled);
+        assert!(settings.ambient_fireflies);
+        assert!(settings.rotate_home_category);
     }
 }
