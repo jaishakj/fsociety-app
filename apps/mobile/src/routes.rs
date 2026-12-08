@@ -100,7 +100,9 @@ fn tab_for_route(route: &Route) -> Option<Tab> {
         | Route::TopicDetail(_)
         | Route::Concepts
         | Route::ConceptDetail(_) => Some(Tab::Reality),
-        Route::SignUp | Route::SignIn | Route::Account | Route::AccountSetup => Some(Tab::Account),
+        Route::SignUp | Route::SignIn | Route::Account | Route::AccountSetup | Route::Settings => {
+            Some(Tab::Account)
+        }
         Route::Privacy | Route::Terms | Route::NotFound(_) => None,
     }
 }
@@ -116,6 +118,7 @@ pub enum Route {
     SignIn,
     Account,
     AccountSetup,
+    Settings,
     Wishlist,
     Privacy,
     Terms,
@@ -143,6 +146,7 @@ impl Route {
             "/sign-in" => Self::SignIn,
             "/account" => Self::Account,
             "/account/setup" => Self::AccountSetup,
+            "/settings" => Self::Settings,
             "/wishlist" => Self::Wishlist,
             "/privacy-policy" => Self::Privacy,
             "/terms-of-service" => Self::Terms,
@@ -171,6 +175,7 @@ impl Route {
             Self::SignIn => "/sign-in".into(),
             Self::Account => "/account".into(),
             Self::AccountSetup => "/account/setup".into(),
+            Self::Settings => "/settings".into(),
             Self::Wishlist => "/wishlist".into(),
             Self::Privacy => "/privacy-policy".into(),
             Self::Terms => "/terms-of-service".into(),
@@ -194,6 +199,7 @@ impl Route {
             Self::SignIn => "Sign in",
             Self::Account => "Account",
             Self::AccountSetup => "Shipping details",
+            Self::Settings => "Settings",
             Self::Wishlist => "Wishlist",
             Self::Privacy => "Privacy policy",
             Self::Terms => "Terms of service",
@@ -230,6 +236,7 @@ mod tests {
             "/sign-in",
             "/account",
             "/account/setup",
+            "/settings",
             "/wishlist",
             "/privacy-policy",
             "/terms-of-service",

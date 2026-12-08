@@ -81,7 +81,22 @@ impl App {
             routes::Route::Account => (
                 "YOUR FSOCIETY.",
                 "ACCOUNT / YOUR SPACE",
-                "Sign in to manage your profile and saved bag.",
+                "Sign in to manage your profile, saved pieces, and preferences.",
+            ),
+            routes::Route::Settings => (
+                "APP SETTINGS.",
+                "SYSTEM / PREFERENCES",
+                "Configure shopping defaults, motion, mascots, storage cache, and privacy.",
+            ),
+            routes::Route::Privacy => (
+                "PRIVACY POLICY.",
+                "LEGAL / PRIVACY",
+                "How FSOCIETY handles device storage, credentials, and media cache.",
+            ),
+            routes::Route::Terms => (
+                "TERMS OF SERVICE.",
+                "LEGAL / TERMS",
+                "Storefront usage guidelines and live catalogue disclosures.",
             ),
             routes::Route::Checkout => (
                 "YOUR BAG.",
@@ -116,14 +131,21 @@ impl App {
             .label(cx, ids!(account_greeting))
             .set_text(cx, time_of_day_greeting());
         self.ui
+            .widget(cx, ids!(account_greeting))
+            .set_visible(cx, self.persistent_state.settings.show_greeting);
+        self.ui
             .label(cx, ids!(hero_description))
             .set_text(cx, description);
         self.ui.view(cx, ids!(home_screen)).set_visible(
             cx,
             matches!(&route, routes::Route::Home | routes::Route::Shop),
         );
+        let mascots_enabled = self.persistent_state.settings.mascots_enabled;
         self.ui
             .view(cx, ids!(home_mascot_screen))
+            .set_visible(cx, matches!(&route, routes::Route::Home) && mascots_enabled);
+        self.ui
+            .view(cx, ids!(home_category_section))
             .set_visible(cx, matches!(&route, routes::Route::Home));
         self.ui
             .view(cx, ids!(home_dress_edit))
@@ -181,6 +203,13 @@ impl App {
             ),
         );
         self.ui
+            .view(cx, ids!(settings_screen))
+            .set_visible(cx, matches!(&route, routes::Route::Settings));
+        self.ui.view(cx, ids!(legal_screen)).set_visible(
+            cx,
+            matches!(&route, routes::Route::Privacy | routes::Route::Terms),
+        );
+        self.ui
             .view(cx, ids!(account_auth_panel))
             .set_visible(cx, self.account_user.is_none());
         self.ui
@@ -234,16 +263,16 @@ impl App {
             .set_visible(cx, show_reality_concept_detail);
         self.ui
             .view(cx, ids!(reality_mascot_art))
-            .set_visible(cx, show_reality_landing);
+            .set_visible(cx, show_reality_landing && mascots_enabled);
         self.ui
             .widget(cx, ids!(reality_status))
             .set_visible(cx, show_reality_landing);
         self.ui
             .widget(cx, ids!(reality_mascot_status))
-            .set_visible(cx, show_reality_landing);
+            .set_visible(cx, show_reality_landing && mascots_enabled);
         self.ui
             .widget(cx, ids!(reality_boop_button))
-            .set_visible(cx, show_reality_landing);
+            .set_visible(cx, show_reality_landing && mascots_enabled);
         let scroll_position = self
             .scroll_positions
             .get(&route)
@@ -254,7 +283,8 @@ impl App {
             .set_scroll_pos(cx, scroll_position);
         self.next_frame = NextFrame::default();
         self.hero_decrypt_started = None;
-        self.hero_decrypt_pending = matches!(&route, routes::Route::Home | routes::Route::Shop);
+        self.hero_decrypt_pending = !self.persistent_state.settings.reduced_motion
+            && matches!(&route, routes::Route::Home | routes::Route::Shop);
         if self.hero_decrypt_pending {
             self.ui.label(cx, ids!(hero_title)).set_text(
                 cx,
@@ -263,17 +293,21 @@ impl App {
             self.next_frame = cx.new_next_frame();
         }
         let hero_mascot = self.ui.widget(cx, ids!(hero_mascot_image));
-        crate::mascot::set_active(cx, &hero_mascot, matches!(&route, routes::Route::Home));
+        crate::mascot::set_active(
+            cx,
+            &hero_mascot,
+            mascots_enabled && matches!(&route, routes::Route::Home),
+        );
         let reality_mascot = self.ui.widget(cx, ids!(reality_mascot_image));
         crate::mascot::set_active(
             cx,
             &reality_mascot,
-            matches!(&route, routes::Route::Reality | routes::Route::Topics),
+            mascots_enabled && matches!(&route, routes::Route::Reality | routes::Route::Topics),
         );
         self.route = Some(route.clone());
         let active_tab = self.navigation.active_tab();
-        let active_color = theme_vec4(fsociety_theme::PAPER);
-        let inactive_color = theme_vec4(fsociety_theme::STEEL);
+        let active_color = theme_vec4(fsociety_theme::GLASS_EDGE_LIGHT);
+        let inactive_color = theme_vec4(fsociety_theme::GLASS_TAB_INACTIVE);
         for (button_id, tab) in [
             (ids!(home_button), routes::Tab::Home),
             (ids!(shop_button), routes::Tab::Shop),
@@ -291,12 +325,14 @@ impl App {
             }
             button.set_open(cx, active);
         }
+        let fireflies_enabled = self.persistent_state.settings.ambient_fireflies
+            && !self.persistent_state.settings.reduced_motion
+            && matches!(&route, routes::Route::Home | routes::Route::Shop);
+        self.ui
+            .view(cx, ids!(home_firefly_container))
+            .set_visible(cx, fireflies_enabled);
         let fireflies = self.ui.widget(cx, ids!(firefly_field));
-        crate::ui::set_fireflies_active(
-            cx,
-            &fireflies,
-            matches!(&route, routes::Route::Home | routes::Route::Shop),
-        );
+        crate::ui::set_fireflies_active(cx, &fireflies, fireflies_enabled);
         let home_skeleton_visible =
             matches!(&route, routes::Route::Home) && !self.home_dress_loaded;
         self.ui
@@ -320,6 +356,12 @@ impl App {
         match route {
             routes::Route::Home => {
                 self.render_category_buttons(cx);
+                if self.home_category_loaded {
+                    self.render_home_category_products(cx);
+                } else {
+                    self.render_home_category_products(cx);
+                    self.request_home_category_products(cx);
+                }
                 if self.home_dress_loaded {
                     let featured_product = self
                         .featured_product
@@ -409,7 +451,7 @@ impl App {
             routes::Route::Product(slug) => {
                 if let Some(mut cached) = self.find_cached_product(&slug) {
                     cached.images.sort_by_key(|image| image.position);
-                    self.selected_product_size = None;
+                    self.selected_product_size = self.default_size_for_product(&cached);
                     self.current_product = Some(cached);
                     self.product_image_index = 0;
                     self.product_quantity = 1;
@@ -486,6 +528,11 @@ impl App {
             }
             routes::Route::Checkout => self.render_bag(cx),
             routes::Route::Wishlist => self.render_wishlist(cx),
+            routes::Route::Settings => {
+                self.ui.label(cx, ids!(settings_status)).set_text(cx, "");
+                self.render_settings(cx);
+            }
+            routes::Route::Privacy | routes::Route::Terms => self.render_legal(cx, &route),
             routes::Route::Payment => self.render_payment(cx),
             _ => {}
         }
@@ -498,6 +545,7 @@ impl App {
         self.current_product
             .iter()
             .chain(self.featured_product.iter())
+            .chain(self.home_category_items.iter())
             .chain(self.home_dress_items.iter())
             .chain(self.catalogue_items.iter())
             .chain(self.related_products.iter())

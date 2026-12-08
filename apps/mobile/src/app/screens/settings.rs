@@ -1,0 +1,568 @@
+use crate::app::{formatting::product_sizes_for_category, App};
+use crate::{ids, images, routes};
+use fsociety_store::{AppSettings, ProductSize, SortPreference};
+use makepad_widgets::*;
+use makepad_widgets::{ButtonWidgetRefExt, LabelWidgetRefExt};
+
+fn format_bytes(bytes: u64) -> String {
+    const KIB: u64 = 1024;
+    const MIB: u64 = 1024 * 1024;
+    if bytes >= MIB {
+        let tenths = (bytes * 10) / MIB;
+        format!("{}.{} MiB", tenths / 10, tenths % 10)
+    } else if bytes >= KIB {
+        format!("{} KiB", bytes / KIB)
+    } else {
+        format!("{bytes} B")
+    }
+}
+
+fn toggle_text(label: &str, enabled: bool) -> String {
+    format!("{label}: {}", if enabled { "ON" } else { "OFF" })
+}
+
+fn to_api_size(size: &ProductSize) -> fsociety_api::ProductSize {
+    match size {
+        ProductSize::Xs => fsociety_api::ProductSize::Xs,
+        ProductSize::S => fsociety_api::ProductSize::S,
+        ProductSize::M => fsociety_api::ProductSize::M,
+        ProductSize::L => fsociety_api::ProductSize::L,
+        ProductSize::Xl => fsociety_api::ProductSize::Xl,
+        ProductSize::Xxl => fsociety_api::ProductSize::Xxl,
+    }
+}
+
+impl App {
+    pub(in crate::app) fn default_size_for_product(
+        &self,
+        product: &fsociety_api::Product,
+    ) -> Option<fsociety_api::ProductSize> {
+        let preferred = to_api_size(self.persistent_state.settings.default_size.as_ref()?);
+        let valid_sizes =
+            product_sizes_for_category(&product.category.slug, &product.category.name);
+        valid_sizes.contains(&preferred).then_some(preferred)
+    }
+
+    pub(in crate::app) fn render_settings(&mut self, cx: &mut Cx) {
+        let settings = self.persistent_state.settings.clone();
+
+        for (button_id, sort) in [
+            (ids!(settings_sort_newest), SortPreference::Newest),
+            (ids!(settings_sort_price_asc), SortPreference::PriceAsc),
+            (ids!(settings_sort_price_desc), SortPreference::PriceDesc),
+        ] {
+            self.ui
+                .button(cx, button_id)
+                .set_open(cx, settings.default_sort == sort);
+        }
+
+        for (button_id, size) in [
+            (ids!(settings_size_none), None),
+            (ids!(settings_size_xs), Some(ProductSize::Xs)),
+            (ids!(settings_size_s), Some(ProductSize::S)),
+            (ids!(settings_size_m), Some(ProductSize::M)),
+            (ids!(settings_size_l), Some(ProductSize::L)),
+            (ids!(settings_size_xl), Some(ProductSize::Xl)),
+            (ids!(settings_size_xxl), Some(ProductSize::Xxl)),
+        ] {
+            self.ui
+                .button(cx, button_id)
+                .set_open(cx, settings.default_size == size);
+        }
+
+        let toggles = [
+            (
+                ids!(settings_stock_toggle),
+                toggle_text("Hide Sold-Out Pieces", settings.hide_out_of_stock),
+                settings.hide_out_of_stock,
+            ),
+            (
+                ids!(settings_badges_toggle),
+                toggle_text("Show Stock Badges", settings.show_stock_badges),
+                settings.show_stock_badges,
+            ),
+            (
+                ids!(settings_rotation_toggle),
+                format!(
+                    "Home Category Rotation: {}",
+                    if settings.rotate_home_category {
+                        "EACH LAUNCH"
+                    } else {
+                        "DRESS ONLY"
+                    }
+                ),
+                settings.rotate_home_category,
+            ),
+            (
+                ids!(settings_mascots_toggle),
+                toggle_text(
+                    "Interactive Live Mascots (HOPE & Reality)",
+                    settings.mascots_enabled,
+                ),
+                settings.mascots_enabled,
+            ),
+            (
+                ids!(settings_fireflies_toggle),
+                toggle_text("Ambient Fireflies & Glow", settings.ambient_fireflies),
+                settings.ambient_fireflies,
+            ),
+            (
+                ids!(settings_motion_toggle),
+                toggle_text("Reduced Motion & Scramble", settings.reduced_motion),
+                settings.reduced_motion,
+            ),
+            (
+                ids!(settings_greeting_toggle),
+                toggle_text("Time-of-Day Greeting", settings.show_greeting),
+                settings.show_greeting,
+            ),
+            (
+                ids!(settings_share_price_toggle),
+                toggle_text(
+                    "Include Price in Share Links",
+                    settings.include_price_in_share,
+                ),
+                settings.include_price_in_share,
+            ),
+        ];
+
+        for (button_id, text, active) in toggles {
+            self.ui.widget(cx, button_id).set_text(cx, &text);
+            self.ui.button(cx, button_id).set_open(cx, active);
+        }
+
+        let (cached_files, cached_bytes) = self
+            .image_loader
+            .as_ref()
+            .map_or((0, 0), images::ImageLoader::cache_stats);
+        let bag_count = self.persistent_state.cart.total_count();
+        let saved_count = self.persistent_state.wishlist.items.len();
+        let cache_summary = format!(
+            "Image cache: {} item{} · {} used of {} limit\nLocal bag: {} piece{} · Saved list: {} piece{}",
+            cached_files,
+            if cached_files == 1 { "" } else { "s" },
+            format_bytes(cached_bytes),
+            format_bytes(images::DISK_CACHE_LIMIT_BYTES),
+            bag_count,
+            if bag_count == 1 { "" } else { "s" },
+            saved_count,
+            if saved_count == 1 { "" } else { "s" },
+        );
+        self.ui
+            .label(cx, ids!(settings_cache_info))
+            .set_text(cx, &cache_summary);
+
+        let clear_cache_label = if cached_files == 0 {
+            "IMAGE CACHE EMPTY".to_owned()
+        } else {
+            format!("CLEAR IMAGE CACHE ({cached_files})")
+        };
+        let clear_bag_label = if bag_count == 0 {
+            "BAG EMPTY".to_owned()
+        } else {
+            format!("CLEAR BAG ({bag_count})")
+        };
+        let clear_saved_label = if saved_count == 0 {
+            "SAVED EMPTY".to_owned()
+        } else {
+            format!("CLEAR SAVED ({saved_count})")
+        };
+        self.ui
+            .widget(cx, ids!(settings_clear_cache_button))
+            .set_text(cx, &clear_cache_label);
+        self.ui
+            .widget(cx, ids!(settings_clear_cache_button))
+            .set_disabled(cx, cached_files == 0);
+        self.ui
+            .widget(cx, ids!(settings_clear_bag_button))
+            .set_text(cx, &clear_bag_label);
+        self.ui
+            .widget(cx, ids!(settings_clear_bag_button))
+            .set_disabled(cx, bag_count == 0);
+        self.ui
+            .widget(cx, ids!(settings_clear_wishlist_button))
+            .set_text(cx, &clear_saved_label);
+        self.ui
+            .widget(cx, ids!(settings_clear_wishlist_button))
+            .set_disabled(cx, saved_count == 0);
+
+        let account_label = self
+            .account_user
+            .as_ref()
+            .map_or("Guest session", |user| user.email.as_str());
+        let system_info = format!(
+            "App version: {}\nStorefront API: {}\nSession storage: Android Keystore\nAccount: {}",
+            env!("CARGO_PKG_VERSION"),
+            fsociety_api::DEFAULT_BASE_URL,
+            account_label,
+        );
+        self.ui
+            .label(cx, ids!(settings_system_info))
+            .set_text(cx, &system_info);
+    }
+
+    pub(in crate::app) fn render_legal(&mut self, cx: &mut Cx, route: &routes::Route) {
+        let (eyebrow, heading, body) = match route {
+            routes::Route::Terms => (
+                "LEGAL / TERMS OF SERVICE",
+                "Terms of Service",
+                "FSOCIETY Mobile displays live product availability, pricing, and editorial Reality content from the FSOCIETY catalogue API.\n\n1. Catalogue Pricing & Stock\nPrices and stock quantities shown in the app come from the live FSOCIETY backend at the time each product is fetched. Local bag and saved items stored on your device do not reserve stock until an order is completed on the website.\n\n2. Order Placement & Payment\nDirect in-app checkout payment processing is currently disabled while server-side payment verification is completed. Please finish purchases via the FSOCIETY web storefront.\n\n3. Acceptable Use\nAutomated scraping, credential stuffing, or unauthorized API tampering is prohibited.",
+            ),
+            _ => (
+                "LEGAL / PRIVACY POLICY",
+                "Privacy Policy",
+                "FSOCIETY Mobile is designed to minimize on-device and network data collection.\n\n1. Local App Storage\nYour shopping bag, saved wishlist items, launch category history, and App Settings are stored locally in an app-private JSON file on your device and are cleared when you clear app data or use the Clear buttons in Settings.\n\n2. Credentials & Shipping Profile\nWhen you sign in, session tokens are stored in Android Keystore encrypted storage and transmitted strictly over HTTPS to api-fsociety.vercel.app. Signing out clears local session tokens.\n\n3. Product Media Cache\nProduct photography is fetched from public HTTPS storage URLs and cached up to 128 MiB privately inside the app sandbox, with no third-party ad SDKs or analytics trackers.",
+            ),
+        };
+        for (id, text) in [
+            (ids!(legal_eyebrow), eyebrow),
+            (ids!(legal_heading), heading),
+            (ids!(legal_body), body),
+        ] {
+            self.ui.label(cx, id).set_text(cx, text);
+        }
+    }
+
+    fn save_settings_with_status(&mut self, cx: &mut Cx, message: &str) {
+        self.persist_state();
+        self.render_settings(cx);
+        self.ui
+            .label(cx, ids!(settings_status))
+            .set_text(cx, message);
+    }
+
+    fn invalidate_catalogue_for_filter_change(&mut self) {
+        self.catalogue_page = 0;
+        self.catalogue_total = 0;
+        self.catalogue_products.clear();
+        self.catalogue_items.clear();
+        self.catalogue_loading_page = None;
+        self.catalogue_retry_page = None;
+    }
+
+    pub(in crate::app) fn handle_settings_actions(
+        &mut self,
+        cx: &mut Cx,
+        actions: &Actions,
+    ) -> Option<routes::Route> {
+        for (button_id, sort, label) in [
+            (
+                ids!(settings_sort_newest),
+                SortPreference::Newest,
+                "Default shop sort set to Newest.",
+            ),
+            (
+                ids!(settings_sort_price_asc),
+                SortPreference::PriceAsc,
+                "Default shop sort set to Price: Low to High.",
+            ),
+            (
+                ids!(settings_sort_price_desc),
+                SortPreference::PriceDesc,
+                "Default shop sort set to Price: High to Low.",
+            ),
+        ] {
+            if self.ui.button(cx, button_id).clicked(actions) {
+                if self.persistent_state.settings.default_sort != sort {
+                    self.persistent_state.settings.default_sort = sort;
+                    self.invalidate_catalogue_for_filter_change();
+                    self.home_category_loaded = false;
+                }
+                self.save_settings_with_status(cx, label);
+                return None;
+            }
+        }
+
+        for (button_id, size, message) in [
+            (
+                ids!(settings_size_none),
+                None,
+                "Product size will prompt each time.",
+            ),
+            (
+                ids!(settings_size_xs),
+                Some(ProductSize::Xs),
+                "Preferred apparel size set to XS.",
+            ),
+            (
+                ids!(settings_size_s),
+                Some(ProductSize::S),
+                "Preferred apparel size set to S.",
+            ),
+            (
+                ids!(settings_size_m),
+                Some(ProductSize::M),
+                "Preferred apparel size set to M.",
+            ),
+            (
+                ids!(settings_size_l),
+                Some(ProductSize::L),
+                "Preferred apparel size set to L.",
+            ),
+            (
+                ids!(settings_size_xl),
+                Some(ProductSize::Xl),
+                "Preferred apparel size set to XL.",
+            ),
+            (
+                ids!(settings_size_xxl),
+                Some(ProductSize::Xxl),
+                "Preferred apparel size set to XXL.",
+            ),
+        ] {
+            if self.ui.button(cx, button_id).clicked(actions) {
+                self.persistent_state.settings.default_size = size;
+                self.save_settings_with_status(cx, message);
+                return None;
+            }
+        }
+
+        if self
+            .ui
+            .button(cx, ids!(settings_stock_toggle))
+            .clicked(actions)
+        {
+            let next = !self.persistent_state.settings.hide_out_of_stock;
+            self.persistent_state.settings.hide_out_of_stock = next;
+            self.invalidate_catalogue_for_filter_change();
+            self.home_category_loaded = false;
+            self.save_settings_with_status(
+                cx,
+                if next {
+                    "Hiding sold-out pieces in Shop and Home."
+                } else {
+                    "Showing all pieces including sold-out items."
+                },
+            );
+            return None;
+        }
+
+        if self
+            .ui
+            .button(cx, ids!(settings_badges_toggle))
+            .clicked(actions)
+        {
+            let next = !self.persistent_state.settings.show_stock_badges;
+            self.persistent_state.settings.show_stock_badges = next;
+            self.render_catalogue_products(cx);
+            self.render_home_dress_products(cx);
+            self.save_settings_with_status(
+                cx,
+                if next {
+                    "Stock status badges enabled on product cards."
+                } else {
+                    "Stock status badges hidden on product cards."
+                },
+            );
+            return None;
+        }
+
+        if self
+            .ui
+            .button(cx, ids!(settings_rotation_toggle))
+            .clicked(actions)
+        {
+            let next = !self.persistent_state.settings.rotate_home_category;
+            self.persistent_state.settings.rotate_home_category = next;
+            self.home_category_loaded = false;
+            self.home_category_tried_slugs.clear();
+            self.save_settings_with_status(
+                cx,
+                if next {
+                    "Home will spotlight a different category each launch."
+                } else {
+                    "Home spotlight locked to Dress category."
+                },
+            );
+            return None;
+        }
+
+        if self
+            .ui
+            .button(cx, ids!(settings_mascots_toggle))
+            .clicked(actions)
+        {
+            let next = !self.persistent_state.settings.mascots_enabled;
+            self.persistent_state.settings.mascots_enabled = next;
+            self.save_settings_with_status(
+                cx,
+                if next {
+                    "Live mascots (HOPE & Reality) enabled."
+                } else {
+                    "Live mascots hidden to save battery."
+                },
+            );
+            return None;
+        }
+
+        if self
+            .ui
+            .button(cx, ids!(settings_fireflies_toggle))
+            .clicked(actions)
+        {
+            let next = !self.persistent_state.settings.ambient_fireflies;
+            self.persistent_state.settings.ambient_fireflies = next;
+            self.save_settings_with_status(
+                cx,
+                if next {
+                    "Ambient fireflies enabled."
+                } else {
+                    "Ambient fireflies disabled."
+                },
+            );
+            return None;
+        }
+
+        if self
+            .ui
+            .button(cx, ids!(settings_motion_toggle))
+            .clicked(actions)
+        {
+            let next = !self.persistent_state.settings.reduced_motion;
+            self.persistent_state.settings.reduced_motion = next;
+            self.save_settings_with_status(
+                cx,
+                if next {
+                    "Reduced motion enabled."
+                } else {
+                    "Full animations enabled."
+                },
+            );
+            return None;
+        }
+
+        if self
+            .ui
+            .button(cx, ids!(settings_greeting_toggle))
+            .clicked(actions)
+        {
+            let next = !self.persistent_state.settings.show_greeting;
+            self.persistent_state.settings.show_greeting = next;
+            self.save_settings_with_status(
+                cx,
+                if next {
+                    "Time-of-day greeting shown on Account."
+                } else {
+                    "Time-of-day greeting hidden on Account."
+                },
+            );
+            return None;
+        }
+
+        if self
+            .ui
+            .button(cx, ids!(settings_share_price_toggle))
+            .clicked(actions)
+        {
+            let next = !self.persistent_state.settings.include_price_in_share;
+            self.persistent_state.settings.include_price_in_share = next;
+            self.save_settings_with_status(
+                cx,
+                if next {
+                    "Product prices will be included when sharing."
+                } else {
+                    "Share links will omit product prices."
+                },
+            );
+            return None;
+        }
+
+        if self
+            .ui
+            .button(cx, ids!(settings_clear_cache_button))
+            .clicked(actions)
+        {
+            let (removed, freed) = self
+                .image_loader
+                .as_ref()
+                .map_or((0, 0), images::ImageLoader::clear_cache);
+            self.loaded_image_urls.clear();
+            self.image_targets.clear();
+            self.render_settings(cx);
+            self.ui.label(cx, ids!(settings_status)).set_text(
+                cx,
+                &format!(
+                    "Cleared {removed} cached image{} ({}).",
+                    if removed == 1 { "" } else { "s" },
+                    format_bytes(freed),
+                ),
+            );
+            return None;
+        }
+
+        if self
+            .ui
+            .button(cx, ids!(settings_clear_bag_button))
+            .clicked(actions)
+        {
+            self.persistent_state.cart.items.clear();
+            self.persist_state();
+            self.render_bag(cx);
+            self.render_settings(cx);
+            self.ui
+                .label(cx, ids!(settings_status))
+                .set_text(cx, "Shopping bag cleared.");
+            return None;
+        }
+
+        if self
+            .ui
+            .button(cx, ids!(settings_clear_wishlist_button))
+            .clicked(actions)
+        {
+            self.persistent_state.wishlist.items.clear();
+            self.persist_state();
+            self.render_wishlist(cx);
+            self.render_settings(cx);
+            self.ui
+                .label(cx, ids!(settings_status))
+                .set_text(cx, "Saved wishlist cleared.");
+            return None;
+        }
+
+        if self
+            .ui
+            .button(cx, ids!(settings_reset_button))
+            .clicked(actions)
+        {
+            self.persistent_state.settings = AppSettings::default();
+            self.invalidate_catalogue_for_filter_change();
+            self.home_category_loaded = false;
+            self.home_category_tried_slugs.clear();
+            self.save_settings_with_status(cx, "All settings restored to defaults.");
+            return None;
+        }
+
+        if self
+            .ui
+            .button(cx, ids!(settings_privacy_button))
+            .clicked(actions)
+        {
+            return Some(routes::Route::Privacy);
+        }
+        if self
+            .ui
+            .button(cx, ids!(settings_terms_button))
+            .clicked(actions)
+        {
+            return Some(routes::Route::Terms);
+        }
+        if self
+            .ui
+            .button(cx, ids!(settings_back_button))
+            .clicked(actions)
+        {
+            if !self.navigate_back(cx) {
+                return Some(routes::Route::Account);
+            }
+            return None;
+        }
+        if self.ui.button(cx, ids!(legal_back_button)).clicked(actions) {
+            if !self.navigate_back(cx) {
+                return Some(routes::Route::Settings);
+            }
+            return None;
+        }
+        None
+    }
+}

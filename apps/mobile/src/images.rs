@@ -21,6 +21,7 @@ const WORKER_COUNT: usize = 4;
 const MEMORY_CACHE_BUDGET: usize = 64 * 1024 * 1024;
 const DISK_CACHE_BUDGET: u64 = 128 * 1024 * 1024;
 const MAX_IMAGE_BYTES: u64 = 16 * 1024 * 1024;
+pub const DISK_CACHE_LIMIT_BYTES: u64 = DISK_CACHE_BUDGET;
 
 #[derive(Debug)]
 pub struct ImageResult {
@@ -92,6 +93,11 @@ impl MemoryCache {
             }
         }
     }
+
+    fn clear(&mut self) {
+        self.entries.clear();
+        self.used_bytes = 0;
+    }
 }
 
 #[derive(Default)]
@@ -106,6 +112,7 @@ pub struct ImageLoader {
     next_worker: Arc<AtomicUsize>,
     state: Arc<Mutex<SharedState>>,
     results: mpsc::Sender<ImageResult>,
+    cache_dir: PathBuf,
 }
 
 impl ImageLoader {
@@ -121,11 +128,11 @@ impl ImageLoader {
         for worker_index in 0..WORKER_COUNT {
             let (request_tx, request_rx) = mpsc::channel();
             let results = result_tx.clone();
-            let cache_dir = cache_dir.clone();
+            let worker_cache_dir = cache_dir.clone();
             let state = Arc::clone(&state);
             thread::Builder::new()
                 .name(format!("fsociety-image-{worker_index}"))
-                .spawn(move || worker(request_rx, results, cache_dir, state))
+                .spawn(move || worker(request_rx, results, worker_cache_dir, state))
                 .expect("image worker thread creation failed");
             workers.push(request_tx);
         }
@@ -135,9 +142,58 @@ impl ImageLoader {
                 next_worker: Arc::new(AtomicUsize::new(0)),
                 state,
                 results: result_tx,
+                cache_dir,
             },
             result_rx,
         )
+    }
+
+    pub fn cache_stats(&self) -> (usize, u64) {
+        let Ok(entries) = fs::read_dir(&self.cache_dir) else {
+            return (0, 0);
+        };
+        let mut count = 0usize;
+        let mut bytes = 0u64;
+        for entry in entries.flatten() {
+            let path = entry.path();
+            if path
+                .extension()
+                .is_some_and(|extension| extension == "image")
+            {
+                if let Ok(meta) = entry.metadata() {
+                    count = count.saturating_add(1);
+                    bytes = bytes.saturating_add(meta.len());
+                }
+            }
+        }
+        (count, bytes)
+    }
+
+    pub fn clear_cache(&self) -> (usize, u64) {
+        if let Ok(mut state) = self.state.lock() {
+            if let Some(cache) = state.memory.as_mut() {
+                cache.clear();
+            }
+        }
+        let Ok(entries) = fs::read_dir(&self.cache_dir) else {
+            return (0, 0);
+        };
+        let mut removed = 0usize;
+        let mut freed = 0u64;
+        for entry in entries.flatten() {
+            let path = entry.path();
+            if path
+                .extension()
+                .is_some_and(|extension| extension == "image")
+            {
+                let size = entry.metadata().map_or(0, |meta| meta.len());
+                if fs::remove_file(path).is_ok() {
+                    removed = removed.saturating_add(1);
+                    freed = freed.saturating_add(size);
+                }
+            }
+        }
+        (removed, freed)
     }
 
     /// Queue a URL once even when several cards request the same image. Cached

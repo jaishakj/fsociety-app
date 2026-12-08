@@ -8,8 +8,36 @@ use std::sync::OnceLock;
 
 pub(in crate::app) const CATALOGUE_PAGE_SIZE: u32 = 8;
 pub(in crate::app) const CATALOGUE_CAPACITY: usize = 64;
+pub(in crate::app) const HOME_CATEGORY_STRIP_SLOTS: usize = 10;
 const HOME_POOL_PAGE_SIZE: u32 = 20;
 const PREFETCH_DISTANCE: f64 = 960.0;
+
+pub(in crate::app) fn choose_home_category_index(
+    categories: &[fsociety_api::Category],
+    excluded_slugs: &[String],
+    last_slug: Option<&str>,
+    seed: u64,
+) -> Option<usize> {
+    let mut fresh = Vec::new();
+    let mut untried = Vec::new();
+    for (index, category) in categories.iter().enumerate() {
+        if excluded_slugs.iter().any(|slug| slug == &category.slug) {
+            continue;
+        }
+        untried.push(index);
+        if last_slug != Some(category.slug.as_str()) {
+            fresh.push(index);
+        }
+    }
+    let pool = if !fresh.is_empty() {
+        &fresh
+    } else if !untried.is_empty() {
+        &untried
+    } else {
+        return None;
+    };
+    Some(pool[(seed as usize) % pool.len()])
+}
 
 pub(in crate::app) fn shuffle_with_seed<T>(items: &mut [T], mut state: u64) {
     if items.len() <= 1 {
@@ -107,6 +135,18 @@ pub(in crate::app) fn home_dress_card_paths() -> &'static [ProductCardPaths] {
     CARDS.get_or_init(|| build_card_paths("home_dress_card", 4))
 }
 
+pub(in crate::app) fn home_strip_card_paths() -> &'static [(Vec<LiveId>, Vec<LiveId>)] {
+    static CARDS: OnceLock<Vec<(Vec<LiveId>, Vec<LiveId>)>> = OnceLock::new();
+    CARDS.get_or_init(|| {
+        (0..HOME_CATEGORY_STRIP_SLOTS)
+            .map(|index| {
+                let parent = format!("home_strip_card_{index}");
+                (path(&parent), child_path(&parent, "strip_image"))
+            })
+            .collect()
+    })
+}
+
 pub(in crate::app) fn related_product_card_paths() -> &'static [ProductCardPaths] {
     static CARDS: OnceLock<Vec<ProductCardPaths>> = OnceLock::new();
     CARDS.get_or_init(|| build_card_paths("related_product_card", 2))
@@ -142,6 +182,24 @@ impl App {
         }
 
         if matches!(&self.route, Some(routes::Route::Home)) {
+            let strip_rect = self
+                .ui
+                .view(cx, ids!(home_category_strip_scroll))
+                .area()
+                .rect(cx);
+            if strip_rect.contains(release.abs_start) && strip_rect.contains(release.abs_end) {
+                for (index, (card_id, _)) in home_strip_card_paths()
+                    .iter()
+                    .take(self.home_category_items.len())
+                    .enumerate()
+                {
+                    if release.is_tap_in(self.ui.widget(cx, card_id).area().rect(cx)) {
+                        return Some(routes::Route::Product(
+                            self.home_category_items[index].slug.clone(),
+                        ));
+                    }
+                }
+            }
             if let Some(index) = tapped_card_index(
                 self,
                 cx,
@@ -211,13 +269,20 @@ impl App {
                 continue;
             };
             self.ui.label(cx, &card.name).set_text(cx, &product.name);
-            let stock = stock_summary(product.stock);
+            let show_badges = self.persistent_state.settings.show_stock_badges;
+            let meta_text = if show_badges {
+                format!(
+                    "{}  ·  {}",
+                    product.category.name,
+                    stock_summary(product.stock)
+                )
+            } else {
+                product.category.name.clone()
+            };
             self.ui
                 .label(cx, &card.price)
                 .set_text(cx, &format!("{} {}", product.currency, product.price));
-            self.ui
-                .label(cx, &card.meta)
-                .set_text(cx, &format!("{}  ·  {stock}", product.category.name));
+            self.ui.label(cx, &card.meta).set_text(cx, &meta_text);
             let image_url = product
                 .images
                 .iter()
@@ -258,14 +323,16 @@ impl App {
             self.ui
                 .label(cx, &card.price)
                 .set_text(cx, &format!("{} {}", product.currency, product.price));
-            self.ui.label(cx, &card.meta).set_text(
-                cx,
-                &format!(
+            let meta_text = if self.persistent_state.settings.show_stock_badges {
+                format!(
                     "{}  ·  {}",
                     product.category.name,
                     stock_summary(product.stock)
-                ),
-            );
+                )
+            } else {
+                product.category.name.clone()
+            };
+            self.ui.label(cx, &card.meta).set_text(cx, &meta_text);
             let image_url = product
                 .images
                 .iter()
@@ -336,6 +403,136 @@ impl App {
         }
     }
 
+    pub(in crate::app) fn render_home_category_products(&mut self, cx: &mut Cx) {
+        let title = self
+            .home_category_name
+            .as_deref()
+            .unwrap_or("Featured Category")
+            .to_owned();
+        let subtitle = if let Some(name) = self.home_category_name.as_deref() {
+            if self.home_category_loaded && self.home_category_items.is_empty() {
+                format!("No pieces found in {name} right now.")
+            } else if self.home_category_items.is_empty() {
+                format!("Loading {name} pieces…")
+            } else {
+                format!("Swipe through {name} · tap any piece to open")
+            }
+        } else {
+            "Swipe through today's category edit".to_owned()
+        };
+        self.ui
+            .label(cx, ids!(home_category_title))
+            .set_text(cx, &title);
+        self.ui
+            .label(cx, ids!(home_category_subtitle))
+            .set_text(cx, &subtitle);
+
+        for (index, (card_id, image_id)) in home_strip_card_paths().iter().enumerate() {
+            let product = self.home_category_items.get(index);
+            self.ui
+                .widget(cx, card_id)
+                .set_visible(cx, product.is_some());
+            let Some(product) = product else {
+                continue;
+            };
+            let image_url = product
+                .images
+                .iter()
+                .min_by_key(|image| image.position)
+                .map(|image| image.url.clone());
+            if let Some(image_url) = image_url {
+                self.queue_image(cx, image_id, &image_url);
+            }
+        }
+    }
+
+    pub(in crate::app) fn request_home_category_products(&mut self, cx: &mut Cx) {
+        if self.home_category_loaded
+            || self.home_category_loading_slug.is_some()
+            || self.catalogue_categories.is_empty()
+        {
+            return;
+        }
+        let seed = self.ensure_launch_seed();
+        let index = if !self.persistent_state.settings.rotate_home_category {
+            self.catalogue_categories
+                .iter()
+                .position(|category| category.slug.eq_ignore_ascii_case("dress"))
+                .filter(|idx| {
+                    !self
+                        .home_category_tried_slugs
+                        .iter()
+                        .any(|slug| slug == &self.catalogue_categories[*idx].slug)
+                })
+                .or_else(|| {
+                    choose_home_category_index(
+                        &self.catalogue_categories,
+                        &self.home_category_tried_slugs,
+                        None,
+                        seed,
+                    )
+                })
+        } else {
+            let last_slug = self.persistent_state.last_home_category.as_deref();
+            choose_home_category_index(
+                &self.catalogue_categories,
+                &self.home_category_tried_slugs,
+                last_slug,
+                seed,
+            )
+        };
+        let Some(index) = index else {
+            self.home_category_loaded = true;
+            self.render_home_category_products(cx);
+            return;
+        };
+        let category = self.catalogue_categories[index].clone();
+        self.home_category_slug = Some(category.slug.clone());
+        self.home_category_name = Some(category.name);
+        self.home_category_loading_slug = Some(category.slug.clone());
+        self.home_category_tried_slugs.push(category.slug.clone());
+        self.home_category_items.clear();
+        self.ui
+            .widget(cx, ids!(home_category_strip_scroll))
+            .set_scroll_pos(cx, Default::default());
+        self.render_home_category_products(cx);
+
+        let sort_param = self
+            .persistent_state
+            .settings
+            .default_sort
+            .as_api_param()
+            .to_owned();
+        if let Some(worker) = self.data.as_ref() {
+            if let Err(error) = worker.products(fsociety_api::ProductFilters {
+                page: Some(1),
+                page_size: Some(HOME_CATEGORY_STRIP_SLOTS as u32),
+                category: Some(category.slug),
+                sort: Some(sort_param),
+                ..Default::default()
+            }) {
+                self.home_category_loading_slug = None;
+                self.home_category_loaded = true;
+                self.ui
+                    .label(cx, ids!(home_category_subtitle))
+                    .set_text(cx, &format!("Category spotlight unavailable: {error}"));
+            }
+        }
+    }
+
+    pub(in crate::app) fn is_home_category_request(
+        &self,
+        filters: &fsociety_api::ProductFilters,
+    ) -> bool {
+        self.home_category_loading_slug.is_some()
+            && filters.page == Some(1)
+            && filters.page_size == Some(HOME_CATEGORY_STRIP_SLOTS as u32)
+            && filters.category.as_deref() == self.home_category_loading_slug.as_deref()
+            && filters.q.is_none()
+            && filters.sort.as_deref()
+                == Some(self.persistent_state.settings.default_sort.as_api_param())
+    }
+
     pub(in crate::app) fn is_home_dress_request(
         &self,
         filters: &fsociety_api::ProductFilters,
@@ -400,13 +597,19 @@ impl App {
             .widget(cx, ids!(catalogue_page_label))
             .set_visible(cx, true);
 
+        let sort_param = self
+            .persistent_state
+            .settings
+            .default_sort
+            .as_api_param()
+            .to_owned();
         if let Some(worker) = self.data.as_ref() {
             if let Err(error) = worker.products(fsociety_api::ProductFilters {
                 page: Some(page.max(1)),
                 page_size: Some(CATALOGUE_PAGE_SIZE),
                 category: self.selected_category.clone(),
                 q: search_query,
-                sort: Some("newest".to_owned()),
+                sort: Some(sort_param),
                 ..Default::default()
             }) {
                 self.catalogue_loading_page = None;
@@ -437,7 +640,8 @@ impl App {
             && filters.page_size == Some(CATALOGUE_PAGE_SIZE)
             && filters.category.as_deref() == self.selected_category.as_deref()
             && filters.q.as_deref() == active_query.as_deref()
-            && filters.sort.as_deref() == Some("newest")
+            && filters.sort.as_deref()
+                == Some(self.persistent_state.settings.default_sort.as_api_param())
     }
 
     pub(in crate::app) fn maybe_load_more_products(&mut self, cx: &mut Cx) {

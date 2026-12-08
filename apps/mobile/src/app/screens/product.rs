@@ -105,8 +105,10 @@ impl App {
         );
         let stock_text = if available_stock == 0 {
             "SOLD OUT".to_owned()
-        } else {
+        } else if self.persistent_state.settings.show_stock_badges {
             format!("IN STOCK  ·  {available_stock} AVAILABLE")
+        } else {
+            "IN STOCK".to_owned()
         };
         self.ui
             .label(cx, ids!(product_stock_label))
