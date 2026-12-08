@@ -21,15 +21,26 @@ fn toggle_text(label: &str, enabled: bool) -> String {
     format!("{label}: {}", if enabled { "ON" } else { "OFF" })
 }
 
+fn to_api_size(size: &ProductSize) -> fsociety_api::ProductSize {
+    match size {
+        ProductSize::Xs => fsociety_api::ProductSize::Xs,
+        ProductSize::S => fsociety_api::ProductSize::S,
+        ProductSize::M => fsociety_api::ProductSize::M,
+        ProductSize::L => fsociety_api::ProductSize::L,
+        ProductSize::Xl => fsociety_api::ProductSize::Xl,
+        ProductSize::Xxl => fsociety_api::ProductSize::Xxl,
+    }
+}
+
 impl App {
     pub(in crate::app) fn default_size_for_product(
         &self,
         product: &fsociety_api::Product,
-    ) -> Option<ProductSize> {
-        let preferred = self.persistent_state.settings.default_size.as_ref()?;
+    ) -> Option<fsociety_api::ProductSize> {
+        let preferred = to_api_size(self.persistent_state.settings.default_size.as_ref()?);
         let valid_sizes =
             product_sizes_for_category(&product.category.slug, &product.category.name);
-        valid_sizes.iter().find(|size| *size == preferred).cloned()
+        valid_sizes.contains(&preferred).then_some(preferred)
     }
 
     pub(in crate::app) fn render_settings(&mut self, cx: &mut Cx) {
