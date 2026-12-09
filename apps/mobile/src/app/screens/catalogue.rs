@@ -758,8 +758,7 @@ impl App {
     }
 
     pub(in crate::app) fn maybe_load_more_products(&mut self, cx: &mut Cx) {
-        let fetched_up_to =
-            (self.catalogue_page as u64).saturating_mul(CATALOGUE_PAGE_SIZE as u64);
+        let fetched_up_to = (self.catalogue_page as u64).saturating_mul(CATALOGUE_PAGE_SIZE as u64);
         if !matches!(&self.route, Some(routes::Route::Shop))
             || self.catalogue_loading_page.is_some()
             || self.catalogue_retry_page.is_some()

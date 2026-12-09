@@ -83,10 +83,7 @@ impl App {
             ),
             (
                 ids!(settings_restock_toggle),
-                toggle_text(
-                    "Saved Stock & Restock Notes",
-                    settings.restock_watch_alerts,
-                ),
+                toggle_text("Saved Stock & Restock Notes", settings.restock_watch_alerts),
                 settings.restock_watch_alerts,
             ),
             (
