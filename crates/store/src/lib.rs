@@ -454,7 +454,9 @@ mod tests {
     #[test]
     fn recent_history_deduplicates_and_caps_entries() {
         let mut state = PersistentState::default();
-        for query in ["dress", "saree", "tops", "skirts", "Dress", "denim", "linen"] {
+        for query in [
+            "dress", "saree", "tops", "skirts", "Dress", "denim", "linen",
+        ] {
             state.push_recent_search(query);
         }
         assert_eq!(

@@ -109,11 +109,7 @@ impl MatchEvent for App {
                 self.request_catalogue_page(cx, 1);
             }
         }
-        if self
-            .ui
-            .button(cx, ids!(shop_stock_chip))
-            .clicked(actions)
-        {
+        if self.ui.button(cx, ids!(shop_stock_chip)).clicked(actions) {
             let next = !self.persistent_state.settings.hide_out_of_stock;
             self.persistent_state.settings.hide_out_of_stock = next;
             self.persist_state();
@@ -312,10 +308,7 @@ impl MatchEvent for App {
         {
             Some(routes::Route::Shop)
         } else if self.ui.button(cx, ids!(bag_button)).clicked(actions)
-            || self
-                .ui
-                .button(cx, ids!(account_bag_chip))
-                .clicked(actions)
+            || self.ui.button(cx, ids!(account_bag_chip)).clicked(actions)
         {
             Some(routes::Route::Checkout)
         } else if self

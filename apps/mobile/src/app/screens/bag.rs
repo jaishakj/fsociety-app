@@ -167,9 +167,7 @@ impl App {
             self.ui
                 .label(cx, ids!(bag_intro))
                 .set_text(cx, "Add a piece from the collection to review your saved bag. No payment is taken in the app yet.");
-            self.ui
-                .label(cx, ids!(bag_shipping_hint))
-                .set_text(cx, "");
+            self.ui.label(cx, ids!(bag_shipping_hint)).set_text(cx, "");
             self.ui
                 .label(cx, ids!(bag_subtotal_label))
                 .set_text(cx, "BAG SUBTOTAL");
@@ -208,10 +206,7 @@ impl App {
                 .unwrap_or_default();
             self.ui.label(cx, details).set_text(
                 cx,
-                &format!(
-                    "{}\n{} {}{}",
-                    item.name, item.currency, item.price, size
-                ),
+                &format!("{}\n{} {}{}", item.name, item.currency, item.price, size),
             );
             self.ui
                 .label(cx, qty_ids[index])
@@ -280,10 +275,14 @@ impl App {
         delta: i32,
     ) {
         let Some((item_id, next_qty)) =
-            self.persistent_state.cart.items.get(slot_index).map(|item| {
-                let updated = (item.quantity as i32 + delta).clamp(1, 99) as u32;
-                (item.id.clone(), updated)
-            })
+            self.persistent_state
+                .cart
+                .items
+                .get(slot_index)
+                .map(|item| {
+                    let updated = (item.quantity as i32 + delta).clamp(1, 99) as u32;
+                    (item.id.clone(), updated)
+                })
         else {
             return;
         };
