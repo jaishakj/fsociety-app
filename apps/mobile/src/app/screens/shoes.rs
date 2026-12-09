@@ -124,7 +124,9 @@ impl App {
         let drop_count = visible_items.len().saturating_sub(1).min(SHOES_DROP_SLOTS);
         for (index, card) in drop_paths.iter().take(drop_count).enumerate() {
             if release.is_tap_in(self.ui.widget(cx, &card.card).area().rect(cx)) {
-                return Some(routes::Route::Product(visible_items[index + 1].slug.clone()));
+                return Some(routes::Route::Product(
+                    visible_items[index + 1].slug.clone(),
+                ));
             }
         }
         if let Some(index) = tapped_card_index(
@@ -357,6 +359,30 @@ impl App {
             cx,
             is_shoes_route && self.shoes_error.is_some() && self.shoes_items.is_empty(),
         );
+        let show_empty_card =
+            is_shoes_route && !self.shoes_loading && self.shoes_error.is_none() && total == 0;
+        self.ui
+            .view(cx, ids!(shoes_empty_card))
+            .set_visible(cx, show_empty_card);
+        if show_empty_card {
+            let (empty_title, empty_body) = if self.shoes_items.is_empty() {
+                (
+                    "VAULT AWAITING NEXT DROP",
+                    "Pairs published to Foot Wears on the live store appear here automatically.",
+                )
+            } else {
+                (
+                    "NO IN-STOCK PAIRS MATCH FILTER",
+                    "Switch to ALL above to browse archived and sold-out footwear silhouettes.",
+                )
+            };
+            self.ui
+                .label(cx, ids!(shoes_empty_title))
+                .set_text(cx, empty_title);
+            self.ui
+                .label(cx, ids!(shoes_empty_body))
+                .set_text(cx, empty_body);
+        }
 
         let status = if let Some(error) = self.shoes_error.as_deref() {
             format!("Footwear drops unavailable: {error}")

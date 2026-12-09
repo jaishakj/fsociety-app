@@ -243,10 +243,21 @@ impl MatchEvent for App {
             .ui
             .button(cx, ids!(shoes_retry_button))
             .clicked(actions)
+            || self
+                .ui
+                .button(cx, ids!(shoes_empty_refresh_button))
+                .clicked(actions)
         {
             self.shoes_error = None;
             self.shoes_loaded = false;
             self.request_shoes_products(cx);
+        }
+        if self
+            .ui
+            .button(cx, ids!(shoes_empty_browse_button))
+            .clicked(actions)
+        {
+            self.select_tab(cx, routes::Tab::Shop);
         }
         use super::shoes::ShoesFilterMode;
         for (button_id, mode) in [

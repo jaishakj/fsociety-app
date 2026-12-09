@@ -364,7 +364,7 @@ script_mod! {
         spacing: 10
         draw_bg +: {
             color: theme_kicks_surface
-            border_color: theme_kicks_volt_border
+            border_color: theme_glass_border_soft
             border_size: 1.0
             border_radius: 26.0
             pixel: fn() {
@@ -385,13 +385,12 @@ script_mod! {
                 let uv = self.pos
                 let depth = max(-sdf.shape, 0.0)
                 let top_sheen = (1.0 - smoothstep(0.0, 0.45, uv.y)) * 0.065
-                let rim_sheen = smoothstep(2.0, 0.0, depth) * (1.0 - smoothstep(0.0, 0.55, uv.y)) * 0.18
+                let rim_sheen = smoothstep(2.0, 0.0, depth) * (1.0 - smoothstep(0.0, 0.55, uv.y)) * 0.16
                 var col = self.color.rgb + vec3(top_sheen, top_sheen, top_sheen + 0.008)
-                col = mix(col, vec3(0.95, 0.98, 1.0), clamp(rim_sheen, 0.0, 0.40))
+                col = mix(col, vec3(0.95, 0.98, 1.0), clamp(rim_sheen, 0.0, 0.36))
                 let clamped = clamp(col, vec3(0.0, 0.0, 0.0), vec3(1.0, 1.0, 1.0))
-                sdf.fill_keep(vec4(clamped, 0.92))
-                let stroke_col = mix(self.border_color.rgb, vec3(0.55, 0.36, 0.96), clamp(uv.x, 0.0, 1.0))
-                sdf.stroke(vec4(stroke_col, 0.55), self.border_size)
+                sdf.fill_keep(vec4(clamped, 0.94))
+                sdf.stroke(vec4(self.border_color.rgb, 0.20), self.border_size)
                 return sdf.result
             }
         }
@@ -421,10 +420,10 @@ script_mod! {
         padding: Inset{left: 10 right: 10}
         draw_bg +: {
             color: theme_kicks_well
-            border_color: theme_kicks_violet_border
+            border_color: theme_glass_border_soft
             border_radius: 20.0
-            glass_rim_strength: 0.30
-            glass_dome_strength: 0.08
+            glass_rim_strength: 0.26
+            glass_dome_strength: 0.07
         }
         draw_text +: {
             color: theme_paper
@@ -437,7 +436,7 @@ script_mod! {
                     ease: OutQuad
                     from: {all: Forward {duration: 0.14}}
                     apply: {
-                        draw_bg: {color: theme_kicks_well border_color: theme_kicks_violet_border}
+                        draw_bg: {color: theme_kicks_well border_color: theme_glass_border_soft}
                         draw_text: {color: theme_paper}
                     }
                 }
@@ -1385,7 +1384,7 @@ script_mod! {
                             height: Fit
                             new_batch: true
                             flow: Down
-                            spacing: 16
+                            spacing: 12
 
                             View{
                                 width: Fill
@@ -1593,6 +1592,33 @@ script_mod! {
                                 text: "RETRY FOOTWEAR VAULT"
                                 width: Fill
                                 height: 42
+                            }
+                            shoes_empty_card := KicksGlassPanel{
+                                visible: false
+                                flow: Down
+                                spacing: 10
+                                padding: Inset{top: 18 bottom: 18 left: 16 right: 16}
+                                draw_bg.border_radius: 18.0
+                                BodyLabel{text: "FOOTWEAR ARCHIVE" width: Fit draw_text.color: theme_kicks_mint draw_text.text_style.font_size: 10}
+                                shoes_empty_title := BodyLabel{text: "VAULT AWAITING NEXT DROP" draw_text.color: theme_paper draw_text.text_style.font_size: 18}
+                                shoes_empty_body := BodyLabel{text: "Footwear releases added to Foot Wears appear here automatically." draw_text.color: theme_steel draw_text.text_style.font_size: 12}
+                                View{
+                                    width: Fill
+                                    height: Fit
+                                    flow: Right
+                                    spacing: 8
+                                    shoes_empty_browse_button := KicksGlassButton{
+                                        text: "BROWSE ALL COLLECTIONS →"
+                                        width: Fill
+                                        height: 40
+                                    }
+                                    shoes_empty_refresh_button := KicksGlassChip{
+                                        text: "REFRESH ↻"
+                                        width: Fit
+                                        height: 40
+                                        padding: Inset{left: 14 right: 14}
+                                    }
+                                }
                             }
 
                             shoes_loading_skeleton := View{

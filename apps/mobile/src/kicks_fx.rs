@@ -111,10 +111,10 @@ script_mod! {
             // Subtle top specular dome + obsidian chrome hairline border.
             let top_dome = (1.0 - smoothstep(0.0, 0.38, uv.y)) * 0.05
             col = col + vec3(top_dome, top_dome, top_dome)
-            let rim = mix(self.violet_color.xyz, self.volt_color.xyz, clamp(uv.x * 0.7 + p.y * 0.3, 0.0, 1.0))
+            let rim = mix(vec3(0.95, 0.96, 0.98), self.violet_color.xyz, clamp(p.y + 0.5, 0.0, 1.0))
             let final_col = clamp(col, vec3(0.0, 0.0, 0.0), vec3(1.0, 1.0, 1.0))
             sdf.fill_keep(vec4(final_col, 0.96))
-            sdf.stroke(vec4(rim, 0.42), 1.05)
+            sdf.stroke(vec4(rim, 0.20), 1.0)
             return sdf.result
         }
     }
