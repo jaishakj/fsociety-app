@@ -26,6 +26,8 @@ impl MatchEvent for App {
         self.render_category_buttons(cx);
         self.render_bag(cx);
         self.render_wishlist(cx);
+        self.render_recently_viewed(cx);
+        self.render_recent_searches(cx);
         self.set_search_panel_open(cx, false);
         if let Some(worker) = self.data.as_ref() {
             let _ = worker.categories();
@@ -48,6 +50,13 @@ impl MatchEvent for App {
             .button(cx, ids!(catalogue_retry_button))
             .clicked(actions)
         {
+            if let Some(worker) = self
+                .data
+                .as_ref()
+                .filter(|_| self.catalogue_categories.is_empty())
+            {
+                let _ = worker.categories();
+            }
             if let Some(page) = self.catalogue_retry_page {
                 self.request_catalogue_page(cx, page);
             }
@@ -82,6 +91,62 @@ impl MatchEvent for App {
             });
             self.render_category_buttons(cx);
             self.request_catalogue_page(cx, 1);
+        }
+
+        for (button_id, pref) in [
+            (
+                ids!(shop_sort_newest),
+                fsociety_store::SortPreference::Newest,
+            ),
+            (
+                ids!(shop_sort_price_asc),
+                fsociety_store::SortPreference::PriceAsc,
+            ),
+            (
+                ids!(shop_sort_price_desc),
+                fsociety_store::SortPreference::PriceDesc,
+            ),
+        ] {
+            if self.ui.button(cx, button_id).clicked(actions)
+                && self.persistent_state.settings.default_sort != pref
+            {
+                self.persistent_state.settings.default_sort = pref;
+                self.persist_state();
+                self.render_shop_sort_controls(cx);
+                self.request_catalogue_page(cx, 1);
+            }
+        }
+        if self.ui.button(cx, ids!(shop_stock_chip)).clicked(actions) {
+            let next = !self.persistent_state.settings.hide_out_of_stock;
+            self.persistent_state.settings.hide_out_of_stock = next;
+            self.persist_state();
+            self.render_shop_sort_controls(cx);
+            self.request_catalogue_page(cx, 1);
+        }
+        if self
+            .ui
+            .button(cx, ids!(shop_clear_search_button))
+            .clicked(actions)
+        {
+            self.search_query.clear();
+            self.ui.text_input(cx, ids!(search_input)).set_text(cx, "");
+            self.render_shop_sort_controls(cx);
+            self.request_catalogue_page(cx, 1);
+        }
+
+        for (button_id, difficulty) in [
+            (ids!(reality_diff_all), None),
+            (ids!(reality_diff_beginner), Some("beginner")),
+            (ids!(reality_diff_intermediate), Some("intermediate")),
+            (ids!(reality_diff_advanced), Some("advanced")),
+        ] {
+            if self.ui.button(cx, button_id).clicked(actions)
+                && self.active_concept_difficulty.as_deref() != difficulty
+            {
+                self.active_concept_difficulty = difficulty.map(str::to_owned);
+                self.render_concept_difficulty_chips(cx);
+                self.request_concept_page(cx, 1);
+            }
         }
 
         if self
@@ -161,6 +226,8 @@ impl MatchEvent for App {
             Some(routes::Tab::Home)
         } else if self.ui.button(cx, ids!(shop_button)).clicked(actions) {
             Some(routes::Tab::Shop)
+        } else if self.ui.button(cx, ids!(shoes_button)).clicked(actions) {
+            Some(routes::Tab::Shoes)
         } else if self.ui.button(cx, ids!(reality_button)).clicked(actions) {
             Some(routes::Tab::Reality)
         } else if self.ui.button(cx, ids!(account_button)).clicked(actions) {
@@ -170,6 +237,40 @@ impl MatchEvent for App {
         };
         if let Some(tab) = selected_tab {
             self.select_tab(cx, tab);
+        }
+
+        if self
+            .ui
+            .button(cx, ids!(shoes_retry_button))
+            .clicked(actions)
+            || self
+                .ui
+                .button(cx, ids!(shoes_empty_refresh_button))
+                .clicked(actions)
+        {
+            self.shoes_error = None;
+            self.shoes_loaded = false;
+            self.request_shoes_products(cx);
+        }
+        if self
+            .ui
+            .button(cx, ids!(shoes_empty_browse_button))
+            .clicked(actions)
+        {
+            self.select_tab(cx, routes::Tab::Shop);
+        }
+        use super::shoes::ShoesFilterMode;
+        for (button_id, mode) in [
+            (ids!(shoes_filter_all), ShoesFilterMode::All),
+            (ids!(shoes_filter_low), ShoesFilterMode::PriceAsc),
+            (ids!(shoes_filter_high), ShoesFilterMode::PriceDesc),
+            (ids!(shoes_filter_stock), ShoesFilterMode::InStockOnly),
+        ] {
+            let clicked = self.ui.button(cx, button_id).clicked(actions);
+            if clicked && self.shoes_filter_mode != mode {
+                self.shoes_filter_mode = mode;
+                self.render_shoes(cx);
+            }
         }
 
         let selected_catalogue_product = super::catalogue::catalogue_card_paths()
@@ -214,6 +315,29 @@ impl MatchEvent for App {
         {
             self.clear_and_close_search(cx);
         }
+        let clicked_recent = [
+            ids!(search_recent_0),
+            ids!(search_recent_1),
+            ids!(search_recent_2),
+            ids!(search_recent_3),
+            ids!(search_recent_4),
+        ]
+        .iter()
+        .position(|chip_id| self.ui.button(cx, *chip_id).clicked(actions));
+        if let Some(query) = clicked_recent
+            .and_then(|index| self.persistent_state.recent_searches.get(index).cloned())
+        {
+            self.submit_catalogue_search(cx, &query);
+        }
+        if self
+            .ui
+            .button(cx, ids!(search_recent_clear))
+            .clicked(actions)
+        {
+            self.persistent_state.clear_recent_searches();
+            self.persist_state();
+            self.render_recent_searches(cx);
+        }
 
         let next_route = if self.ui.button(cx, ids!(shop_cta)).clicked(actions) {
             Some(routes::Route::Shop)
@@ -236,8 +360,16 @@ impl MatchEvent for App {
             .clicked(actions)
         {
             Some(routes::Route::Shop)
-        } else if self.ui.button(cx, ids!(bag_button)).clicked(actions) {
+        } else if self.ui.button(cx, ids!(bag_button)).clicked(actions)
+            || self.ui.button(cx, ids!(account_bag_chip)).clicked(actions)
+        {
             Some(routes::Route::Checkout)
+        } else if self
+            .ui
+            .button(cx, ids!(account_saved_chip))
+            .clicked(actions)
+        {
+            Some(routes::Route::Wishlist)
         } else if self
             .ui
             .button(cx, ids!(account_settings_button))
@@ -365,19 +497,18 @@ impl MatchEvent for App {
                 cx.share_text(&share_text);
             }
         }
-        if self
+        if (self
             .ui
             .button(cx, ids!(product_add_to_bag_button))
             .clicked(actions)
+            || self
+                .ui
+                .button(cx, ids!(product_sticky_add_button))
+                .clicked(actions))
+            && self.add_current_product_to_bag(cx)
+            && self.persistent_state.settings.auto_open_bag_on_add
         {
-            self.add_current_product_to_bag(cx);
-        }
-        if self
-            .ui
-            .button(cx, ids!(product_sticky_add_button))
-            .clicked(actions)
-        {
-            self.add_current_product_to_bag(cx);
+            self.navigate_to(cx, routes::Route::Checkout);
         }
         if self
             .ui
@@ -407,6 +538,30 @@ impl MatchEvent for App {
             .position(|button_id| self.ui.button(cx, button_id).clicked(actions))
         {
             self.remove_bag_item(cx, slot_index);
+        }
+        if let Some(slot_index) = super::bag::bag_minus_button_ids()
+            .iter()
+            .position(|button_id| self.ui.button(cx, button_id).clicked(actions))
+        {
+            self.step_bag_item_quantity(cx, slot_index, -1);
+        }
+        if let Some(slot_index) = super::bag::bag_plus_button_ids()
+            .iter()
+            .position(|button_id| self.ui.button(cx, button_id).clicked(actions))
+        {
+            self.step_bag_item_quantity(cx, slot_index, 1);
+        }
+        if let Some(slot_index) = super::bag::bag_save_button_ids()
+            .iter()
+            .position(|button_id| self.ui.button(cx, button_id).clicked(actions))
+        {
+            self.save_bag_item_for_later(cx, slot_index);
+        }
+        if let Some(slot_index) = super::bag::bag_open_button_ids()
+            .iter()
+            .position(|button_id| self.ui.button(cx, button_id).clicked(actions))
+        {
+            self.open_bag_item(cx, slot_index);
         }
         if let Some(slot_index) = super::wishlist::wishlist_open_button_ids()
             .iter()
@@ -563,10 +718,41 @@ impl MatchEvent for App {
         {
             self.update_reality_mascot_status(cx, count, dizzy);
         }
+
+        let mask_ok = self.ui.button(cx, ids!(kicks_boop_button)).clicked(actions);
+        if mask_ok {
+            let mascot = self.ui.widget(cx, ids!(kicks_mascot_image));
+            if let Some((count, dizzy)) = crate::mascot::trigger_boop(cx, &mascot) {
+                let stage = self.ui.widget(cx, ids!(kicks_stage_bg));
+                crate::kicks_fx::trigger_kicks_stage_pulse(cx, &stage);
+                self.update_kicks_mascot_status(cx, count, dizzy);
+            }
+        } else if let Some((count, dizzy)) =
+            crate::mascot::booped_action(&self.ui.widget(cx, ids!(kicks_mascot_image)), actions)
+        {
+            let stage = self.ui.widget(cx, ids!(kicks_stage_bg));
+            crate::kicks_fx::trigger_kicks_stage_pulse(cx, &stage);
+            self.update_kicks_mascot_status(cx, count, dizzy);
+        }
     }
 }
 
 impl App {
+    fn update_kicks_mascot_status(&self, cx: &mut Cx, count: u32, dizzy: bool) {
+        let message = if dizzy {
+            "Whoa — Kaiyo spun out! Catching her breath…"
+        } else {
+            match count % 4 {
+                1 => "Kaiyo locked onto the beat · Sole Glow +1!",
+                2 => "Fresh drop energy! Tap again for a shockwave.",
+                3 => "Headphones cranked · ready to Lace Up.",
+                _ => "Air-walk flex unlocked — keep browsing Kicks.",
+            }
+        };
+        self.ui
+            .label(cx, ids!(kicks_mascot_status))
+            .set_text(cx, message);
+    }
     fn update_hero_mascot_status(&self, cx: &mut Cx, count: u32, dizzy: bool) {
         let message = if dizzy {
             "Whoa — Hope is dizzy! Give it a second…"
@@ -592,11 +778,39 @@ impl App {
             .label(cx, ids!(reality_mascot_status))
             .set_text(cx, message);
     }
+    pub(in crate::app) fn render_recent_searches(&mut self, cx: &mut Cx) {
+        let recent = &self.persistent_state.recent_searches;
+        self.ui
+            .view(cx, ids!(search_recent_bar))
+            .set_visible(cx, !recent.is_empty());
+        for (index, chip_id) in [
+            ids!(search_recent_0),
+            ids!(search_recent_1),
+            ids!(search_recent_2),
+            ids!(search_recent_3),
+            ids!(search_recent_4),
+        ]
+        .iter()
+        .enumerate()
+        {
+            if let Some(query) = recent.get(index) {
+                let widget = self.ui.widget(cx, *chip_id);
+                widget.set_text(cx, query);
+                widget.set_visible(cx, true);
+            } else {
+                self.ui.widget(cx, *chip_id).set_visible(cx, false);
+            }
+        }
+    }
+
     fn set_search_panel_open(&mut self, cx: &mut Cx, open: bool) {
         self.search_open = open;
         self.ui.widget(cx, ids!(search_panel)).set_visible(cx, open);
         let search_button = self.ui.button(cx, ids!(search_button));
         search_button.set_open(cx, open);
+        if open {
+            self.render_recent_searches(cx);
+        }
         let input = self.ui.text_input(cx, ids!(search_input));
         if open {
             input.set_text(cx, &self.search_query);
@@ -609,6 +823,11 @@ impl App {
     fn submit_catalogue_search(&mut self, cx: &mut Cx, raw_query: &str) {
         let normalized = raw_query.trim().to_owned();
         self.search_query = normalized.clone();
+        if !normalized.is_empty() {
+            self.persistent_state.push_recent_search(&normalized);
+            self.persist_state();
+            self.render_recent_searches(cx);
+        }
         self.ui
             .text_input(cx, ids!(search_input))
             .set_text(cx, &normalized);

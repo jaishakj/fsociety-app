@@ -17,6 +17,8 @@ pub enum ProductSize {
 pub struct CartItem {
     pub id: String,
     pub product_id: String,
+    #[serde(default)]
+    pub slug: Option<String>,
     pub name: String,
     pub price: String,
     pub currency: String,
@@ -50,6 +52,7 @@ pub struct VariantAvailability {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct AddProduct<'a> {
     pub id: &'a str,
+    pub slug: Option<&'a str>,
     pub name: &'a str,
     pub price: &'a str,
     pub currency: &'a str,
@@ -103,10 +106,14 @@ impl Cart {
             .unwrap_or_else(|| product.id.to_owned());
         if let Some(item) = self.items.iter_mut().find(|item| item.id == line_id) {
             item.quantity += quantity;
+            if item.slug.is_none() {
+                item.slug = product.slug.map(str::to_owned);
+            }
         } else {
             self.items.push(CartItem {
                 id: line_id,
                 product_id: product.id.to_owned(),
+                slug: product.slug.map(str::to_owned),
                 name: product.name.to_owned(),
                 price: product.price.to_owned(),
                 currency: product.currency.to_owned(),
@@ -170,7 +177,7 @@ impl Wishlist {
         if self.items.iter().any(|current| current.id == item.id) {
             self.items.retain(|current| current.id != item.id);
         } else {
-            self.items.push(item);
+            self.items.insert(0, item);
         }
     }
 
@@ -222,6 +229,10 @@ pub struct AppSettings {
     pub reduced_motion: bool,
     pub show_greeting: bool,
     pub include_price_in_share: bool,
+    pub show_recently_viewed: bool,
+    pub auto_open_bag_on_add: bool,
+    pub show_style_milestones: bool,
+    pub restock_watch_alerts: bool,
 }
 
 impl Default for AppSettings {
@@ -237,6 +248,10 @@ impl Default for AppSettings {
             reduced_motion: false,
             show_greeting: true,
             include_price_in_share: true,
+            show_recently_viewed: true,
+            auto_open_bag_on_add: false,
+            show_style_milestones: true,
+            restock_watch_alerts: true,
         }
     }
 }
@@ -250,7 +265,68 @@ pub struct PersistentState {
     pub wishlist: Wishlist,
     pub search: SearchState,
     pub last_home_category: Option<String>,
+    pub recent_searches: Vec<String>,
+    pub recently_viewed: Vec<WishlistItem>,
+    pub explored_products: Vec<String>,
     pub settings: AppSettings,
+}
+
+const MAX_RECENT_SEARCHES: usize = 5;
+const MAX_RECENTLY_VIEWED: usize = 10;
+const MAX_EXPLORED_PRODUCTS: usize = 100;
+
+impl PersistentState {
+    pub fn push_explored_product(&mut self, product_id: &str) {
+        let trimmed = product_id.trim();
+        if trimmed.is_empty() {
+            return;
+        }
+        self.explored_products.retain(|id| id != trimmed);
+        self.explored_products.insert(0, trimmed.to_owned());
+        self.explored_products.truncate(MAX_EXPLORED_PRODUCTS);
+    }
+
+    pub fn style_milestone_tier(&self) -> (&'static str, usize, usize, usize) {
+        let explored = self.explored_products.len();
+        let saved = self.wishlist.items.len();
+        let bag = self.cart.total_count() as usize;
+        let score = explored + saved * 2 + bag * 2;
+        if score >= 25 {
+            ("Archivist", explored, score, 25)
+        } else if score >= 12 {
+            ("Insider", explored, score, 25)
+        } else if score >= 4 {
+            ("Curator", explored, score, 12)
+        } else {
+            ("First Look", explored, score, 4)
+        }
+    }
+
+    pub fn push_recent_search(&mut self, query: &str) {
+        let trimmed = query.trim();
+        if trimmed.is_empty() {
+            return;
+        }
+        self.recent_searches
+            .retain(|entry| !entry.eq_ignore_ascii_case(trimmed));
+        self.recent_searches.insert(0, trimmed.to_owned());
+        self.recent_searches.truncate(MAX_RECENT_SEARCHES);
+    }
+
+    pub fn clear_recent_searches(&mut self) {
+        self.recent_searches.clear();
+    }
+
+    pub fn push_recently_viewed(&mut self, item: WishlistItem) {
+        self.recently_viewed
+            .retain(|entry| entry.id != item.id && entry.slug != item.slug);
+        self.recently_viewed.insert(0, item);
+        self.recently_viewed.truncate(MAX_RECENTLY_VIEWED);
+    }
+
+    pub fn clear_recently_viewed(&mut self) {
+        self.recently_viewed.clear();
+    }
 }
 
 impl SearchState {
@@ -293,6 +369,7 @@ mod tests {
     fn product<'a>(variants: &'a [VariantAvailability]) -> AddProduct<'a> {
         AddProduct {
             id: "p1",
+            slug: Some("dress-p1"),
             name: "Dress",
             price: "4500.00",
             currency: "INR",
@@ -410,5 +487,67 @@ mod tests {
         assert!(settings.mascots_enabled);
         assert!(settings.ambient_fireflies);
         assert!(settings.rotate_home_category);
+        assert!(settings.show_recently_viewed);
+        assert!(!settings.auto_open_bag_on_add);
+        assert!(settings.show_style_milestones);
+        assert!(settings.restock_watch_alerts);
+    }
+
+    #[test]
+    fn wishlist_inserts_newest_saved_items_first_and_milestones_progress() {
+        let mut state = PersistentState::default();
+        assert_eq!(state.style_milestone_tier(), ("First Look", 0, 0, 4));
+        for idx in 0..14 {
+            state.wishlist.toggle(WishlistItem {
+                id: format!("id-{idx}"),
+                slug: format!("slug-{idx}"),
+                name: format!("Piece {idx}"),
+                price: "500".into(),
+                currency: "INR".into(),
+                image: None,
+                category_slug: "dress".into(),
+                category_name: "Dress".into(),
+            });
+            state.push_explored_product(&format!("id-{idx}"));
+        }
+        assert_eq!(state.wishlist.items[0].id, "id-13");
+        let (tier, explored, score, _) = state.style_milestone_tier();
+        assert_eq!(explored, 14);
+        assert_eq!(score, 42);
+        assert_eq!(tier, "Archivist");
+        let added = state.cart.add(product(&[]), 1, Some(ProductSize::M));
+        assert_eq!(added, Ok(()));
+        assert_eq!(state.cart.items[0].slug.as_deref(), Some("dress-p1"));
+    }
+
+    #[test]
+    fn recent_history_deduplicates_and_caps_entries() {
+        let mut state = PersistentState::default();
+        for query in [
+            "dress", "saree", "tops", "skirts", "Dress", "denim", "linen",
+        ] {
+            state.push_recent_search(query);
+        }
+        assert_eq!(
+            state.recent_searches,
+            vec!["linen", "denim", "Dress", "skirts", "tops"]
+        );
+        state.clear_recent_searches();
+        assert!(state.recent_searches.is_empty());
+
+        for idx in 0..12 {
+            state.push_recently_viewed(WishlistItem {
+                id: format!("p{idx}"),
+                slug: format!("slug-{idx}"),
+                name: format!("Item {idx}"),
+                price: "100".into(),
+                currency: "INR".into(),
+                image: None,
+                category_slug: "dress".into(),
+                category_name: "Dress".into(),
+            });
+        }
+        assert_eq!(state.recently_viewed.len(), 10);
+        assert_eq!(state.recently_viewed[0].id, "p11");
     }
 }

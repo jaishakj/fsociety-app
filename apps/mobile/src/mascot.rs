@@ -46,6 +46,8 @@ const REACTION_BLINK: usize = 0;
 const REACTION_SLEEPY: usize = 6;
 const REACTION_DIZZY: usize = 7;
 const BOOP_PAYOFFS: [usize; 6] = [1, 2, 8, 4, 5, 3];
+const KICKS_BLINK_SECS: f64 = 0.065;
+const KICKS_PAYOFFS: [usize; 6] = [4, 2, 1, 4, 2, 1];
 
 script_mod! {
     use mod.prelude.widgets_internal.*
@@ -54,12 +56,15 @@ script_mod! {
         ..mod.draw.DrawQuad
         atlas_tex: texture_2d(float)
         cell: vec2(1.0, 1.0)
+        prev_cell: vec2(1.0, 1.0)
+        cell_blend: 1.0
         anim_scale: vec2(1.0, 1.0)
         anim_offset: vec2(0.0, 0.0)
         anim_tilt: 0.0
         anim_bend: 0.0
         shadow_scale: 1.0
         glow_strength: 0.0
+        kicks_mode: 0.0
         accent_color: vec4(1.0, 0.24, 0.34, 1.0)
 
         pixel: fn() {
@@ -71,6 +76,11 @@ script_mod! {
             let sd = (sp - shadow_center) / vec2(0.22 * self.shadow_scale, 0.036 * self.shadow_scale)
             let shadow_a = (1.0 - smoothstep(0.20, 1.0, dot(sd, sd))) * (0.44 * clamp(self.shadow_scale, 0.4, 1.25))
             let shadow_p = vec4(0.0, 0.0, 0.0, shadow_a)
+
+            // Neon floor turntable halo for Kicks mode (stage canvas handles aerial arcs cleanly).
+            let floor_ring_d = length((sp - shadow_center) / vec2(0.32 * self.shadow_scale, 0.056 * self.shadow_scale))
+            let floor_ring_a = smoothstep(1.12, 0.92, floor_ring_d) * smoothstep(0.64, 0.88, floor_ring_d) * (0.42 + self.glow_strength * 0.56) * self.kicks_mode
+            let ring_p = vec4(self.accent_color.xyz * floor_ring_a, clamp(floor_ring_a, 0.0, 0.88))
 
             // Soft celebration glow behind the character during reactions.
             let gd = (sp - vec2(0.5, 0.48)) / vec2(0.36, 0.40)
@@ -87,13 +97,15 @@ script_mod! {
                 rot.x / max(self.anim_scale.x, 0.1),
                 rot.y / max(self.anim_scale.y, 0.1)
             )
-            // Keep 10% headroom inside the frame so squash/hop never clips ears or floating icons.
-            let local = unscaled / 0.90 + pivot
+            let frame_scale = mix(0.92, 0.965, self.kicks_mode)
+            let local = unscaled / frame_scale + pivot
             let height_factor = clamp((pivot.y - local.y) / pivot.y, 0.0, 1.0)
-            let curved_x = local.x - self.anim_bend * height_factor * height_factor
+            let depth_pinch = 1.0 - (local.y - 0.5) * self.anim_bend * 0.38 * self.kicks_mode
+            let curved_x = (local.x - 0.5) * depth_pinch + 0.5 - self.anim_bend * height_factor * height_factor
             let tile_uv = vec2(curved_x, local.y)
 
-            let bg_p = glow_p + shadow_p * (1.0 - glow_p.w)
+            let bg_base = glow_p + shadow_p * (1.0 - glow_p.w)
+            let bg_p = ring_p + bg_base * (1.0 - ring_p.w)
             if tile_uv.x < 0.0 || tile_uv.x > 1.0 || tile_uv.y < 0.0 || tile_uv.y > 1.0 {
                 return bg_p
             }
@@ -104,7 +116,17 @@ script_mod! {
                 (self.cell.y + clamped_uv.y) / 6.0
             )
             let texel = self.atlas_tex.sample(atlas_uv)
-            let fg_p = Pal.premul(vec4(texel.x, texel.y, texel.z, texel.w))
+            let fg_curr = Pal.premul(vec4(texel.x, texel.y, texel.z, texel.w))
+            var fg_p = fg_curr
+            if self.cell_blend < 0.999 {
+                let prev_uv = vec2(
+                    (self.prev_cell.x + clamped_uv.x) / 3.0,
+                    (self.prev_cell.y + clamped_uv.y) / 6.0
+                )
+                let prev_tex = self.atlas_tex.sample(prev_uv)
+                let fg_prev = Pal.premul(vec4(prev_tex.x, prev_tex.y, prev_tex.z, prev_tex.w))
+                fg_p = mix(fg_prev, fg_curr, self.cell_blend)
+            }
             return fg_p + bg_p * (1.0 - fg_p.w)
         }
     }
@@ -113,6 +135,7 @@ script_mod! {
     mod.widgets.LiveMascot = set_type_default() do mod.widgets.LiveMascotBase{
         width: 260
         height: 260
+        kicks_mode: false
         accent: vec4(1.0, 0.24, 0.34, 1.0)
     }
 }
@@ -135,6 +158,10 @@ pub struct DrawLiveMascot {
     #[live]
     cell: Vec2f,
     #[live]
+    prev_cell: Vec2f,
+    #[live]
+    cell_blend: f32,
+    #[live]
     anim_scale: Vec2f,
     #[live]
     anim_offset: Vec2f,
@@ -146,6 +173,8 @@ pub struct DrawLiveMascot {
     shadow_scale: f32,
     #[live]
     glow_strength: f32,
+    #[live]
+    kicks_mode: f32,
     #[live]
     accent_color: Vec4f,
 }
@@ -162,6 +191,8 @@ pub struct LiveMascotWidget {
     directions_src: Option<ScriptHandleRef>,
     #[live]
     reactions_src: Option<ScriptHandleRef>,
+    #[live]
+    kicks_mode: bool,
     #[live]
     accent: Vec4f,
     #[redraw]
@@ -226,6 +257,14 @@ pub struct LiveMascotWidget {
     aim: Vec2f,
     #[rust]
     aim_vel: Vec2f,
+    #[rust]
+    cell_initialized: bool,
+    #[rust]
+    target_rendered_cell: Vec2f,
+    #[rust]
+    blend_from_cell: Vec2f,
+    #[rust]
+    cell_blend_progress: f32,
 
     #[rust]
     pointer_starts: HashMap<u64, Vec2d>,
@@ -266,10 +305,21 @@ impl LiveMascotWidget {
             self.payoff_reaction = None;
             self.reaction_until = self.dizzy_until;
         } else {
-            let payoff = BOOP_PAYOFFS[(self.boop_count as usize - 1) % BOOP_PAYOFFS.len()];
-            self.active_reaction = Some(REACTION_BLINK);
-            self.payoff_reaction = Some(payoff);
-            self.payoff_at = now + BOOP_BLINK_SECS;
+            let pool = if self.kicks_mode {
+                &KICKS_PAYOFFS
+            } else {
+                &BOOP_PAYOFFS
+            };
+            let payoff = pool[(self.boop_count as usize - 1) % pool.len()];
+            if self.kicks_mode {
+                self.active_reaction = None;
+                self.payoff_reaction = Some(payoff);
+                self.payoff_at = now + KICKS_BLINK_SECS;
+            } else {
+                self.active_reaction = Some(REACTION_BLINK);
+                self.payoff_reaction = Some(payoff);
+                self.payoff_at = now + BOOP_BLINK_SECS;
+            }
             self.reaction_until = now + BOOP_DURATION_SECS;
         }
 
@@ -348,6 +398,11 @@ impl LiveMascotWidget {
         let norm_x = (dx / (rect.size.x * 0.9)).clamp(-1.0, 1.0) as f32;
         let norm_y = (dy / (rect.size.y * 0.9)).clamp(-1.0, 1.0) as f32;
         self.target_aim = vec2(norm_x, norm_y);
+        if self.kicks_mode {
+            self.current_sector = None;
+            self.target_cell = 4;
+            return;
+        }
 
         let angle = dy.atan2(dx);
         let sector_span = TAU / SECTOR_CELLS.len() as f64;
@@ -372,6 +427,14 @@ impl LiveMascotWidget {
         self.last_time = Some(now);
         self.anim_time += f64::from(dt);
 
+        if !self.cell_initialized {
+            self.cell_initialized = true;
+            self.target_cell = 4;
+            let start = vec2(1.0, 1.0);
+            self.target_rendered_cell = start;
+            self.blend_from_cell = start;
+            self.cell_blend_progress = 1.0;
+        }
         if self.next_blink_at == 0.0 {
             self.next_blink_at = now + 2.8;
             self.last_pointer_at = now;
@@ -407,7 +470,13 @@ impl LiveMascotWidget {
 
         // Curious autonomous gaze + drowsy rest when user is not actively touching.
         let idle_for = now - self.last_pointer_at;
-        if idle_for > 1.8 && now >= self.next_glance_at && self.active_reaction.is_none() {
+        if self.kicks_mode {
+            self.current_sector = None;
+            self.target_cell = 4;
+            if idle_for > 1.8 && self.active_reaction.is_none() {
+                self.target_aim = vec2(0.0, 0.0);
+            }
+        } else if idle_for > 1.8 && now >= self.next_glance_at && self.active_reaction.is_none() {
             const IDLE_PATTERN: [Option<usize>; 8] = [
                 Some(5), // up-left
                 None,    // center
@@ -465,6 +534,17 @@ impl LiveMascotWidget {
         let mut bend = self.aim.x * 0.022 + self.aim_vel.x * 0.012;
         let mut shadow_scale = 1.0 - 0.03 * breath;
         let mut glow = 0.0_f32;
+        if self.kicks_mode {
+            let beat = (t * 4.2).sin();
+            let groove = (t * 2.1).sin();
+            sx *= 1.0 + beat * 0.014;
+            sy *= 1.0 - beat * 0.018;
+            off_y += (-beat).max(0.0) * -0.012;
+            tilt += groove * 0.032 + self.aim.x * 0.045;
+            bend += groove * 0.020 + self.aim.x * 0.035;
+            shadow_scale *= 1.0 - (-beat).max(0.0) * 0.06;
+            glow = 0.20 + 0.12 * (0.5 + 0.5 * (t * 3.1).sin()) + (self.aim.x.abs() * 0.16);
+        }
 
         // Multi-stage volume-preserving squash & stretch on boop.
         if let Some(started) = self.boop_started {
@@ -511,14 +591,26 @@ impl LiveMascotWidget {
         };
         let col = (cell_idx % 3) as f32;
         let row = row_base + (cell_idx / 3) as f32;
+        let next_cell = vec2(col, row);
+        if next_cell != self.target_rendered_cell {
+            self.blend_from_cell = self.target_rendered_cell;
+            self.target_rendered_cell = next_cell;
+            self.cell_blend_progress = 0.0;
+        }
+        let blend_secs = if self.kicks_mode { 0.045 } else { 0.16 };
+        self.cell_blend_progress = (self.cell_blend_progress + dt / blend_secs).min(1.0);
+        let smooth_blend = smoothstep01(self.cell_blend_progress);
 
-        self.draw_bg.cell = vec2(col, row);
+        self.draw_bg.cell = next_cell;
+        self.draw_bg.prev_cell = self.blend_from_cell;
+        self.draw_bg.cell_blend = smooth_blend;
         self.draw_bg.anim_scale = vec2(sx, sy);
         self.draw_bg.anim_offset = vec2(off_x, off_y);
         self.draw_bg.anim_tilt = tilt;
         self.draw_bg.anim_bend = bend;
         self.draw_bg.shadow_scale = shadow_scale;
         self.draw_bg.glow_strength = glow;
+        self.draw_bg.kicks_mode = if self.kicks_mode { 1.0 } else { 0.0 };
         self.draw_bg.accent_color = self.accent;
     }
 }
@@ -587,7 +679,7 @@ impl Widget for LiveMascotWidget {
         if self.next_frame.is_event(event).is_some() {
             let visible = self.area.is_valid(cx) && {
                 let rect = self.area.clipped_rect(cx);
-                rect.size.x > 0.0 && rect.size.y > 0.0
+                rect.size.x > 4.0 && rect.size.y > 4.0
             };
             if self.active && visible {
                 self.step_animation(now);
@@ -614,6 +706,7 @@ impl Widget for LiveMascotWidget {
             self.draw_bg.draw_vars.empty_texture(0);
         }
         self.draw_bg.accent_color = self.accent;
+        self.draw_bg.kicks_mode = if self.kicks_mode { 1.0 } else { 0.0 };
         if self.draw_bg.anim_scale.x <= 0.0 {
             self.draw_bg.anim_scale = vec2(1.0, 1.0);
         }

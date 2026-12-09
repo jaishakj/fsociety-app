@@ -57,6 +57,17 @@ pub const SIGNAL_APPLE_CTA: Rgb = Rgb(0xd1, 0x1e, 0x35);
 pub const SIGNAL_APPLE_CTA_HOVER: Rgb = Rgb(0xe0, 0x28, 0x40);
 pub const SIGNAL_APPLE_CTA_DOWN: Rgb = Rgb(0xa8, 0x17, 0x2a);
 
+// Cyber Streetwear / Kicks section tokens
+pub const KICKS_VOID: Rgb = Rgb(0x0a, 0x0c, 0x10);
+pub const KICKS_SURFACE: Rgb = Rgb(0x13, 0x16, 0x1e);
+pub const KICKS_RAISED: Rgb = Rgb(0x1c, 0x21, 0x2c);
+pub const KICKS_STUDIO: Rgb = Rgb(0xf4, 0xf6, 0xf9);
+pub const KICKS_VOLT: Rgb = Rgb(0xb8, 0xff, 0x1a);
+pub const KICKS_VOLT_DIM: Rgb = Rgb(0x28, 0x48, 0x10);
+pub const KICKS_MINT: Rgb = Rgb(0x2c, 0xe6, 0xa8);
+pub const KICKS_VIOLET: Rgb = Rgb(0x8b, 0x5c, 0xf6);
+pub const KICKS_MAGENTA: Rgb = Rgb(0xff, 0x2e, 0x93);
+
 pub const FONT_DISPLAY: &str = "Clash Display";
 pub const FONT_BODY: &str = "General Sans";
 pub const FONT_MONO: &str = "JetBrains Mono";
@@ -64,7 +75,10 @@ pub const EASE_OUT_SOFT: [f32; 4] = [0.16, 1.0, 0.3, 1.0];
 
 #[cfg(test)]
 mod tests {
-    use super::{Rgb, PANEL, PAPER, SIGNAL, SIGNAL_APPLE_CTA, SIGNAL_DIM, STEEL, VOID};
+    use super::{
+        Rgb, KICKS_SURFACE, KICKS_VOID, KICKS_VOLT, KICKS_VOLT_DIM, PANEL, PAPER, SIGNAL,
+        SIGNAL_APPLE_CTA, SIGNAL_DIM, STEEL, VOID,
+    };
 
     #[test]
     fn makepad_color_packing_is_rgba() {
@@ -83,6 +97,9 @@ mod tests {
             (PAPER, SIGNAL_APPLE_CTA),
             (PAPER, SIGNAL_DIM),
             (STEEL, PANEL),
+            (KICKS_VOLT, KICKS_VOID),
+            (KICKS_VOLT, KICKS_SURFACE),
+            (PAPER, KICKS_VOLT_DIM),
         ] {
             assert!(
                 foreground.contrast_ratio(background) >= 4.5,

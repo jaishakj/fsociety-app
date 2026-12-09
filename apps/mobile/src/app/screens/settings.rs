@@ -82,6 +82,16 @@ impl App {
                 settings.show_stock_badges,
             ),
             (
+                ids!(settings_restock_toggle),
+                toggle_text("Saved Stock & Restock Notes", settings.restock_watch_alerts),
+                settings.restock_watch_alerts,
+            ),
+            (
+                ids!(settings_auto_bag_toggle),
+                toggle_text("Jump to Bag on Add", settings.auto_open_bag_on_add),
+                settings.auto_open_bag_on_add,
+            ),
+            (
                 ids!(settings_rotation_toggle),
                 format!(
                     "Home Category Rotation: {}",
@@ -94,9 +104,14 @@ impl App {
                 settings.rotate_home_category,
             ),
             (
+                ids!(settings_recent_toggle),
+                toggle_text("Show Recently Viewed Shelf", settings.show_recently_viewed),
+                settings.show_recently_viewed,
+            ),
+            (
                 ids!(settings_mascots_toggle),
                 toggle_text(
-                    "Interactive Live Mascots (HOPE & Reality)",
+                    "Interactive Live Mascots (HOPE, Kaiyo & Reality)",
                     settings.mascots_enabled,
                 ),
                 settings.mascots_enabled,
@@ -115,6 +130,14 @@ impl App {
                 ids!(settings_greeting_toggle),
                 toggle_text("Time-of-Day Greeting", settings.show_greeting),
                 settings.show_greeting,
+            ),
+            (
+                ids!(settings_milestones_toggle),
+                toggle_text(
+                    "Collector Milestones on Account",
+                    settings.show_style_milestones,
+                ),
+                settings.show_style_milestones,
             ),
             (
                 ids!(settings_share_price_toggle),
@@ -137,16 +160,18 @@ impl App {
             .map_or((0, 0), images::ImageLoader::cache_stats);
         let bag_count = self.persistent_state.cart.total_count();
         let saved_count = self.persistent_state.wishlist.items.len();
+        let recent_viewed = self.persistent_state.recently_viewed.len();
+        let recent_searches = self.persistent_state.recent_searches.len();
         let cache_summary = format!(
-            "Image cache: {} item{} · {} used of {} limit\nLocal bag: {} piece{} · Saved list: {} piece{}",
+            "Image cache: {} item{} · {} used of {} limit\nBag: {} · Saved: {} · Viewed: {} · Searches: {}",
             cached_files,
             if cached_files == 1 { "" } else { "s" },
             format_bytes(cached_bytes),
             format_bytes(images::DISK_CACHE_LIMIT_BYTES),
             bag_count,
-            if bag_count == 1 { "" } else { "s" },
             saved_count,
-            if saved_count == 1 { "" } else { "s" },
+            recent_viewed,
+            recent_searches,
         );
         self.ui
             .label(cx, ids!(settings_cache_info))
@@ -185,6 +210,10 @@ impl App {
         self.ui
             .widget(cx, ids!(settings_clear_wishlist_button))
             .set_disabled(cx, saved_count == 0);
+        let has_history = recent_viewed > 0 || recent_searches > 0;
+        self.ui
+            .widget(cx, ids!(settings_clear_history_button))
+            .set_disabled(cx, !has_history);
 
         let account_label = self
             .account_user
@@ -326,6 +355,7 @@ impl App {
             self.persistent_state.settings.hide_out_of_stock = next;
             self.invalidate_catalogue_for_filter_change();
             self.home_category_loaded = false;
+            self.render_shoes(cx);
             self.save_settings_with_status(
                 cx,
                 if next {
@@ -346,12 +376,50 @@ impl App {
             self.persistent_state.settings.show_stock_badges = next;
             self.render_catalogue_products(cx);
             self.render_home_dress_products(cx);
+            self.render_shoes(cx);
             self.save_settings_with_status(
                 cx,
                 if next {
                     "Stock status badges enabled on product cards."
                 } else {
                     "Stock status badges hidden on product cards."
+                },
+            );
+            return None;
+        }
+
+        if self
+            .ui
+            .button(cx, ids!(settings_restock_toggle))
+            .clicked(actions)
+        {
+            let next = !self.persistent_state.settings.restock_watch_alerts;
+            self.persistent_state.settings.restock_watch_alerts = next;
+            self.render_wishlist(cx);
+            self.save_settings_with_status(
+                cx,
+                if next {
+                    "Live stock & low-stock notes enabled on Saved."
+                } else {
+                    "Live stock notes hidden on Saved."
+                },
+            );
+            return None;
+        }
+
+        if self
+            .ui
+            .button(cx, ids!(settings_auto_bag_toggle))
+            .clicked(actions)
+        {
+            let next = !self.persistent_state.settings.auto_open_bag_on_add;
+            self.persistent_state.settings.auto_open_bag_on_add = next;
+            self.save_settings_with_status(
+                cx,
+                if next {
+                    "Adding to bag will open your Bag immediately."
+                } else {
+                    "Adding to bag keeps you on the product page."
                 },
             );
             return None;
@@ -379,6 +447,25 @@ impl App {
 
         if self
             .ui
+            .button(cx, ids!(settings_recent_toggle))
+            .clicked(actions)
+        {
+            let next = !self.persistent_state.settings.show_recently_viewed;
+            self.persistent_state.settings.show_recently_viewed = next;
+            self.render_recently_viewed(cx);
+            self.save_settings_with_status(
+                cx,
+                if next {
+                    "Recently Viewed shelf enabled on Home."
+                } else {
+                    "Recently Viewed shelf hidden on Home."
+                },
+            );
+            return None;
+        }
+
+        if self
+            .ui
             .button(cx, ids!(settings_mascots_toggle))
             .clicked(actions)
         {
@@ -387,7 +474,7 @@ impl App {
             self.save_settings_with_status(
                 cx,
                 if next {
-                    "Live mascots (HOPE & Reality) enabled."
+                    "Live mascots (HOPE, Kaiyo & Reality) enabled."
                 } else {
                     "Live mascots hidden to save battery."
                 },
@@ -451,6 +538,25 @@ impl App {
 
         if self
             .ui
+            .button(cx, ids!(settings_milestones_toggle))
+            .clicked(actions)
+        {
+            let next = !self.persistent_state.settings.show_style_milestones;
+            self.persistent_state.settings.show_style_milestones = next;
+            self.render_account_milestones(cx);
+            self.save_settings_with_status(
+                cx,
+                if next {
+                    "Collector Milestones card shown on Account."
+                } else {
+                    "Collector Milestones card hidden on Account."
+                },
+            );
+            return None;
+        }
+
+        if self
+            .ui
             .button(cx, ids!(settings_share_price_toggle))
             .clicked(actions)
         {
@@ -492,6 +598,23 @@ impl App {
 
         if self
             .ui
+            .button(cx, ids!(settings_clear_history_button))
+            .clicked(actions)
+        {
+            self.persistent_state.clear_recent_searches();
+            self.persistent_state.clear_recently_viewed();
+            self.persist_state();
+            self.render_recently_viewed(cx);
+            self.render_recent_searches(cx);
+            self.render_settings(cx);
+            self.ui
+                .label(cx, ids!(settings_status))
+                .set_text(cx, "Recently viewed items and search history cleared.");
+            return None;
+        }
+
+        if self
+            .ui
             .button(cx, ids!(settings_clear_bag_button))
             .clicked(actions)
         {
@@ -513,6 +636,9 @@ impl App {
             self.persistent_state.wishlist.items.clear();
             self.persist_state();
             self.render_wishlist(cx);
+            if self.current_product.is_some() {
+                self.render_product(cx);
+            }
             self.render_settings(cx);
             self.ui
                 .label(cx, ids!(settings_status))
@@ -529,6 +655,8 @@ impl App {
             self.invalidate_catalogue_for_filter_change();
             self.home_category_loaded = false;
             self.home_category_tried_slugs.clear();
+            self.render_wishlist(cx);
+            self.render_account_milestones(cx);
             self.save_settings_with_status(cx, "All settings restored to defaults.");
             return None;
         }

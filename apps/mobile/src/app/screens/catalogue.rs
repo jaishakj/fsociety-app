@@ -80,23 +80,47 @@ fn child_path(parent: &str, child: &str) -> Vec<LiveId> {
     vec![live_id(parent), live_id(child)]
 }
 
-fn build_card_paths(prefix: &str, count: usize) -> Vec<ProductCardPaths> {
+pub(in crate::app) fn build_card_paths(prefix: &str, count: usize) -> Vec<ProductCardPaths> {
+    build_named_card_paths(
+        prefix,
+        count,
+        "catalogue_image",
+        "catalogue_name",
+        "catalogue_price",
+        "catalogue_meta",
+        "catalogue_open",
+    )
+}
+
+pub(in crate::app) fn build_named_card_paths(
+    prefix: &str,
+    count: usize,
+    image: &str,
+    name: &str,
+    price: &str,
+    meta: &str,
+    open: &str,
+) -> Vec<ProductCardPaths> {
     (0..count)
         .map(|index| {
             let parent = format!("{prefix}_{index}");
             ProductCardPaths {
                 card: path(&parent),
-                image: child_path(&parent, "catalogue_image"),
-                name: child_path(&parent, "catalogue_name"),
-                price: child_path(&parent, "catalogue_price"),
-                meta: child_path(&parent, "catalogue_meta"),
-                open: child_path(&parent, "catalogue_open"),
+                image: child_path(&parent, image),
+                name: child_path(&parent, name),
+                price: child_path(&parent, price),
+                meta: child_path(&parent, meta),
+                open: if open.is_empty() {
+                    Vec::new()
+                } else {
+                    child_path(&parent, open)
+                },
             }
         })
         .collect()
 }
 
-fn stock_summary(stock: u32) -> String {
+pub(in crate::app) fn stock_summary(stock: u32) -> String {
     match stock {
         0 => "SOLD OUT".to_owned(),
         1..=3 => format!("ONLY {stock} LEFT"),
@@ -104,7 +128,7 @@ fn stock_summary(stock: u32) -> String {
     }
 }
 
-fn tapped_card_index(
+pub(in crate::app) fn tapped_card_index(
     app: &App,
     cx: &mut Cx,
     cards: &[ProductCardPaths],
@@ -114,9 +138,11 @@ fn tapped_card_index(
     for (index, card) in cards.iter().take(count).enumerate() {
         // The child button has its own action in handle_actions. Let that route
         // the tap so the whole-card hit cannot push the same product twice.
-        let open_rect = app.ui.widget(cx, &card.open).area().rect(cx);
-        if open_rect.contains(release.abs_start) || open_rect.contains(release.abs_end) {
-            continue;
+        if !card.open.is_empty() {
+            let open_rect = app.ui.widget(cx, &card.open).area().rect(cx);
+            if open_rect.contains(release.abs_start) || open_rect.contains(release.abs_end) {
+                continue;
+            }
         }
         if release.is_tap_in(app.ui.widget(cx, &card.card).area().rect(cx)) {
             return Some(index);
@@ -141,6 +167,18 @@ pub(in crate::app) fn home_strip_card_paths() -> &'static [(Vec<LiveId>, Vec<Liv
         (0..HOME_CATEGORY_STRIP_SLOTS)
             .map(|index| {
                 let parent = format!("home_strip_card_{index}");
+                (path(&parent), child_path(&parent, "strip_image"))
+            })
+            .collect()
+    })
+}
+
+pub(in crate::app) fn home_recent_card_paths() -> &'static [(Vec<LiveId>, Vec<LiveId>)] {
+    static CARDS: OnceLock<Vec<(Vec<LiveId>, Vec<LiveId>)>> = OnceLock::new();
+    CARDS.get_or_init(|| {
+        (0..HOME_CATEGORY_STRIP_SLOTS)
+            .map(|index| {
+                let parent = format!("home_recent_card_{index}");
                 (path(&parent), child_path(&parent, "strip_image"))
             })
             .collect()
@@ -196,6 +234,27 @@ impl App {
                     if release.is_tap_in(self.ui.widget(cx, card_id).area().rect(cx)) {
                         return Some(routes::Route::Product(
                             self.home_category_items[index].slug.clone(),
+                        ));
+                    }
+                }
+            }
+            let recent_rect = self
+                .ui
+                .view(cx, ids!(home_recent_strip_scroll))
+                .area()
+                .rect(cx);
+            if self.persistent_state.settings.show_recently_viewed
+                && recent_rect.contains(release.abs_start)
+                && recent_rect.contains(release.abs_end)
+            {
+                for (index, (card_id, _)) in home_recent_card_paths()
+                    .iter()
+                    .take(self.persistent_state.recently_viewed.len())
+                    .enumerate()
+                {
+                    if release.is_tap_in(self.ui.widget(cx, card_id).area().rect(cx)) {
+                        return Some(routes::Route::Product(
+                            self.persistent_state.recently_viewed[index].slug.clone(),
                         ));
                     }
                 }
@@ -256,6 +315,86 @@ impl App {
         self.ui
             .button(cx, ids!(category_all_button))
             .set_open(cx, self.selected_category.is_none());
+        self.render_shop_sort_controls(cx);
+    }
+
+    pub(in crate::app) fn render_shop_sort_controls(&mut self, cx: &mut Cx) {
+        let sort = self.persistent_state.settings.default_sort;
+        for (button_id, pref) in [
+            (
+                ids!(shop_sort_newest),
+                fsociety_store::SortPreference::Newest,
+            ),
+            (
+                ids!(shop_sort_price_asc),
+                fsociety_store::SortPreference::PriceAsc,
+            ),
+            (
+                ids!(shop_sort_price_desc),
+                fsociety_store::SortPreference::PriceDesc,
+            ),
+        ] {
+            self.ui.button(cx, button_id).set_open(cx, sort == pref);
+        }
+        let hide_sold_out = self.persistent_state.settings.hide_out_of_stock;
+        self.ui
+            .button(cx, ids!(shop_stock_chip))
+            .set_open(cx, hide_sold_out);
+        let has_search = self.active_search_query().is_some();
+        self.ui
+            .widget(cx, ids!(shop_clear_search_button))
+            .set_visible(cx, has_search);
+    }
+
+    pub(in crate::app) fn record_recently_viewed(
+        &mut self,
+        cx: &mut Cx,
+        product: &fsociety_api::Product,
+    ) {
+        self.persistent_state.push_explored_product(&product.id);
+        let image = product
+            .images
+            .iter()
+            .min_by_key(|image| image.position)
+            .map(|image| image.url.clone());
+        self.persistent_state
+            .push_recently_viewed(fsociety_store::WishlistItem {
+                id: product.id.clone(),
+                slug: product.slug.clone(),
+                name: product.name.clone(),
+                price: product.price.to_string(),
+                currency: product.currency.clone(),
+                image,
+                category_slug: product.category.slug.clone(),
+                category_name: product.category.name.clone(),
+            });
+        self.persist_state();
+        self.render_recently_viewed(cx);
+    }
+
+    pub(in crate::app) fn render_recently_viewed(&mut self, cx: &mut Cx) {
+        let show = self.persistent_state.settings.show_recently_viewed
+            && !self.persistent_state.recently_viewed.is_empty();
+        self.ui
+            .view(cx, ids!(home_recent_section))
+            .set_visible(cx, matches!(&self.route, Some(routes::Route::Home)) && show);
+        let items: Vec<_> = self
+            .persistent_state
+            .recently_viewed
+            .iter()
+            .take(HOME_CATEGORY_STRIP_SLOTS)
+            .cloned()
+            .collect();
+        for (index, (card_id, image_id)) in home_recent_card_paths().iter().enumerate() {
+            let item = items.get(index);
+            self.ui.widget(cx, card_id).set_visible(cx, item.is_some());
+            let Some(item) = item else {
+                continue;
+            };
+            if let Some(url) = item.image.as_deref() {
+                self.queue_image(cx, image_id, url);
+            }
+        }
     }
 
     pub(in crate::app) fn render_catalogue_products(&mut self, cx: &mut Cx) {
@@ -645,13 +784,14 @@ impl App {
     }
 
     pub(in crate::app) fn maybe_load_more_products(&mut self, cx: &mut Cx) {
+        let fetched_up_to = (self.catalogue_page as u64).saturating_mul(CATALOGUE_PAGE_SIZE as u64);
         if !matches!(&self.route, Some(routes::Route::Shop))
             || self.catalogue_loading_page.is_some()
             || self.catalogue_retry_page.is_some()
             || self.catalogue_page == 0
             || self.catalogue_items.is_empty()
             || self.catalogue_items.len() >= CATALOGUE_CAPACITY
-            || self.catalogue_items.len() >= self.catalogue_total as usize
+            || fetched_up_to >= self.catalogue_total
         {
             return;
         }
