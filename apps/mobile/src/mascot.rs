@@ -46,6 +46,7 @@ const REACTION_BLINK: usize = 0;
 const REACTION_SLEEPY: usize = 6;
 const REACTION_DIZZY: usize = 7;
 const BOOP_PAYOFFS: [usize; 6] = [1, 2, 8, 4, 5, 3];
+const KICKS_PAYOFFS: [usize; 6] = [4, 2, 8, 1, 5, 3];
 
 script_mod! {
     use mod.prelude.widgets_internal.*
@@ -95,10 +96,11 @@ script_mod! {
                 rot.x / max(self.anim_scale.x, 0.1),
                 rot.y / max(self.anim_scale.y, 0.1)
             )
-            // Keep 10% headroom inside the frame so squash/hop never clips ears or floating icons.
-            let local = unscaled / 0.90 + pivot
+            // Keep 8% headroom inside the frame so full-body kicks/hops never clip.
+            let local = unscaled / 0.92 + pivot
             let height_factor = clamp((pivot.y - local.y) / pivot.y, 0.0, 1.0)
-            let curved_x = local.x - self.anim_bend * height_factor * height_factor
+            let depth_pinch = 1.0 - (local.y - 0.5) * self.anim_bend * 0.25 * self.kicks_mode
+            let curved_x = (local.x - 0.5) * depth_pinch + 0.5 - self.anim_bend * height_factor * height_factor
             let tile_uv = vec2(curved_x, local.y)
 
             let bg_base = glow_p + shadow_p * (1.0 - glow_p.w)
@@ -280,7 +282,12 @@ impl LiveMascotWidget {
             self.payoff_reaction = None;
             self.reaction_until = self.dizzy_until;
         } else {
-            let payoff = BOOP_PAYOFFS[(self.boop_count as usize - 1) % BOOP_PAYOFFS.len()];
+            let pool = if self.kicks_mode {
+                &KICKS_PAYOFFS
+            } else {
+                &BOOP_PAYOFFS
+            };
+            let payoff = pool[(self.boop_count as usize - 1) % pool.len()];
             self.active_reaction = Some(REACTION_BLINK);
             self.payoff_reaction = Some(payoff);
             self.payoff_at = now + BOOP_BLINK_SECS;
@@ -432,7 +439,22 @@ impl LiveMascotWidget {
                 Some(7), // up-right
                 None,    // center
             ];
-            let step = IDLE_PATTERN[self.glance_step % IDLE_PATTERN.len()];
+            const KICKS_IDLE_PATTERN: [Option<usize>; 8] = [
+                Some(2), // inspect sneakers down
+                None,    // hero sneaker stance
+                Some(1), // check right shoe
+                Some(0), // right profile
+                None,    // hero sneaker stance
+                Some(3), // check left shoe
+                Some(4), // left profile
+                None,    // hero sneaker stance
+            ];
+            let pattern = if self.kicks_mode {
+                &KICKS_IDLE_PATTERN
+            } else {
+                &IDLE_PATTERN
+            };
+            let step = pattern[self.glance_step % pattern.len()];
             self.glance_step = self.glance_step.wrapping_add(1);
             match step {
                 Some(sector) => {

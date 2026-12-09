@@ -41,20 +41,23 @@ script_mod! {
             col = col + self.volt_color.xyz * (ribbon1 * (0.24 + self.pulse * 0.35))
             col = col + self.violet_color.xyz * (ribbon2 * (0.28 + self.pulse * 0.22))
 
-            // Spinning tilted orbital halo ring & orbiting neon node above head (Images 1 & 5).
-            let rot_a = 0.24 * sin(t * 0.65)
+            // Subtle perspective depth grid horizon near the sneaker floor + radial rim glow.
+            let floor_glow = exp(-abs(uv.y - 0.80) * 10.0) * (0.20 + self.pulse * 0.35)
+            col = col + self.mint_color.xyz * floor_glow
+
+            // Tilted 3D perspective orbital halo behind head & mid-body (Images 1 & 5).
+            let rot_a = 0.22 * sin(t * 0.72)
             let ca = cos(rot_a)
             let sa = sin(rot_a)
-            let hp = p - vec2(0.0, -0.24)
+            let hp = p - vec2(0.0, -0.18)
             let hrot = vec2(hp.x * ca - hp.y * sa, hp.x * sa + hp.y * ca)
-            let halo_d = length(hrot / vec2(0.42, 0.082))
-            let halo_ring = smoothstep(1.09, 0.99, halo_d) * smoothstep(0.86, 0.96, halo_d)
-            let node_angle = t * 1.9
-            let node_pos = vec2(cos(node_angle) * 0.41, sin(node_angle) * 0.08)
-            let node_d = length(hrot - node_pos)
-            let node_glint = 1.0 - smoothstep(0.005, 0.055, node_d)
-            col = col + self.magenta_color.xyz * (halo_ring * (0.55 + self.pulse * 0.40))
-            col = col + vec3(1.0, 0.96, 1.0) * (node_glint * (0.72 + self.pulse * 0.25))
+            let halo_d = length(hrot / vec2(0.46, 0.095))
+            let halo_ring = smoothstep(1.08, 0.99, halo_d) * smoothstep(0.86, 0.96, halo_d)
+            let node_angle = t * 2.1
+            let node_pos = vec2(cos(node_angle) * 0.45, sin(node_angle) * 0.092)
+            let node_glint = 1.0 - smoothstep(0.005, 0.055, length(hrot - node_pos))
+            col = col + self.magenta_color.xyz * (halo_ring * (0.58 + self.pulse * 0.42))
+            col = col + vec3(1.0, 0.96, 1.0) * (node_glint * (0.78 + self.pulse * 0.22))
 
             // Pulsing cyber radar target reticle in the upper right quadrant (Image 6).
             let radar_p = p - vec2(aspect * 0.34, -0.27)
@@ -124,22 +127,25 @@ script_mod! {
                 + self.violet_color.xyz * ((1.0 - smoothstep(0.0, 0.72, uv.y)) * 0.24)
                 + self.mint_color.xyz * (smoothstep(0.45, 1.0, uv.x) * 0.10)
 
-            // Twin gently swaying shoelace suspension cords at top edge (Image 5).
-            let sway = sin(t * 1.45) * 0.025 * smoothstep(0.0, 0.45, uv.y)
-            let cord_l = 1.0 - smoothstep(0.002, 0.008, abs(uv.x - (0.37 + sway)))
-            let cord_r = 1.0 - smoothstep(0.002, 0.008, abs(uv.x - (0.63 + sway * 0.85)))
-            let cord_mask = 1.0 - smoothstep(0.18, 0.46, uv.y)
-            col = col + vec3(0.88, 0.96, 1.0) * ((cord_l + cord_r) * cord_mask * 0.35)
-
-            // Swirling volt-lime ribbon orbit behind spotlight footwear image (Image 3).
+            // Swirling volt-lime & violet energy halos framing the floating spotlight sneaker (Image 3).
             let orbit = sin(p.x * 4.5 - t * 1.6) * 0.16
-            let trail = 1.0 - smoothstep(0.01, 0.09, abs(p.y - orbit))
-            col = col + self.volt_color.xyz * (trail * 0.22)
+            let trail = 1.0 - smoothstep(0.01, 0.085, abs(p.y - orbit))
+            let ring_d = length((p - vec2(0.0, -0.02)) / vec2(0.36, 0.28))
+            let holo_ring = smoothstep(1.06, 0.98, ring_d) * smoothstep(0.88, 0.95, ring_d)
+            col = col + self.volt_color.xyz * (trail * 0.26 + holo_ring * 0.28)
+            col = col + self.violet_color.xyz * (holo_ring * 0.22)
 
-            // Breathing levitation contact shadow beneath pedestal (Image 3).
+            // Twin swinging shoelace suspension cords visible above & beside center frame (Image 5).
+            let sway = sin(t * 1.45) * 0.028 * smoothstep(0.0, 0.42, uv.y)
+            let cord_l = 1.0 - smoothstep(0.002, 0.010, abs(uv.x - (0.39 + sway)))
+            let cord_r = 1.0 - smoothstep(0.002, 0.010, abs(uv.x - (0.61 + sway * 0.85)))
+            let cord_mask = 1.0 - smoothstep(0.24, 0.50, uv.y)
+            col = col + vec3(0.90, 0.97, 1.0) * ((cord_l + cord_r) * cord_mask * 0.48)
+
+            // Breathing levitation contact shadow right beneath floating shoe lens (Image 3).
             let lift = 0.5 + 0.5 * sin(t * 2.2)
-            let sd = (uv - vec2(0.5, 0.88)) / vec2(0.28 + 0.03 * lift, 0.045)
-            let shadow = (1.0 - smoothstep(0.2, 1.0, dot(sd, sd))) * 0.52
+            let sd = (uv - vec2(0.5, 0.72)) / vec2(0.24 + 0.028 * lift, 0.036)
+            let shadow = (1.0 - smoothstep(0.18, 1.0, dot(sd, sd))) * 0.58
             col = mix(col, vec3(0.01, 0.02, 0.02), shadow)
 
             let rim = mix(self.violet_color.xyz, self.volt_color.xyz, clamp(uv.x, 0.0, 1.0))
@@ -262,7 +268,7 @@ impl Widget for KicksStageWidget {
         if let Some(next) = self.next_frame.is_event(event) {
             let visible = self.area.is_valid(cx) && {
                 let rect = self.area.clipped_rect(cx);
-                rect.size.x > 0.0 && rect.size.y > 0.0
+                rect.size.x > 4.0 && rect.size.y > 4.0
             };
             if self.active && visible && (!self.reduced_motion || self.pulse > 0.005) {
                 let dt = self
@@ -347,7 +353,7 @@ impl Widget for KicksSpotlightWidget {
         if let Some(next) = self.next_frame.is_event(event) {
             let visible = self.area.is_valid(cx) && {
                 let rect = self.area.clipped_rect(cx);
-                rect.size.x > 0.0 && rect.size.y > 0.0
+                rect.size.x > 4.0 && rect.size.y > 4.0
             };
             if self.active && visible && !self.reduced_motion {
                 self.draw_bg.time = next.time as f32;
