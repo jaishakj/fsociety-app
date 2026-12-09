@@ -251,11 +251,17 @@ impl App {
             return;
         };
 
+        let hide_sold_out = self.persistent_state.settings.hide_out_of_stock;
         let mut candidates = self
             .catalogue_items
             .iter()
+            .chain(self.home_category_items.iter())
             .chain(self.home_dress_items.iter())
-            .filter(|product| product.id != current.id && product.status == "published")
+            .filter(|product| {
+                product.id != current.id
+                    && product.status == "published"
+                    && (!hide_sold_out || product.stock > 0)
+            })
             .cloned()
             .collect::<Vec<_>>();
         candidates.sort_by_key(|product| product.category.slug != current.category.slug);
@@ -270,6 +276,7 @@ impl App {
         }
         self.related_products = unique_candidates.into_iter().take(2).collect();
 
+        let show_badges = self.persistent_state.settings.show_stock_badges;
         let cards = crate::app::screens::catalogue::related_product_card_paths();
         for (index, card) in cards.iter().enumerate() {
             let product = self.related_products.get(index);
@@ -280,17 +287,20 @@ impl App {
                 continue;
             };
             self.ui.label(cx, &card.name).set_text(cx, &product.name);
-            let stock = match product.stock {
-                0 => "SOLD OUT".to_owned(),
-                1..=3 => format!("ONLY {} LEFT", product.stock),
-                _ => "IN STOCK".to_owned(),
+            let meta_text = if show_badges {
+                let stock = match product.stock {
+                    0 => "SOLD OUT".to_owned(),
+                    1..=3 => format!("ONLY {} LEFT", product.stock),
+                    _ => "IN STOCK".to_owned(),
+                };
+                format!("{}  ·  {stock}", product.category.name)
+            } else {
+                product.category.name.clone()
             };
             self.ui
                 .label(cx, &card.price)
                 .set_text(cx, &format!("{} {}", product.currency, product.price));
-            self.ui
-                .label(cx, &card.meta)
-                .set_text(cx, &format!("{}  ·  {stock}", product.category.name));
+            self.ui.label(cx, &card.meta).set_text(cx, &meta_text);
             let image_url = product
                 .images
                 .iter()

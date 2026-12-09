@@ -103,6 +103,9 @@ impl App {
         self.ui
             .widget(cx, ids!(saved_button))
             .set_text(cx, &count_label);
+        self.ui
+            .widget(cx, ids!(account_saved_chip))
+            .set_text(cx, &format!("SAVED ({count})"));
 
         let row_ids = wishlist_row_ids();
         let image_ids = wishlist_image_ids();

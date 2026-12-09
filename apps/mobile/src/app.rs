@@ -130,6 +130,8 @@ pub struct App {
     #[rust]
     active_concept_domain: Option<String>,
     #[rust]
+    active_concept_difficulty: Option<String>,
+    #[rust]
     current_product: Option<fsociety_api::Product>,
     #[rust]
     related_products: Vec<fsociety_api::Product>,
@@ -141,6 +143,8 @@ pub struct App {
     product_quantity: u32,
     #[rust]
     account_user: Option<fsociety_api::User>,
+    #[rust]
+    account_profile_ready: bool,
     #[rust]
     account_mode_signup: bool,
     #[rust]
@@ -455,6 +459,7 @@ impl App {
                     self.catalogue_page = response.page.max(1);
                     self.catalogue_total = response.total;
                     let hide_sold_out = self.persistent_state.settings.hide_out_of_stock;
+                    let mut added = 0usize;
                     for product in response.items {
                         if hide_sold_out && product.stock == 0 {
                             continue;
@@ -473,10 +478,21 @@ impl App {
                         }
                         self.catalogue_products.push(product.slug.clone());
                         self.catalogue_items.push(product);
+                        added += 1;
+                    }
+                    let total = self.catalogue_total as usize;
+                    let fetched_up_to = response.page.max(1) as usize
+                        * crate::app::screens::catalogue::CATALOGUE_PAGE_SIZE as usize;
+                    if added == 0
+                        && self.catalogue_items.len()
+                            < crate::app::screens::catalogue::CATALOGUE_CAPACITY
+                        && fetched_up_to < total
+                    {
+                        self.request_catalogue_page(cx, self.catalogue_page.saturating_add(1));
+                        continue;
                     }
                     self.render_catalogue_products(cx);
                     let loaded = self.catalogue_items.len();
-                    let total = self.catalogue_total as usize;
                     let active_search = self.active_search_query();
                     let status = if loaded == 0 {
                         if let Some(query) = active_search.as_deref() {
@@ -568,6 +584,7 @@ impl App {
                             .label(cx, ids!(product_action_status))
                             .set_text(cx, "");
                     }
+                    self.record_recently_viewed(cx, &product);
                     self.current_product = Some(product);
                     self.render_product(cx);
                     if !same_images {
@@ -742,6 +759,7 @@ impl App {
                 }
                 data::DataEvent::Account(Err(error)) => {
                     self.account_user = None;
+                    self.account_profile_ready = false;
                     self.ui
                         .view(cx, ids!(account_auth_panel))
                         .set_visible(cx, true);
@@ -760,6 +778,7 @@ impl App {
                     );
                 }
                 data::DataEvent::Profile(Ok(profile)) => {
+                    self.account_profile_ready = !profile.address_line_1.trim().is_empty();
                     self.ui
                         .text_input(cx, ids!(account_phone_input))
                         .set_text(cx, &profile.phone_number);
@@ -790,16 +809,19 @@ impl App {
                     .ui
                     .label(cx, ids!(account_profile_status))
                     .set_text(cx, &format!("Address not loaded: {error}")),
-                data::DataEvent::ProfileSaved(Ok(_)) => self
-                    .ui
-                    .label(cx, ids!(account_profile_status))
-                    .set_text(cx, "Address saved to your FSOCIETY account."),
+                data::DataEvent::ProfileSaved(Ok(profile)) => {
+                    self.account_profile_ready = !profile.address_line_1.trim().is_empty();
+                    self.ui
+                        .label(cx, ids!(account_profile_status))
+                        .set_text(cx, "Address saved to your FSOCIETY account.");
+                }
                 data::DataEvent::ProfileSaved(Err(error)) => self
                     .ui
                     .label(cx, ids!(account_profile_status))
                     .set_text(cx, &format!("Address could not be saved: {error}")),
                 data::DataEvent::SignedOut(Ok(())) => {
                     self.account_user = None;
+                    self.account_profile_ready = false;
                     self.ui
                         .view(cx, ids!(account_auth_panel))
                         .set_visible(cx, true);

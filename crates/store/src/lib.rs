@@ -222,6 +222,8 @@ pub struct AppSettings {
     pub reduced_motion: bool,
     pub show_greeting: bool,
     pub include_price_in_share: bool,
+    pub show_recently_viewed: bool,
+    pub auto_open_bag_on_add: bool,
 }
 
 impl Default for AppSettings {
@@ -237,6 +239,8 @@ impl Default for AppSettings {
             reduced_motion: false,
             show_greeting: true,
             include_price_in_share: true,
+            show_recently_viewed: true,
+            auto_open_bag_on_add: false,
         }
     }
 }
@@ -250,7 +254,40 @@ pub struct PersistentState {
     pub wishlist: Wishlist,
     pub search: SearchState,
     pub last_home_category: Option<String>,
+    pub recent_searches: Vec<String>,
+    pub recently_viewed: Vec<WishlistItem>,
     pub settings: AppSettings,
+}
+
+const MAX_RECENT_SEARCHES: usize = 5;
+const MAX_RECENTLY_VIEWED: usize = 10;
+
+impl PersistentState {
+    pub fn push_recent_search(&mut self, query: &str) {
+        let trimmed = query.trim();
+        if trimmed.is_empty() {
+            return;
+        }
+        self.recent_searches
+            .retain(|entry| !entry.eq_ignore_ascii_case(trimmed));
+        self.recent_searches.insert(0, trimmed.to_owned());
+        self.recent_searches.truncate(MAX_RECENT_SEARCHES);
+    }
+
+    pub fn clear_recent_searches(&mut self) {
+        self.recent_searches.clear();
+    }
+
+    pub fn push_recently_viewed(&mut self, item: WishlistItem) {
+        self.recently_viewed
+            .retain(|entry| entry.id != item.id && entry.slug != item.slug);
+        self.recently_viewed.insert(0, item);
+        self.recently_viewed.truncate(MAX_RECENTLY_VIEWED);
+    }
+
+    pub fn clear_recently_viewed(&mut self) {
+        self.recently_viewed.clear();
+    }
 }
 
 impl SearchState {
@@ -410,5 +447,36 @@ mod tests {
         assert!(settings.mascots_enabled);
         assert!(settings.ambient_fireflies);
         assert!(settings.rotate_home_category);
+        assert!(settings.show_recently_viewed);
+        assert!(!settings.auto_open_bag_on_add);
+    }
+
+    #[test]
+    fn recent_history_deduplicates_and_caps_entries() {
+        let mut state = PersistentState::default();
+        for query in ["dress", "saree", "tops", "skirts", "Dress", "denim", "linen"] {
+            state.push_recent_search(query);
+        }
+        assert_eq!(
+            state.recent_searches,
+            vec!["linen", "denim", "Dress", "skirts", "tops"]
+        );
+        state.clear_recent_searches();
+        assert!(state.recent_searches.is_empty());
+
+        for idx in 0..12 {
+            state.push_recently_viewed(WishlistItem {
+                id: format!("p{idx}"),
+                slug: format!("slug-{idx}"),
+                name: format!("Item {idx}"),
+                price: "100".into(),
+                currency: "INR".into(),
+                image: None,
+                category_slug: "dress".into(),
+                category_name: "Dress".into(),
+            });
+        }
+        assert_eq!(state.recently_viewed.len(), 10);
+        assert_eq!(state.recently_viewed[0].id, "p11");
     }
 }

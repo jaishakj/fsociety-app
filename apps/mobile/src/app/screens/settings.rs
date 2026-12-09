@@ -82,6 +82,11 @@ impl App {
                 settings.show_stock_badges,
             ),
             (
+                ids!(settings_auto_bag_toggle),
+                toggle_text("Jump to Bag on Add", settings.auto_open_bag_on_add),
+                settings.auto_open_bag_on_add,
+            ),
+            (
                 ids!(settings_rotation_toggle),
                 format!(
                     "Home Category Rotation: {}",
@@ -92,6 +97,11 @@ impl App {
                     }
                 ),
                 settings.rotate_home_category,
+            ),
+            (
+                ids!(settings_recent_toggle),
+                toggle_text("Show Recently Viewed Shelf", settings.show_recently_viewed),
+                settings.show_recently_viewed,
             ),
             (
                 ids!(settings_mascots_toggle),
@@ -137,16 +147,18 @@ impl App {
             .map_or((0, 0), images::ImageLoader::cache_stats);
         let bag_count = self.persistent_state.cart.total_count();
         let saved_count = self.persistent_state.wishlist.items.len();
+        let recent_viewed = self.persistent_state.recently_viewed.len();
+        let recent_searches = self.persistent_state.recent_searches.len();
         let cache_summary = format!(
-            "Image cache: {} item{} · {} used of {} limit\nLocal bag: {} piece{} · Saved list: {} piece{}",
+            "Image cache: {} item{} · {} used of {} limit\nBag: {} · Saved: {} · Viewed: {} · Searches: {}",
             cached_files,
             if cached_files == 1 { "" } else { "s" },
             format_bytes(cached_bytes),
             format_bytes(images::DISK_CACHE_LIMIT_BYTES),
             bag_count,
-            if bag_count == 1 { "" } else { "s" },
             saved_count,
-            if saved_count == 1 { "" } else { "s" },
+            recent_viewed,
+            recent_searches,
         );
         self.ui
             .label(cx, ids!(settings_cache_info))
@@ -185,6 +197,10 @@ impl App {
         self.ui
             .widget(cx, ids!(settings_clear_wishlist_button))
             .set_disabled(cx, saved_count == 0);
+        let has_history = recent_viewed > 0 || recent_searches > 0;
+        self.ui
+            .widget(cx, ids!(settings_clear_history_button))
+            .set_disabled(cx, !has_history);
 
         let account_label = self
             .account_user
@@ -359,6 +375,24 @@ impl App {
 
         if self
             .ui
+            .button(cx, ids!(settings_auto_bag_toggle))
+            .clicked(actions)
+        {
+            let next = !self.persistent_state.settings.auto_open_bag_on_add;
+            self.persistent_state.settings.auto_open_bag_on_add = next;
+            self.save_settings_with_status(
+                cx,
+                if next {
+                    "Adding to bag will open your Bag immediately."
+                } else {
+                    "Adding to bag keeps you on the product page."
+                },
+            );
+            return None;
+        }
+
+        if self
+            .ui
             .button(cx, ids!(settings_rotation_toggle))
             .clicked(actions)
         {
@@ -372,6 +406,25 @@ impl App {
                     "Home will spotlight a different category each launch."
                 } else {
                     "Home spotlight locked to Dress category."
+                },
+            );
+            return None;
+        }
+
+        if self
+            .ui
+            .button(cx, ids!(settings_recent_toggle))
+            .clicked(actions)
+        {
+            let next = !self.persistent_state.settings.show_recently_viewed;
+            self.persistent_state.settings.show_recently_viewed = next;
+            self.render_recently_viewed(cx);
+            self.save_settings_with_status(
+                cx,
+                if next {
+                    "Recently Viewed shelf enabled on Home."
+                } else {
+                    "Recently Viewed shelf hidden on Home."
                 },
             );
             return None;
@@ -487,6 +540,23 @@ impl App {
                     format_bytes(freed),
                 ),
             );
+            return None;
+        }
+
+        if self
+            .ui
+            .button(cx, ids!(settings_clear_history_button))
+            .clicked(actions)
+        {
+            self.persistent_state.clear_recent_searches();
+            self.persistent_state.clear_recently_viewed();
+            self.persist_state();
+            self.render_recently_viewed(cx);
+            self.render_recent_searches(cx);
+            self.render_settings(cx);
+            self.ui
+                .label(cx, ids!(settings_status))
+                .set_text(cx, "Recently viewed items and search history cleared.");
             return None;
         }
 

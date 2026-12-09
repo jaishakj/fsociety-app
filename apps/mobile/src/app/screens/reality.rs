@@ -40,6 +40,18 @@ impl App {
             .set_disabled(cx, self.reality_topic_page >= pages);
     }
 
+    pub(in crate::app) fn render_concept_difficulty_chips(&mut self, cx: &mut Cx) {
+        for (button_id, difficulty) in [
+            (ids!(reality_diff_all), None),
+            (ids!(reality_diff_beginner), Some("beginner")),
+            (ids!(reality_diff_intermediate), Some("intermediate")),
+            (ids!(reality_diff_advanced), Some("advanced")),
+        ] {
+            let active = self.active_concept_difficulty.as_deref() == difficulty;
+            self.ui.button(cx, button_id).set_open(cx, active);
+        }
+    }
+
     pub(in crate::app) fn request_concept_page(&mut self, cx: &mut Cx, page: u32) {
         const PAGE_SIZE: u32 = 8;
         self.reality_concept_page = page.max(1);
@@ -77,6 +89,7 @@ impl App {
                 page: Some(self.reality_concept_page),
                 page_size: Some(PAGE_SIZE),
                 domain: self.active_concept_domain.clone(),
+                difficulty: self.active_concept_difficulty.clone(),
                 ..Default::default()
             }) {
                 self.ui
@@ -95,6 +108,7 @@ impl App {
             Some(routes::Route::Concepts | routes::Route::TopicDetail(_))
         ) && filters.page.unwrap_or(1) == self.reality_concept_page
             && filters.domain.as_deref() == self.active_concept_domain.as_deref()
+            && filters.difficulty.as_deref() == self.active_concept_difficulty.as_deref()
     }
 
     pub(in crate::app) fn render_concept_buttons(&mut self, cx: &mut Cx) {

@@ -147,6 +147,12 @@ impl App {
         self.ui
             .view(cx, ids!(home_category_section))
             .set_visible(cx, matches!(&route, routes::Route::Home));
+        self.ui.view(cx, ids!(home_recent_section)).set_visible(
+            cx,
+            matches!(&route, routes::Route::Home)
+                && self.persistent_state.settings.show_recently_viewed
+                && !self.persistent_state.recently_viewed.is_empty(),
+        );
         self.ui
             .view(cx, ids!(home_dress_edit))
             .set_visible(cx, matches!(&route, routes::Route::Home));
@@ -356,6 +362,7 @@ impl App {
         match route {
             routes::Route::Home => {
                 self.render_category_buttons(cx);
+                self.render_recently_viewed(cx);
                 if self.home_category_loaded {
                     self.render_home_category_products(cx);
                 } else {
@@ -415,6 +422,7 @@ impl App {
             }
             routes::Route::TopicDetail(slug) => {
                 self.active_concept_domain = Some(slug.clone());
+                self.render_concept_difficulty_chips(cx);
                 let heading = self
                     .reality_topics
                     .iter()
@@ -428,6 +436,7 @@ impl App {
             }
             routes::Route::Concepts => {
                 self.active_concept_domain = None;
+                self.render_concept_difficulty_chips(cx);
                 self.ui
                     .label(cx, ids!(reality_topic_heading))
                     .set_text(cx, "ALL CONCEPTS");
@@ -452,6 +461,7 @@ impl App {
                 if let Some(mut cached) = self.find_cached_product(&slug) {
                     cached.images.sort_by_key(|image| image.position);
                     self.selected_product_size = self.default_size_for_product(&cached);
+                    self.record_recently_viewed(cx, &cached);
                     self.current_product = Some(cached);
                     self.product_image_index = 0;
                     self.product_quantity = 1;

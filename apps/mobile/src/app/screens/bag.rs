@@ -22,6 +22,71 @@ pub(in crate::app) fn bag_remove_button_ids() -> [&'static [LiveId]; BAG_IMAGE_S
     ]
 }
 
+pub(in crate::app) fn bag_minus_button_ids() -> [&'static [LiveId]; BAG_IMAGE_SLOTS] {
+    [
+        ids!(bag_item_minus_0),
+        ids!(bag_item_minus_1),
+        ids!(bag_item_minus_2),
+        ids!(bag_item_minus_3),
+        ids!(bag_item_minus_4),
+        ids!(bag_item_minus_5),
+        ids!(bag_item_minus_6),
+        ids!(bag_item_minus_7),
+    ]
+}
+
+pub(in crate::app) fn bag_plus_button_ids() -> [&'static [LiveId]; BAG_IMAGE_SLOTS] {
+    [
+        ids!(bag_item_plus_0),
+        ids!(bag_item_plus_1),
+        ids!(bag_item_plus_2),
+        ids!(bag_item_plus_3),
+        ids!(bag_item_plus_4),
+        ids!(bag_item_plus_5),
+        ids!(bag_item_plus_6),
+        ids!(bag_item_plus_7),
+    ]
+}
+
+pub(in crate::app) fn bag_save_button_ids() -> [&'static [LiveId]; BAG_IMAGE_SLOTS] {
+    [
+        ids!(bag_item_save_0),
+        ids!(bag_item_save_1),
+        ids!(bag_item_save_2),
+        ids!(bag_item_save_3),
+        ids!(bag_item_save_4),
+        ids!(bag_item_save_5),
+        ids!(bag_item_save_6),
+        ids!(bag_item_save_7),
+    ]
+}
+
+pub(in crate::app) fn bag_open_button_ids() -> [&'static [LiveId]; BAG_IMAGE_SLOTS] {
+    [
+        ids!(bag_item_open_0),
+        ids!(bag_item_open_1),
+        ids!(bag_item_open_2),
+        ids!(bag_item_open_3),
+        ids!(bag_item_open_4),
+        ids!(bag_item_open_5),
+        ids!(bag_item_open_6),
+        ids!(bag_item_open_7),
+    ]
+}
+
+fn bag_qty_label_ids() -> [&'static [LiveId]; BAG_IMAGE_SLOTS] {
+    [
+        ids!(bag_item_qty_0),
+        ids!(bag_item_qty_1),
+        ids!(bag_item_qty_2),
+        ids!(bag_item_qty_3),
+        ids!(bag_item_qty_4),
+        ids!(bag_item_qty_5),
+        ids!(bag_item_qty_6),
+        ids!(bag_item_qty_7),
+    ]
+}
+
 fn bag_row_ids() -> [&'static [LiveId]; BAG_IMAGE_SLOTS] {
     [
         ids!(bag_item_row_0),
@@ -72,10 +137,16 @@ impl App {
         self.ui
             .widget(cx, ids!(bag_button))
             .set_text(cx, &count_label);
+        self.ui
+            .widget(cx, ids!(account_bag_chip))
+            .set_text(cx, &format!("BAG ({count})"));
 
         let row_ids = bag_row_ids();
         let image_ids = bag_image_ids();
         let detail_ids = bag_detail_ids();
+        let qty_ids = bag_qty_label_ids();
+        let minus_ids = bag_minus_button_ids();
+        let plus_ids = bag_plus_button_ids();
 
         for row in row_ids {
             self.ui.view(cx, row).set_visible(cx, false);
@@ -97,6 +168,9 @@ impl App {
                 .label(cx, ids!(bag_intro))
                 .set_text(cx, "Add a piece from the collection to review your saved bag. No payment is taken in the app yet.");
             self.ui
+                .label(cx, ids!(bag_shipping_hint))
+                .set_text(cx, "");
+            self.ui
                 .label(cx, ids!(bag_subtotal_label))
                 .set_text(cx, "BAG SUBTOTAL");
             self.ui.label(cx, ids!(bag_status)).set_text(cx, "");
@@ -111,7 +185,7 @@ impl App {
             .set_text(cx, "Your FSOCIETY pieces.");
         self.ui.label(cx, ids!(bag_intro)).set_text(
             cx,
-            "Tap X beside any piece to remove it, then continue to the payment status page.",
+            "Adjust quantity, save pieces for later, or view details before continuing.",
         );
 
         let items = self
@@ -135,14 +209,34 @@ impl App {
             self.ui.label(cx, details).set_text(
                 cx,
                 &format!(
-                    "{}\n{} × {} {}{}",
-                    item.name, item.quantity, item.currency, item.price, size
+                    "{}\n{} {}{}",
+                    item.name, item.currency, item.price, size
                 ),
             );
+            self.ui
+                .label(cx, qty_ids[index])
+                .set_text(cx, &item.quantity.to_string());
+            self.ui
+                .widget(cx, minus_ids[index])
+                .set_disabled(cx, item.quantity <= 1);
+            self.ui
+                .widget(cx, plus_ids[index])
+                .set_disabled(cx, item.quantity >= 99);
             if let Some(url) = item.image.as_deref() {
                 self.queue_image(cx, image, url);
             }
         }
+
+        let shipping_hint = if self.account_profile_ready {
+            "Shipping address is saved on your FSOCIETY account."
+        } else if self.account_user.is_some() {
+            "Tip: Complete your shipping address in Account to stay ready."
+        } else {
+            "Tip: Sign in on Account to keep your shipping address synced."
+        };
+        self.ui
+            .label(cx, ids!(bag_shipping_hint))
+            .set_text(cx, shipping_hint);
 
         self.ui.label(cx, ids!(bag_subtotal_label)).set_text(
             cx,
@@ -177,6 +271,73 @@ impl App {
         self.persistent_state.cart.remove(&item_id);
         self.persist_state();
         self.render_bag(cx);
+    }
+
+    pub(in crate::app) fn step_bag_item_quantity(
+        &mut self,
+        cx: &mut Cx,
+        slot_index: usize,
+        delta: i32,
+    ) {
+        let Some((item_id, next_qty)) =
+            self.persistent_state.cart.items.get(slot_index).map(|item| {
+                let updated = (item.quantity as i32 + delta).clamp(1, 99) as u32;
+                (item.id.clone(), updated)
+            })
+        else {
+            return;
+        };
+        self.persistent_state.cart.set_quantity(&item_id, next_qty);
+        self.persist_state();
+        self.render_bag(cx);
+    }
+
+    pub(in crate::app) fn save_bag_item_for_later(&mut self, cx: &mut Cx, slot_index: usize) {
+        let Some(item) = self.persistent_state.cart.items.get(slot_index).cloned() else {
+            return;
+        };
+        if !self.persistent_state.wishlist.has(&item.product_id) {
+            let slug = self
+                .find_cached_product(&item.product_id)
+                .map(|product| product.slug)
+                .unwrap_or_else(|| item.name.clone());
+            self.persistent_state
+                .wishlist
+                .toggle(fsociety_store::WishlistItem {
+                    id: item.product_id.clone(),
+                    slug,
+                    name: item.name.clone(),
+                    price: item.price.clone(),
+                    currency: item.currency.clone(),
+                    image: item.image.clone(),
+                    category_slug: item.category_slug.clone(),
+                    category_name: item.category_name.clone(),
+                });
+        }
+        self.persistent_state.cart.remove(&item.id);
+        self.persist_state();
+        self.render_wishlist(cx);
+        self.render_bag(cx);
+        self.ui
+            .label(cx, ids!(bag_status))
+            .set_text(cx, "Moved item to your Saved list.");
+    }
+
+    pub(in crate::app) fn open_bag_item(&mut self, cx: &mut Cx, slot_index: usize) {
+        let Some(product_id) = self
+            .persistent_state
+            .cart
+            .items
+            .get(slot_index)
+            .map(|item| item.product_id.clone())
+        else {
+            return;
+        };
+        let target = self
+            .find_cached_product(&product_id)
+            .map(|product| product.slug)
+            .unwrap_or(product_id);
+        self.navigate_to(cx, crate::routes::Route::Product(target));
     }
 
     pub(in crate::app) fn render_payment(&mut self, cx: &mut Cx) {

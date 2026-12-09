@@ -147,6 +147,18 @@ pub(in crate::app) fn home_strip_card_paths() -> &'static [(Vec<LiveId>, Vec<Liv
     })
 }
 
+pub(in crate::app) fn home_recent_card_paths() -> &'static [(Vec<LiveId>, Vec<LiveId>)] {
+    static CARDS: OnceLock<Vec<(Vec<LiveId>, Vec<LiveId>)>> = OnceLock::new();
+    CARDS.get_or_init(|| {
+        (0..HOME_CATEGORY_STRIP_SLOTS)
+            .map(|index| {
+                let parent = format!("home_recent_card_{index}");
+                (path(&parent), child_path(&parent, "strip_image"))
+            })
+            .collect()
+    })
+}
+
 pub(in crate::app) fn related_product_card_paths() -> &'static [ProductCardPaths] {
     static CARDS: OnceLock<Vec<ProductCardPaths>> = OnceLock::new();
     CARDS.get_or_init(|| build_card_paths("related_product_card", 2))
@@ -196,6 +208,27 @@ impl App {
                     if release.is_tap_in(self.ui.widget(cx, card_id).area().rect(cx)) {
                         return Some(routes::Route::Product(
                             self.home_category_items[index].slug.clone(),
+                        ));
+                    }
+                }
+            }
+            let recent_rect = self
+                .ui
+                .view(cx, ids!(home_recent_strip_scroll))
+                .area()
+                .rect(cx);
+            if self.persistent_state.settings.show_recently_viewed
+                && recent_rect.contains(release.abs_start)
+                && recent_rect.contains(release.abs_end)
+            {
+                for (index, (card_id, _)) in home_recent_card_paths()
+                    .iter()
+                    .take(self.persistent_state.recently_viewed.len())
+                    .enumerate()
+                {
+                    if release.is_tap_in(self.ui.widget(cx, card_id).area().rect(cx)) {
+                        return Some(routes::Route::Product(
+                            self.persistent_state.recently_viewed[index].slug.clone(),
                         ));
                     }
                 }
@@ -256,6 +289,81 @@ impl App {
         self.ui
             .button(cx, ids!(category_all_button))
             .set_open(cx, self.selected_category.is_none());
+        self.render_shop_sort_controls(cx);
+    }
+
+    pub(in crate::app) fn render_shop_sort_controls(&mut self, cx: &mut Cx) {
+        let sort = self.persistent_state.settings.default_sort;
+        for (button_id, pref) in [
+            (
+                ids!(shop_sort_newest),
+                fsociety_store::SortPreference::Newest,
+            ),
+            (
+                ids!(shop_sort_price_asc),
+                fsociety_store::SortPreference::PriceAsc,
+            ),
+            (
+                ids!(shop_sort_price_desc),
+                fsociety_store::SortPreference::PriceDesc,
+            ),
+        ] {
+            self.ui.button(cx, button_id).set_open(cx, sort == pref);
+        }
+        let hide_sold_out = self.persistent_state.settings.hide_out_of_stock;
+        self.ui
+            .button(cx, ids!(shop_stock_chip))
+            .set_open(cx, hide_sold_out);
+    }
+
+    pub(in crate::app) fn record_recently_viewed(
+        &mut self,
+        cx: &mut Cx,
+        product: &fsociety_api::Product,
+    ) {
+        let image = product
+            .images
+            .iter()
+            .min_by_key(|image| image.position)
+            .map(|image| image.url.clone());
+        self.persistent_state
+            .push_recently_viewed(fsociety_store::WishlistItem {
+                id: product.id.clone(),
+                slug: product.slug.clone(),
+                name: product.name.clone(),
+                price: product.price.to_string(),
+                currency: product.currency.clone(),
+                image,
+                category_slug: product.category.slug.clone(),
+                category_name: product.category.name.clone(),
+            });
+        self.persist_state();
+        self.render_recently_viewed(cx);
+    }
+
+    pub(in crate::app) fn render_recently_viewed(&mut self, cx: &mut Cx) {
+        let show = self.persistent_state.settings.show_recently_viewed
+            && !self.persistent_state.recently_viewed.is_empty();
+        self.ui
+            .view(cx, ids!(home_recent_section))
+            .set_visible(cx, matches!(&self.route, Some(routes::Route::Home)) && show);
+        let items: Vec<_> = self
+            .persistent_state
+            .recently_viewed
+            .iter()
+            .take(HOME_CATEGORY_STRIP_SLOTS)
+            .cloned()
+            .collect();
+        for (index, (card_id, image_id)) in home_recent_card_paths().iter().enumerate() {
+            let item = items.get(index);
+            self.ui.widget(cx, card_id).set_visible(cx, item.is_some());
+            let Some(item) = item else {
+                continue;
+            };
+            if let Some(url) = item.image.as_deref() {
+                self.queue_image(cx, image_id, url);
+            }
+        }
     }
 
     pub(in crate::app) fn render_catalogue_products(&mut self, cx: &mut Cx) {
