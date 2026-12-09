@@ -197,6 +197,9 @@ impl App {
             .view(cx, ids!(kicks_mascot_art))
             .set_visible(cx, is_shoes && mascots_enabled);
         self.ui
+            .view(cx, ids!(kicks_mascot_dock))
+            .set_visible(cx, is_shoes && mascots_enabled);
+        self.ui
             .widget(cx, ids!(kicks_mascot_status))
             .set_visible(cx, is_shoes && mascots_enabled);
         self.ui

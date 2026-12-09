@@ -58,9 +58,10 @@ pub const SIGNAL_APPLE_CTA_HOVER: Rgb = Rgb(0xe0, 0x28, 0x40);
 pub const SIGNAL_APPLE_CTA_DOWN: Rgb = Rgb(0xa8, 0x17, 0x2a);
 
 // Cyber Streetwear / Kicks section tokens
-pub const KICKS_VOID: Rgb = Rgb(0x09, 0x0e, 0x0c);
-pub const KICKS_SURFACE: Rgb = Rgb(0x13, 0x1b, 0x18);
-pub const KICKS_RAISED: Rgb = Rgb(0x1d, 0x29, 0x24);
+pub const KICKS_VOID: Rgb = Rgb(0x0a, 0x0c, 0x10);
+pub const KICKS_SURFACE: Rgb = Rgb(0x13, 0x16, 0x1e);
+pub const KICKS_RAISED: Rgb = Rgb(0x1c, 0x21, 0x2c);
+pub const KICKS_STUDIO: Rgb = Rgb(0xf4, 0xf6, 0xf9);
 pub const KICKS_VOLT: Rgb = Rgb(0xb8, 0xff, 0x1a);
 pub const KICKS_VOLT_DIM: Rgb = Rgb(0x28, 0x48, 0x10);
 pub const KICKS_MINT: Rgb = Rgb(0x2c, 0xe6, 0xa8);

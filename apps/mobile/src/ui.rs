@@ -44,17 +44,17 @@ script_mod! {
     let theme_glass_surface = #(ScriptValue::from_color(fsociety_theme::GLASS_SURFACE.with_alpha(0xf0)))
     let theme_card_surface = #(ScriptValue::from_color(fsociety_theme::PANEL.with_alpha(0xf0)))
     let theme_glass_icon = #(ScriptValue::from_color(fsociety_theme::GLASS_RAISED.with_alpha(0xa8)))
-    let theme_kicks_surface = #(ScriptValue::from_color(fsociety_theme::KICKS_SURFACE.with_alpha(0xe8)))
-    let theme_kicks_raised = #(ScriptValue::from_color(fsociety_theme::KICKS_RAISED.with_alpha(0xdc)))
-    let theme_kicks_well = #(ScriptValue::from_color(fsociety_theme::KICKS_VOID.with_alpha(0xc2)))
+    let theme_kicks_surface = #(ScriptValue::from_color(fsociety_theme::KICKS_SURFACE.with_alpha(0xee)))
+    let theme_kicks_raised = #(ScriptValue::from_color(fsociety_theme::KICKS_RAISED.with_alpha(0xe4)))
+    let theme_kicks_well = #(ScriptValue::from_color(fsociety_theme::KICKS_VOID.with_alpha(0xc8)))
+    let theme_kicks_studio = #(ScriptValue::from_color(fsociety_theme::KICKS_STUDIO.to_rgba_u32()))
+    let theme_kicks_steel_border = #(ScriptValue::from_color(fsociety_theme::STEEL.with_alpha(0x36)))
     let theme_kicks_volt = #(ScriptValue::from_color(fsociety_theme::KICKS_VOLT.to_rgba_u32()))
     let theme_kicks_volt_dim = #(ScriptValue::from_color(fsociety_theme::KICKS_VOLT_DIM.with_alpha(0xe6)))
     let theme_kicks_volt_border = #(ScriptValue::from_color(fsociety_theme::KICKS_VOLT.with_alpha(0x78)))
     let theme_kicks_mint = #(ScriptValue::from_color(fsociety_theme::KICKS_MINT.to_rgba_u32()))
     let theme_kicks_violet = #(ScriptValue::from_color(fsociety_theme::KICKS_VIOLET.to_rgba_u32()))
-    let theme_kicks_violet_border = #(ScriptValue::from_color(fsociety_theme::KICKS_VIOLET.with_alpha(0x72)))
-    let theme_kicks_magenta_well = #(ScriptValue::from_color(fsociety_theme::KICKS_MAGENTA.with_alpha(0x46)))
-    let theme_kicks_magenta_border = #(ScriptValue::from_color(fsociety_theme::KICKS_MAGENTA.with_alpha(0x98)))
+    let theme_kicks_violet_border = #(ScriptValue::from_color(fsociety_theme::KICKS_VIOLET.with_alpha(0x62)))
 
     // These are per-instance component templates. Applying set_type_default()
     // here mutates Makepad's global Button/View defaults and replaces unrelated
@@ -322,7 +322,7 @@ script_mod! {
         show_bg: true
         draw_bg +: {
             color: theme_kicks_surface
-            border_color: theme_kicks_volt_border
+            border_color: theme_kicks_steel_border
             border_size: 1.0
             border_radius: 14.0
             pixel: fn() {
@@ -343,12 +343,11 @@ script_mod! {
                 let depth = max(-sdf.shape, 0.0)
                 let uv = self.pos
                 let top_dome = (1.0 - smoothstep(0.0, 0.45, uv.y)) * 0.055
-                let edge_glow = smoothstep(5.0, 0.0, depth) * 0.045
-                var col = self.color.rgb + vec3(top_dome * 0.6, top_dome + edge_glow, top_dome * 0.8 + edge_glow)
-                col = mix(col, vec3(0.72, 1.0, 0.14), smoothstep(1.6, 0.0, depth) * (1.0 - uv.y) * 0.14)
+                let edge_glow = smoothstep(5.0, 0.0, depth) * 0.035
+                var col = self.color.rgb + vec3(top_dome + edge_glow, top_dome + edge_glow, top_dome + edge_glow + 0.008)
                 let clamped = clamp(col, vec3(0.0, 0.0, 0.0), vec3(1.0, 1.0, 1.0))
                 sdf.fill_keep(vec4(clamped, self.color.a))
-                let stroke_col = mix(self.border_color.rgb, vec3(0.55, 0.36, 0.96), clamp(uv.x * 0.7 + uv.y * 0.3, 0.0, 1.0))
+                let stroke_col = mix(self.border_color.rgb, vec3(0.72, 1.0, 0.14), clamp((1.0 - uv.y) * 0.35, 0.0, 0.35))
                 sdf.stroke(vec4(stroke_col, self.border_color.a), self.border_size)
                 return sdf.result
             }
@@ -359,15 +358,15 @@ script_mod! {
         width: Fill
         height: Fit
         show_bg: true
-        padding: Inset{top: 8 bottom: 8 left: 14 right: 14}
+        padding: Inset{top: 10 bottom: 10 left: 16 right: 12}
         align: Align{x: 0.5 y: 0.5}
-        flow: Down
-        spacing: 2
+        flow: Right
+        spacing: 10
         draw_bg +: {
-            color: theme_kicks_magenta_well
-            border_color: theme_kicks_magenta_border
-            border_size: 1.15
-            border_radius: 16.0
+            color: theme_kicks_surface
+            border_color: theme_kicks_volt_border
+            border_size: 1.0
+            border_radius: 26.0
             pixel: fn() {
                 let sdf = Sdf2d.viewport(self.pos * self.rect_size)
                 let inset = self.border_size
@@ -384,13 +383,15 @@ script_mod! {
                     r
                 )
                 let uv = self.pos
-                let center_glow = 1.0 - smoothstep(0.0, 0.72, abs(uv.x - 0.5) * 1.35)
-                let top_sheen = (1.0 - smoothstep(0.0, 0.42, uv.y)) * 0.14
-                var col = self.color.rgb + vec3(center_glow * 0.18 + top_sheen, top_sheen * 0.65, center_glow * 0.14 + top_sheen)
+                let depth = max(-sdf.shape, 0.0)
+                let top_sheen = (1.0 - smoothstep(0.0, 0.45, uv.y)) * 0.065
+                let rim_sheen = smoothstep(2.0, 0.0, depth) * (1.0 - smoothstep(0.0, 0.55, uv.y)) * 0.18
+                var col = self.color.rgb + vec3(top_sheen, top_sheen, top_sheen + 0.008)
+                col = mix(col, vec3(0.95, 0.98, 1.0), clamp(rim_sheen, 0.0, 0.40))
                 let clamped = clamp(col, vec3(0.0, 0.0, 0.0), vec3(1.0, 1.0, 1.0))
-                sdf.fill_keep(vec4(clamped, 0.62))
-                let stroke_col = mix(self.border_color.rgb, vec3(0.72, 1.0, 0.14), clamp(uv.x, 0.0, 1.0))
-                sdf.stroke(vec4(stroke_col, 0.78), self.border_size)
+                sdf.fill_keep(vec4(clamped, 0.92))
+                let stroke_col = mix(self.border_color.rgb, vec3(0.55, 0.36, 0.96), clamp(uv.x, 0.0, 1.0))
+                sdf.stroke(vec4(stroke_col, 0.55), self.border_size)
                 return sdf.result
             }
         }
@@ -453,37 +454,26 @@ script_mod! {
     }
 
     let KicksDropCard = RoundedView{
-        width: 244
-        height: 300
+        width: 204
+        height: 264
         show_bg: true
         flow: Down
-        spacing: 6
-        padding: Inset{left: 10 right: 10 top: 10 bottom: 10}
+        spacing: 8
+        padding: Inset{left: 10 right: 10 top: 10 bottom: 12}
         draw_bg +: {
             color: theme_kicks_surface
-            border_color: theme_kicks_volt_border
-            border_size: 1.0
+            border_color: theme_kicks_steel_border
+            border_size: 0.75
             border_radius: 16.0
-        }
-        View{
-            width: Fill
-            height: Fit
-            flow: Right
-            align: Align{y: 0.5}
-            drop_badge := BodyLabel{text: "DROP 01" width: Fit draw_text.color: theme_kicks_volt draw_text.text_style.font_size: 10}
-            Filler{}
-            drop_stock := BodyLabel{text: "IN STOCK" width: Fit draw_text.color: theme_kicks_mint draw_text.text_style.font_size: 10}
         }
         RoundedView{
             width: Fill
-            height: 176
+            height: 158
             align: Align{x: 0.5 y: 0.5}
-            padding: Inset{left: 6 right: 6 top: 6 bottom: 6}
+            padding: Inset{left: 8 right: 8 top: 8 bottom: 8}
             show_bg: true
             draw_bg +: {
-                color: theme_image_surface
-                border_color: theme_kicks_violet_border
-                border_size: 0.75
+                color: theme_kicks_studio
                 border_radius: 12.0
             }
             drop_image := Image{
@@ -493,32 +483,40 @@ script_mod! {
                 downscale_to_drawn_size: true
             }
         }
-        drop_name := BodyLabel{text: "" height: 36 draw_text.color: theme_paper draw_text.text_style.font_size: 13}
-        drop_price := BodyLabel{text: "" height: 22 draw_text.color: theme_kicks_volt draw_text.text_style.font_size: 16}
+        drop_name := BodyLabel{text: "" height: 36 draw_text.color: theme_paper draw_text.text_style.font_size: 12.5}
+        View{
+            width: Fill
+            height: 22
+            flow: Right
+            align: Align{y: 0.5}
+            drop_price := BodyLabel{text: "" width: Fit draw_text.color: theme_kicks_volt draw_text.text_style.font_size: 14}
+            Filler{}
+            drop_stock := BodyLabel{text: "" width: Fit draw_text.color: theme_kicks_mint draw_text.text_style.font_size: 9.5}
+        }
     }
 
     let KicksCard = RoundedView{
         width: Fill
-        height: 326
+        height: 288
         show_bg: true
         flow: Down
-        spacing: 5
-        padding: Inset{left: 8 right: 8 top: 8 bottom: 10}
+        spacing: 8
+        padding: Inset{left: 9 right: 9 top: 9 bottom: 11}
         draw_bg +: {
             color: theme_kicks_surface
-            border_color: theme_kicks_violet_border
+            border_color: theme_kicks_steel_border
             border_size: 0.75
-            border_radius: 14.0
+            border_radius: 16.0
         }
         RoundedView{
             width: Fill
-            height: 204
+            height: 186
             align: Align{x: 0.5 y: 0.5}
-            padding: Inset{left: 5 right: 5 top: 5 bottom: 5}
+            padding: Inset{left: 8 right: 8 top: 8 bottom: 8}
             show_bg: true
             draw_bg +: {
-                color: theme_image_surface
-                border_radius: 10.0
+                color: theme_kicks_studio
+                border_radius: 12.0
             }
             kicks_image := Image{
                 width: Fill
@@ -528,8 +526,15 @@ script_mod! {
             }
         }
         kicks_name := BodyLabel{text: "" height: 36 draw_text.color: theme_paper draw_text.text_style.font_size: 12.5}
-        kicks_price := BodyLabel{text: "" height: 20 draw_text.color: theme_kicks_volt draw_text.text_style.font_size: 14.5}
-        kicks_meta := BodyLabel{text: "" height: 22 draw_text.color: theme_kicks_mint draw_text.text_style.font_size: 10}
+        View{
+            width: Fill
+            height: 22
+            flow: Right
+            align: Align{y: 0.5}
+            kicks_price := BodyLabel{text: "" width: Fit draw_text.color: theme_kicks_volt draw_text.text_style.font_size: 14}
+            Filler{}
+            kicks_meta := BodyLabel{text: "" width: Fit draw_text.color: theme_kicks_mint draw_text.text_style.font_size: 9.5}
+        }
     }
 
     let HomeStripPosterCard = RoundedView{
@@ -1384,18 +1389,7 @@ script_mod! {
 
                             View{
                                 width: Fill
-                                height: Fit
-                                flow: Right
-                                align: Align{y: 0.5}
-                                padding: Inset{left: 2 right: 2}
-                                BodyLabel{text: "● FOOTWEAR VAULT" width: Fit draw_text.color: theme_kicks_mint draw_text.text_style.font_size: 10.5}
-                                Filler{}
-                                BodyLabel{text: "SECTOR 08 // [ 024 ]" width: Fit draw_text.color: theme_kicks_volt draw_text.text_style.font_size: 10.5}
-                            }
-
-                            View{
-                                width: Fill
-                                height: 392
+                                height: 374
                                 new_batch: true
                                 flow: Overlay
                                 kicks_stage_bg := KicksStage{}
@@ -1403,102 +1397,164 @@ script_mod! {
                                     width: Fill
                                     height: Fill
                                     flow: Down
-                                    padding: Inset{top: 12 bottom: 58 left: 16 right: 16}
+                                    padding: Inset{top: 16 bottom: 8 left: 18 right: 18}
                                     View{
                                         width: Fill
                                         height: Fit
                                         flow: Right
                                         align: Align{y: 0.5}
-                                        View{
-                                            width: Fill
-                                            height: Fit
-                                            flow: Down
-                                            spacing: 2
-                                            BodyLabel{
-                                                text: "STEP LOUD."
-                                                draw_text.color: theme_paper
-                                                draw_text.text_style.font_size: 32
-                                            }
-                                            BodyLabel{
-                                                text: "Acid-tuned sneaker editions"
-                                                draw_text.color: theme_steel
-                                                draw_text.text_style.font_size: 12
-                                            }
-                                        }
-                                        BodyLabel{text: "3D LAB" width: Fit draw_text.color: theme_kicks_volt draw_text.text_style.font_size: 10}
+                                        BodyLabel{text: "● FOOTWEAR VAULT" width: Fit draw_text.color: theme_kicks_mint draw_text.text_style.font_size: 10}
+                                        Filler{}
+                                        BodyLabel{text: "SECTOR 08 // 024" width: Fit draw_text.color: theme_kicks_volt draw_text.text_style.font_size: 10}
                                     }
-                                    kicks_mascot_art := View{
+                                    View{
                                         width: Fill
-                                        height: 262
-                                        new_batch: true
-                                        align: Align{x: 0.5 y: 1.0}
-                                        kicks_mascot_image := LiveMascot{
-                                            width: 262
-                                            height: 262
-                                            kicks_mode: true
-                                            directions_src: crate_resource("self:resources/shoes-directions.webp")
-                                            reactions_src: crate_resource("self:resources/shoes-reactions.webp")
-                                            accent: theme_kicks_volt
+                                        height: Fit
+                                        flow: Down
+                                        padding: Inset{top: 6}
+                                        spacing: 2
+                                        BodyLabel{
+                                            text: "STEP LOUD."
+                                            draw_text.color: theme_paper
+                                            draw_text.text_style.font_size: 38
+                                        }
+                                        BodyLabel{
+                                            text: "3D sneaker editions & studio drops"
+                                            draw_text.color: theme_steel
+                                            draw_text.text_style.font_size: 12
                                         }
                                     }
+                                    Filler{}
                                 }
-                                View{
+                                kicks_mascot_art := View{
                                     width: Fill
                                     height: Fill
-                                    align: Align{y: 1.0}
-                                    padding: Inset{left: 12 right: 12 bottom: 12}
-                                    KicksNameplate{
-                                        flow: Right
-                                        align: Align{y: 0.5}
-                                        spacing: 10
-                                        View{
-                                            width: Fill
-                                            height: Fit
-                                            flow: Down
-                                            spacing: 2
-                                            BodyLabel{text: ">>> KAIYO · SNEAKER LAB <<<" width: Fit draw_text.color: theme_kicks_volt draw_text.text_style.font_size: 9.5}
-                                            kicks_mascot_status := BodyLabel{
-                                                text: "Tap Kaiyo to flex sneakers."
-                                                width: Fill
-                                                draw_text.color: theme_paper
-                                                draw_text.text_style.font_size: 12
-                                            }
-                                        }
-                                        kicks_boop_button := KicksGlassChip{
-                                            text: "FLEX ↻"
-                                            width: Fit
-                                            height: 34
-                                            padding: Inset{left: 14 right: 14}
-                                            draw_bg.border_radius: 17.0
-                                        }
+                                    new_batch: true
+                                    align: Align{x: 0.5 y: 1.0}
+                                    padding: Inset{bottom: 6}
+                                    kicks_mascot_image := LiveMascot{
+                                        width: 274
+                                        height: 274
+                                        kicks_mode: true
+                                        directions_src: crate_resource("self:resources/shoes-directions.webp")
+                                        reactions_src: crate_resource("self:resources/shoes-reactions.webp")
+                                        accent: theme_kicks_volt
                                     }
                                 }
                             }
 
-                            View{
-                                width: Fill
-                                height: Fit
-                                flow: Right
-                                align: Align{y: 0.5}
-                                padding: Inset{left: 2 right: 2}
-                                BodyLabel{text: "FEATURED DROPS" width: Fit draw_text.color: theme_kicks_volt draw_text.text_style.font_size: 11}
-                                Filler{}
-                                shoes_carousel_counter := BodyLabel{text: "00 CURATED DROPS" width: Fit draw_text.color: theme_steel draw_text.text_style.font_size: 10.5}
+                            kicks_mascot_dock := KicksNameplate{
+                                View{
+                                    width: Fill
+                                    height: Fit
+                                    flow: Down
+                                    spacing: 2
+                                    BodyLabel{text: "KAIYO · SNEAKER LAB" width: Fit draw_text.color: theme_kicks_volt draw_text.text_style.font_size: 9.5}
+                                    kicks_mascot_status := BodyLabel{
+                                        text: "Tap Kaiyo to flex sneakers."
+                                        width: Fill
+                                        draw_text.color: theme_paper
+                                        draw_text.text_style.font_size: 12
+                                    }
+                                }
+                                kicks_boop_button := KicksGlassChip{
+                                    text: "FLEX ↻"
+                                    width: Fit
+                                    height: 36
+                                    padding: Inset{left: 16 right: 16}
+                                    draw_bg.border_radius: 18.0
+                                }
                             }
 
-                            shoes_spotlight_card := View{
+                            shoes_lead_card := View{
                                 visible: false
                                 width: Fill
-                                height: 316
+                                height: 344
                                 new_batch: true
                                 flow: Overlay
                                 kicks_spotlight_bg := KicksSpotlight{}
+                                View{
+                                    width: Fill
+                                    height: Fill
+                                    flow: Down
+                                    spacing: 12
+                                    padding: Inset{left: 14 right: 14 top: 14 bottom: 16}
+                                    View{
+                                        width: Fill
+                                        height: Fit
+                                        flow: Right
+                                        align: Align{y: 0.5}
+                                        BodyLabel{text: "FLAGSHIP SPOTLIGHT" width: Fit draw_text.color: theme_kicks_volt draw_text.text_style.font_size: 10}
+                                        Filler{}
+                                        shoes_lead_stock := BodyLabel{text: "IN STOCK" width: Fit draw_text.color: theme_kicks_mint draw_text.text_style.font_size: 10}
+                                    }
+                                    RoundedView{
+                                        width: Fill
+                                        height: 204
+                                        align: Align{x: 0.5 y: 0.5}
+                                        padding: Inset{left: 10 right: 10 top: 10 bottom: 10}
+                                        show_bg: true
+                                        draw_bg +: {
+                                            color: theme_kicks_studio
+                                            border_radius: 14.0
+                                        }
+                                        shoes_lead_image := Image{
+                                            width: Fill
+                                            height: Fill
+                                            fit: ImageFit.Smallest
+                                            downscale_to_drawn_size: true
+                                        }
+                                    }
+                                    View{
+                                        width: Fill
+                                        height: Fit
+                                        flow: Right
+                                        spacing: 12
+                                        align: Align{y: 0.5}
+                                        View{
+                                            width: Fill
+                                            height: Fit
+                                            flow: Down
+                                            spacing: 3
+                                            shoes_lead_name := BodyLabel{text: "" draw_text.color: theme_paper draw_text.text_style.font_size: 16}
+                                            shoes_lead_sub := BodyLabel{text: "" draw_text.color: theme_steel draw_text.text_style.font_size: 11}
+                                        }
+                                        View{
+                                            width: Fit
+                                            height: Fit
+                                            flow: Down
+                                            align: Align{x: 1.0}
+                                            spacing: 2
+                                            shoes_lead_price := BodyLabel{text: "" width: Fit draw_text.color: theme_kicks_volt draw_text.text_style.font_size: 16.5}
+                                            BodyLabel{text: "INSPECT →" width: Fit draw_text.color: theme_steel draw_text.text_style.font_size: 9.5}
+                                        }
+                                    }
+                                }
+                            }
+
+                            shoes_drop_section := View{
+                                visible: false
+                                width: Fill
+                                height: Fit
+                                flow: Down
+                                spacing: 8
+                                View{
+                                    width: Fill
+                                    height: Fit
+                                    flow: Right
+                                    align: Align{y: 0.5}
+                                    padding: Inset{left: 2 right: 2}
+                                    BodyLabel{text: "LIVE ROTATION" width: Fit draw_text.color: theme_paper draw_text.text_style.font_size: 16}
+                                    Filler{}
+                                    shoes_carousel_counter := BodyLabel{text: "00 PAIRS" width: Fit draw_text.color: theme_steel draw_text.text_style.font_size: 10.5}
+                                }
                                 shoes_carousel_scroll := View{
                                     width: Fill
-                                    height: 316
+                                    height: 272
+                                    new_batch: true
                                     flow: Right
                                     spacing: 12
-                                    padding: Inset{left: 8 right: 8 top: 8 bottom: 8}
+                                    padding: Inset{left: 2 right: 12 top: 2 bottom: 4}
                                     clip_x: true
                                     clip_y: true
                                     scroll_bars: ScrollBars{
@@ -1522,13 +1578,13 @@ script_mod! {
                                 draw_bg.border_radius: 26.0
                                 View{
                                     width: Fill
-                                    height: 40
+                                    height: 38
                                     flow: Right
                                     spacing: 6
-                                    shoes_filter_all := KicksGlassChip{text: "ALL" width: Fill}
-                                    shoes_filter_low := KicksGlassChip{text: "PRICE ↑" width: Fill}
-                                    shoes_filter_high := KicksGlassChip{text: "PRICE ↓" width: Fill}
-                                    shoes_filter_stock := KicksGlassChip{text: "IN STOCK" width: Fit padding: Inset{left: 12 right: 12}}
+                                    shoes_filter_all := KicksGlassChip{text: "ALL" width: Fill height: 38}
+                                    shoes_filter_low := KicksGlassChip{text: "LOW ↑" width: Fill height: 38}
+                                    shoes_filter_high := KicksGlassChip{text: "HIGH ↓" width: Fill height: 38}
+                                    shoes_filter_stock := KicksGlassChip{text: "READY" width: Fit height: 38 padding: Inset{left: 14 right: 14}}
                                 }
                             }
                             shoes_status := BodyLabel{text: "Syncing Footwear Vault…" draw_text.color: theme_steel draw_text.text_style.font_size: 12}
@@ -1543,6 +1599,7 @@ script_mod! {
                                 visible: false
                                 width: Fill
                                 height: 220
+                                new_batch: true
                                 flow: Right
                                 spacing: 10
                                 shoes_skeleton_0 := FireflyField{width: Fill height: 220 shimmer: 1.0}

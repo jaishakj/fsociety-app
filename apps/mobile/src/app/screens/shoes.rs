@@ -91,7 +91,7 @@ pub(in crate::app) fn shoes_drop_card_paths() -> &'static [ProductCardPaths] {
             "drop_name",
             "drop_price",
             "drop_stock",
-            "drop_badge",
+            "",
         )
     })
 }
@@ -115,11 +115,16 @@ impl App {
             return None;
         }
         let visible_items = self.visible_shoes_items();
+        if let Some(lead) = visible_items.first() {
+            if release.is_tap_in(self.ui.widget(cx, ids!(shoes_lead_card)).area().rect(cx)) {
+                return Some(routes::Route::Product(lead.slug.clone()));
+            }
+        }
         let drop_paths = shoes_drop_card_paths();
-        let drop_count = visible_items.len().min(SHOES_DROP_SLOTS);
+        let drop_count = visible_items.len().saturating_sub(1).min(SHOES_DROP_SLOTS);
         for (index, card) in drop_paths.iter().take(drop_count).enumerate() {
             if release.is_tap_in(self.ui.widget(cx, &card.card).area().rect(cx)) {
-                return Some(routes::Route::Product(visible_items[index].slug.clone()));
+                return Some(routes::Route::Product(visible_items[index + 1].slug.clone()));
             }
         }
         if let Some(index) = tapped_card_index(
@@ -242,28 +247,60 @@ impl App {
         let is_shoes_route = matches!(&self.route, Some(routes::Route::Shoes));
         let show_badges = self.persistent_state.settings.show_stock_badges;
 
-        let drop_count = total.min(SHOES_DROP_SLOTS);
+        if let Some(lead) = visible_items.first() {
+            self.ui
+                .view(cx, ids!(shoes_lead_card))
+                .set_visible(cx, is_shoes_route);
+            self.ui
+                .label(cx, ids!(shoes_lead_name))
+                .set_text(cx, &lead.name);
+            self.ui
+                .label(cx, ids!(shoes_lead_sub))
+                .set_text(cx, &format!("{} · Edition Spotlight", lead.category.name));
+            self.ui
+                .label(cx, ids!(shoes_lead_price))
+                .set_text(cx, &format!("{} {}", lead.currency, lead.price));
+            let lead_stock = if show_badges {
+                stock_summary(lead.stock).to_ascii_uppercase()
+            } else {
+                "FEATURED".to_owned()
+            };
+            self.ui
+                .label(cx, ids!(shoes_lead_stock))
+                .set_text(cx, &lead_stock);
+            if let Some(image_url) = lead
+                .images
+                .iter()
+                .min_by_key(|img| img.position)
+                .map(|img| img.url.as_str())
+            {
+                self.queue_image(cx, ids!(shoes_lead_image), image_url);
+            }
+        } else {
+            self.ui
+                .view(cx, ids!(shoes_lead_card))
+                .set_visible(cx, false);
+        }
+
+        let drop_count = total.saturating_sub(1).min(SHOES_DROP_SLOTS);
         self.ui
-            .view(cx, ids!(shoes_spotlight_card))
+            .view(cx, ids!(shoes_drop_section))
             .set_visible(cx, is_shoes_route && drop_count > 0);
         self.ui
             .label(cx, ids!(shoes_carousel_counter))
-            .set_text(cx, &format!("{drop_count:02} CURATED DROPS"));
+            .set_text(cx, &format!("{drop_count:02} ROTATION PAIRS"));
         for (index, card) in shoes_drop_card_paths().iter().enumerate() {
-            let product = visible_items.get(index);
+            let product = visible_items.get(index + 1);
             self.ui
                 .widget(cx, &card.card)
                 .set_visible(cx, product.is_some());
             let Some(product) = product else {
                 continue;
             };
-            self.ui
-                .label(cx, &card.open)
-                .set_text(cx, &format!("DROP {:02}", index + 1));
             let badge = if show_badges {
-                stock_summary(product.stock)
+                stock_summary(product.stock).to_ascii_uppercase()
             } else {
-                product.category.name.clone()
+                "READY".to_owned()
             };
             self.ui.label(cx, &card.meta).set_text(cx, &badge);
             self.ui.label(cx, &card.name).set_text(cx, &product.name);
@@ -299,10 +336,9 @@ impl App {
                 .label(cx, &card.price)
                 .set_text(cx, &format!("{} {}", product.currency, product.price));
             let meta_text = if show_badges {
-                let badge = stock_summary(product.stock);
-                format!("{}  ·  {badge}", product.category.name)
+                stock_summary(product.stock).to_ascii_uppercase()
             } else {
-                product.category.name.clone()
+                "READY".to_owned()
             };
             self.ui.label(cx, &card.meta).set_text(cx, &meta_text);
             if let Some(image_url) = product

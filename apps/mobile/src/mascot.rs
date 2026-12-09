@@ -46,7 +46,8 @@ const REACTION_BLINK: usize = 0;
 const REACTION_SLEEPY: usize = 6;
 const REACTION_DIZZY: usize = 7;
 const BOOP_PAYOFFS: [usize; 6] = [1, 2, 8, 4, 5, 3];
-const KICKS_PAYOFFS: [usize; 6] = [4, 2, 8, 1, 5, 3];
+const KICKS_BLINK_SECS: f64 = 0.065;
+const KICKS_PAYOFFS: [usize; 6] = [4, 2, 1, 4, 2, 1];
 
 script_mod! {
     use mod.prelude.widgets_internal.*
@@ -76,12 +77,10 @@ script_mod! {
             let shadow_a = (1.0 - smoothstep(0.20, 1.0, dot(sd, sd))) * (0.44 * clamp(self.shadow_scale, 0.4, 1.25))
             let shadow_p = vec4(0.0, 0.0, 0.0, shadow_a)
 
-            // Neon floor halo & tilted cyber halo ring for Kicks mode.
-            let floor_ring_d = length((sp - shadow_center) / vec2(0.30 * self.shadow_scale, 0.052 * self.shadow_scale))
-            let floor_ring_a = smoothstep(1.12, 0.92, floor_ring_d) * smoothstep(0.66, 0.88, floor_ring_d) * (0.34 + self.glow_strength * 0.55) * self.kicks_mode
-            let orbit_d = length((sp - vec2(0.5, 0.20 + self.anim_offset.y * 0.6)) / vec2(0.38, 0.085))
-            let orbit_a = smoothstep(1.08, 0.96, orbit_d) * smoothstep(0.84, 0.94, orbit_d) * (0.28 + self.glow_strength * 0.50) * self.kicks_mode
-            let ring_p = vec4(self.accent_color.xyz * (floor_ring_a + orbit_a), clamp(floor_ring_a + orbit_a, 0.0, 0.85))
+            // Neon floor turntable halo for Kicks mode (stage canvas handles aerial arcs cleanly).
+            let floor_ring_d = length((sp - shadow_center) / vec2(0.32 * self.shadow_scale, 0.056 * self.shadow_scale))
+            let floor_ring_a = smoothstep(1.12, 0.92, floor_ring_d) * smoothstep(0.64, 0.88, floor_ring_d) * (0.42 + self.glow_strength * 0.56) * self.kicks_mode
+            let ring_p = vec4(self.accent_color.xyz * floor_ring_a, clamp(floor_ring_a, 0.0, 0.88))
 
             // Soft celebration glow behind the character during reactions.
             let gd = (sp - vec2(0.5, 0.48)) / vec2(0.36, 0.40)
@@ -98,10 +97,10 @@ script_mod! {
                 rot.x / max(self.anim_scale.x, 0.1),
                 rot.y / max(self.anim_scale.y, 0.1)
             )
-            // Keep 8% headroom inside the frame so full-body kicks/hops never clip.
-            let local = unscaled / 0.92 + pivot
+            let frame_scale = mix(0.92, 0.965, self.kicks_mode)
+            let local = unscaled / frame_scale + pivot
             let height_factor = clamp((pivot.y - local.y) / pivot.y, 0.0, 1.0)
-            let depth_pinch = 1.0 - (local.y - 0.5) * self.anim_bend * 0.25 * self.kicks_mode
+            let depth_pinch = 1.0 - (local.y - 0.5) * self.anim_bend * 0.38 * self.kicks_mode
             let curved_x = (local.x - 0.5) * depth_pinch + 0.5 - self.anim_bend * height_factor * height_factor
             let tile_uv = vec2(curved_x, local.y)
 
@@ -312,9 +311,15 @@ impl LiveMascotWidget {
                 &BOOP_PAYOFFS
             };
             let payoff = pool[(self.boop_count as usize - 1) % pool.len()];
-            self.active_reaction = Some(REACTION_BLINK);
-            self.payoff_reaction = Some(payoff);
-            self.payoff_at = now + BOOP_BLINK_SECS;
+            if self.kicks_mode {
+                self.active_reaction = None;
+                self.payoff_reaction = Some(payoff);
+                self.payoff_at = now + KICKS_BLINK_SECS;
+            } else {
+                self.active_reaction = Some(REACTION_BLINK);
+                self.payoff_reaction = Some(payoff);
+                self.payoff_at = now + BOOP_BLINK_SECS;
+            }
             self.reaction_until = now + BOOP_DURATION_SECS;
         }
 
@@ -530,15 +535,15 @@ impl LiveMascotWidget {
         let mut shadow_scale = 1.0 - 0.03 * breath;
         let mut glow = 0.0_f32;
         if self.kicks_mode {
-            let beat = (t * 4.6).sin();
-            let groove = (t * 2.3).sin();
-            sx *= 1.0 + beat * 0.011;
-            sy *= 1.0 - beat * 0.014;
-            off_y += beat.abs() * -0.010;
-            tilt += groove * 0.028;
-            bend += groove * 0.016;
-            shadow_scale *= 1.0 - beat.abs() * 0.05;
-            glow = 0.14 + 0.08 * (0.5 + 0.5 * (t * 3.1).sin());
+            let beat = (t * 4.2).sin();
+            let groove = (t * 2.1).sin();
+            sx *= 1.0 + beat * 0.014;
+            sy *= 1.0 - beat * 0.018;
+            off_y += (-beat).max(0.0) * -0.012;
+            tilt += groove * 0.032 + self.aim.x * 0.045;
+            bend += groove * 0.020 + self.aim.x * 0.035;
+            shadow_scale *= 1.0 - (-beat).max(0.0) * 0.06;
+            glow = 0.20 + 0.12 * (0.5 + 0.5 * (t * 3.1).sin()) + (self.aim.x.abs() * 0.16);
         }
 
         // Multi-stage volume-preserving squash & stretch on boop.
@@ -592,7 +597,8 @@ impl LiveMascotWidget {
             self.target_rendered_cell = next_cell;
             self.cell_blend_progress = 0.0;
         }
-        self.cell_blend_progress = (self.cell_blend_progress + dt / 0.16).min(1.0);
+        let blend_secs = if self.kicks_mode { 0.045 } else { 0.16 };
+        self.cell_blend_progress = (self.cell_blend_progress + dt / blend_secs).min(1.0);
         let smooth_blend = smoothstep01(self.cell_blend_progress);
 
         self.draw_bg.cell = next_cell;

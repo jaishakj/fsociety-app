@@ -12,13 +12,13 @@ script_mod! {
         mint_color: vec4(0.17, 0.90, 0.66, 1.0)
         violet_color: vec4(0.55, 0.36, 0.96, 1.0)
         magenta_color: vec4(1.0, 0.18, 0.58, 1.0)
-        base_color: vec4(0.035, 0.055, 0.047, 1.0)
+        base_color: vec4(0.039, 0.047, 0.063, 1.0)
 
         pixel: fn() {
             let sdf = Sdf2d.viewport(self.pos * self.rect_size)
             let w = max(self.rect_size.x, 1.0)
             let h = max(self.rect_size.y, 1.0)
-            let r = min(14.0, min(w, h) * 0.15)
+            let r = min(18.0, min(w, h) * 0.15)
             sdf.box_all(1.0, 1.0, max(w - 2.0, 1.0), max(h - 2.0, 1.0), r, r, r, r)
 
             let uv = self.pos
@@ -26,64 +26,50 @@ script_mod! {
             let aspect = w / h
             let p = vec2((uv.x - 0.5) * aspect, uv.y - 0.5)
 
-            // Deep cyber-studio gradient mixing mint top sheen, obsidian core, violet base lift.
-            let top_tint = (1.0 - smoothstep(0.0, 0.62, uv.y)) * 0.16
-            let bot_tint = smoothstep(0.45, 1.0, uv.y) * 0.24
+            // Stealth obsidian studio depth with crisp diagonal Volt & Violet corner studio wash.
+            let top_right_wash = (1.0 - smoothstep(0.0, 0.85, length(uv - vec2(0.88, 0.14)))) * 0.14
+            let bot_left_wash = (1.0 - smoothstep(0.0, 0.90, length(uv - vec2(0.15, 0.88)))) * 0.20
             var col = self.base_color.xyz
-                + self.mint_color.xyz * top_tint
-                + self.violet_color.xyz * bot_tint
+                + self.volt_color.xyz * top_right_wash
+                + self.violet_color.xyz * bot_left_wash
 
-            // Smooth diagonal Nike/Streetwear energy ribbons behind foreground (Image 3).
-            let wave1 = sin(p.x * 2.7 + t * 1.25) * 0.16 + 0.03 * cos(t * 0.7)
-            let ribbon1 = 1.0 - smoothstep(0.012, 0.088, abs(p.y - wave1))
-            let wave2 = cos(p.x * 2.1 - t * 0.95) * 0.18 - 0.06
-            let ribbon2 = 1.0 - smoothstep(0.012, 0.095, abs(p.y - wave2))
-            col = col + self.volt_color.xyz * (ribbon1 * (0.20 + self.pulse * 0.32))
-            col = col + self.violet_color.xyz * (ribbon2 * (0.24 + self.pulse * 0.20))
+            // Smooth Nike-poster diagonal kinetic energy ribbons sweeping behind Kaiyo.
+            let wave1 = sin(p.x * 2.4 + t * 1.15) * 0.15 + (p.x * -0.18) + 0.04
+            let ribbon1 = 1.0 - smoothstep(0.010, 0.075, abs(p.y - wave1))
+            let wave2 = cos(p.x * 2.0 - t * 0.90) * 0.16 + (p.x * 0.16) - 0.05
+            let ribbon2 = 1.0 - smoothstep(0.010, 0.085, abs(p.y - wave2))
+            col = col + self.volt_color.xyz * (ribbon1 * (0.22 + self.pulse * 0.34))
+            col = col + self.violet_color.xyz * (ribbon2 * (0.24 + self.pulse * 0.22))
 
-            // Subtle floor reflection sheen near kaiyo's sneakers.
-            let floor_glow = exp(-abs(uv.y - 0.80) * 11.0) * (0.18 + self.pulse * 0.34)
-            col = col + self.mint_color.xyz * floor_glow
+            // Illuminated 3D sneaker turntable glow plate anchored beneath Kaiyo's soles (uv.y ~ 0.88).
+            let podium_d = (uv - vec2(0.5, 0.885)) / vec2(0.32, 0.055)
+            let podium_glow = (1.0 - smoothstep(0.10, 1.0, dot(podium_d, podium_d))) * (0.28 + self.pulse * 0.42)
+            col = col + mix(self.volt_color.xyz, self.mint_color.xyz, 0.45) * podium_glow
 
-            // Crisp tilted 3D orbital halo behind Kaiyo with orbiting neon highlight (Image 1).
-            let rot_a = 0.20 * sin(t * 0.68)
-            let ca = cos(rot_a)
-            let sa = sin(rot_a)
-            let hp = p - vec2(0.0, -0.17)
-            let hrot = vec2(hp.x * ca - hp.y * sa, hp.x * sa + hp.y * ca)
-            let halo_d = length(hrot / vec2(0.44, 0.090))
-            let halo_ring = smoothstep(1.07, 0.99, halo_d) * smoothstep(0.88, 0.96, halo_d)
-            let node_angle = t * 1.85
-            let node_pos = vec2(cos(node_angle) * 0.43, sin(node_angle) * 0.088)
-            let node_glint = 1.0 - smoothstep(0.005, 0.052, length(hrot - node_pos))
-            col = col + self.magenta_color.xyz * (halo_ring * (0.48 + self.pulse * 0.42))
-            col = col + vec3(1.0, 0.96, 1.0) * (node_glint * (0.70 + self.pulse * 0.28))
-
-            // Subtle expanding shockwave pulse triggered cleanly on boop/flex.
+            // Crisp expanding sneaker-stomp shockwave triggered cleanly on tap / Flex.
             if self.pulse > 0.005 {
-                let wave_r = (1.0 - self.pulse) * 0.72 + 0.08
-                let shock_d = abs(length(p) - wave_r)
+                let stomp_p = vec2((uv.x - 0.5) * aspect, (uv.y - 0.86) * 2.1)
+                let wave_r = (1.0 - self.pulse) * 0.78 + 0.08
+                let shock_d = abs(length(stomp_p) - wave_r)
                 let shock = (1.0 - smoothstep(0.0, 0.06, shock_d)) * self.pulse
-                col = col + self.volt_color.xyz * (shock * 0.80)
+                col = col + self.volt_color.xyz * (shock * 0.90)
             }
 
-            // Minimal top/bottom architectural accent bar ticks.
-            let rail_top = 1.0 - smoothstep(0.012, 0.022, uv.y)
-            let rail_bot = smoothstep(0.978, 0.988, uv.y)
-            let rail_mask = clamp(rail_top + rail_bot, 0.0, 1.0)
-            let stripe = fract((uv.x * 14.0 - uv.y * 8.0) - t * 0.42)
-            let bar = smoothstep(0.45, 0.55, stripe) * (1.0 - smoothstep(0.85, 0.94, stripe))
-            col = mix(col, self.volt_color.xyz * 0.48, bar * rail_mask * 0.65)
+            // Clean architectural rail tick motif along top edge only.
+            let rail_top = 1.0 - smoothstep(0.008, 0.018, uv.y)
+            let stripe = fract(uv.x * 16.0 - t * 0.38)
+            let bar = smoothstep(0.45, 0.55, stripe) * (1.0 - smoothstep(0.84, 0.92, stripe))
+            col = mix(col, self.volt_color.xyz * 0.52, bar * rail_top * 0.55)
 
-            // Frosted Liquid Glass specular dome + volt/magenta corner rim shimmer.
-            let rim_mix = clamp(uv.x * 0.6 + uv.y * 0.4, 0.0, 1.0)
-            let rim_col = mix(self.volt_color.xyz, self.magenta_color.xyz, rim_mix)
-            let dome = (1.0 - smoothstep(0.0, 0.42, uv.y)) * 0.065
+            // Apple Liquid Glass top specular dome + obsidian/volt corner rim shimmer.
+            let rim_mix = clamp(uv.x * 0.65 + uv.y * 0.35, 0.0, 1.0)
+            let rim_col = mix(self.volt_color.xyz, self.violet_color.xyz, rim_mix)
+            let dome = (1.0 - smoothstep(0.0, 0.40, uv.y)) * 0.06
             col = col + vec3(dome, dome, dome)
 
             let final_col = clamp(col, vec3(0.0, 0.0, 0.0), vec3(1.0, 1.0, 1.0))
-            sdf.fill_keep(vec4(final_col, 0.96))
-            sdf.stroke(vec4(rim_col, 0.48 + self.pulse * 0.32), 1.15)
+            sdf.fill_keep(vec4(final_col, 0.98))
+            sdf.stroke(vec4(rim_col, 0.44 + self.pulse * 0.34), 1.15)
             return sdf.result
         }
     }
@@ -95,49 +81,40 @@ script_mod! {
         volt_color: vec4(0.72, 1.0, 0.10, 1.0)
         violet_color: vec4(0.55, 0.36, 0.96, 1.0)
         mint_color: vec4(0.17, 0.90, 0.66, 1.0)
-        base_color: vec4(0.055, 0.075, 0.070, 1.0)
+        base_color: vec4(0.075, 0.086, 0.118, 1.0)
 
         pixel: fn() {
             let sdf = Sdf2d.viewport(self.pos * self.rect_size)
             let w = max(self.rect_size.x, 1.0)
             let h = max(self.rect_size.y, 1.0)
-            let r = min(14.0, min(w, h) * 0.15)
+            let r = min(18.0, min(w, h) * 0.15)
             sdf.box_all(1.0, 1.0, max(w - 2.0, 1.0), max(h - 2.0, 1.0), r, r, r, r)
 
             let uv = self.pos
             let t = self.time * self.motion_scale
             let p = uv - vec2(0.5, 0.5)
 
-            // Iridescent Converse/Air-inspired dual gradient aura (Images 3 & 5).
+            // Studio spotlight aura framing the centered flagship sneaker plate.
+            let upper_aura = (1.0 - smoothstep(0.0, 0.78, length(uv - vec2(0.5, 0.35)))) * 0.26
+            let volt_glint = (1.0 - smoothstep(0.0, 0.70, length(uv - vec2(0.86, 0.84)))) * 0.16
             var col = self.base_color.xyz
-                + self.violet_color.xyz * ((1.0 - smoothstep(0.0, 0.72, uv.y)) * 0.24)
-                + self.mint_color.xyz * (smoothstep(0.45, 1.0, uv.x) * 0.10)
+                + self.violet_color.xyz * upper_aura
+                + self.volt_color.xyz * volt_glint
 
-            // Swirling volt-lime & violet energy halos framing the floating spotlight sneaker (Image 3).
-            let orbit = sin(p.x * 4.5 - t * 1.6) * 0.16
-            let trail = 1.0 - smoothstep(0.01, 0.085, abs(p.y - orbit))
-            let ring_d = length((p - vec2(0.0, -0.02)) / vec2(0.36, 0.28))
-            let holo_ring = smoothstep(1.06, 0.98, ring_d) * smoothstep(0.88, 0.95, ring_d)
-            col = col + self.volt_color.xyz * (trail * 0.26 + holo_ring * 0.28)
-            col = col + self.violet_color.xyz * (holo_ring * 0.22)
+            // Twin delicate animated suspension cords rising subtly behind the sneaker lightbox.
+            let sway = sin(t * 1.4) * 0.018 * smoothstep(0.0, 0.36, uv.y)
+            let cord_l = 1.0 - smoothstep(0.0015, 0.007, abs(uv.x - (0.37 + sway)))
+            let cord_r = 1.0 - smoothstep(0.0015, 0.007, abs(uv.x - (0.63 + sway * 0.85)))
+            let cord_mask = (1.0 - smoothstep(0.14, 0.30, uv.y)) * smoothstep(0.02, 0.08, uv.y)
+            col = col + vec3(0.86, 0.94, 1.0) * ((cord_l + cord_r) * cord_mask * 0.42)
 
-            // Twin swinging shoelace suspension cords visible above & beside center frame (Image 5).
-            let sway = sin(t * 1.45) * 0.028 * smoothstep(0.0, 0.42, uv.y)
-            let cord_l = 1.0 - smoothstep(0.002, 0.010, abs(uv.x - (0.39 + sway)))
-            let cord_r = 1.0 - smoothstep(0.002, 0.010, abs(uv.x - (0.61 + sway * 0.85)))
-            let cord_mask = 1.0 - smoothstep(0.24, 0.50, uv.y)
-            col = col + vec3(0.90, 0.97, 1.0) * ((cord_l + cord_r) * cord_mask * 0.48)
-
-            // Breathing levitation contact shadow right beneath floating shoe lens (Image 3).
-            let lift = 0.5 + 0.5 * sin(t * 2.2)
-            let sd = (uv - vec2(0.5, 0.72)) / vec2(0.24 + 0.028 * lift, 0.036)
-            let shadow = (1.0 - smoothstep(0.18, 1.0, dot(sd, sd))) * 0.58
-            col = mix(col, vec3(0.01, 0.02, 0.02), shadow)
-
-            let rim = mix(self.violet_color.xyz, self.volt_color.xyz, clamp(uv.x, 0.0, 1.0))
+            // Subtle top specular dome + obsidian chrome hairline border.
+            let top_dome = (1.0 - smoothstep(0.0, 0.38, uv.y)) * 0.05
+            col = col + vec3(top_dome, top_dome, top_dome)
+            let rim = mix(self.violet_color.xyz, self.volt_color.xyz, clamp(uv.x * 0.7 + p.y * 0.3, 0.0, 1.0))
             let final_col = clamp(col, vec3(0.0, 0.0, 0.0), vec3(1.0, 1.0, 1.0))
-            sdf.fill_keep(vec4(final_col, 0.94))
-            sdf.stroke(vec4(rim, 0.46), 1.05)
+            sdf.fill_keep(vec4(final_col, 0.96))
+            sdf.stroke(vec4(rim, 0.42), 1.05)
             return sdf.result
         }
     }
