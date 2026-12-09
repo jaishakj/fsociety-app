@@ -239,7 +239,11 @@ impl MatchEvent for App {
             self.select_tab(cx, tab);
         }
 
-        if self.ui.button(cx, ids!(shoes_retry_button)).clicked(actions) {
+        if self
+            .ui
+            .button(cx, ids!(shoes_retry_button))
+            .clicked(actions)
+        {
             self.shoes_error = None;
             self.shoes_loaded = false;
             self.request_shoes_products(cx);

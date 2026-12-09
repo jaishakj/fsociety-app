@@ -105,7 +105,12 @@ impl App {
             .rect(cx);
         if !open_rect.contains(release.abs_start)
             && !open_rect.contains(release.abs_end)
-            && release.is_tap_in(self.ui.widget(cx, ids!(shoes_spotlight_card)).area().rect(cx))
+            && release.is_tap_in(
+                self.ui
+                    .widget(cx, ids!(shoes_spotlight_card))
+                    .area()
+                    .rect(cx),
+            )
         {
             if let Some(product) = self.shoes_spotlight_product() {
                 return Some(routes::Route::Product(product.slug));
@@ -147,10 +152,7 @@ impl App {
         Some(visible[idx].clone())
     }
 
-    pub(in crate::app) fn is_shoes_request(
-        &self,
-        filters: &fsociety_api::ProductFilters,
-    ) -> bool {
+    pub(in crate::app) fn is_shoes_request(&self, filters: &fsociety_api::ProductFilters) -> bool {
         self.shoes_loading
             && filters.page == Some(1)
             && filters.page_size == Some(SHOES_PAGE_SIZE)
@@ -161,8 +163,7 @@ impl App {
         if self.shoes_loading || self.shoes_loaded {
             return;
         }
-        let Some(category_slug) = resolve_footwear_category_slug(&self.catalogue_categories)
-        else {
+        let Some(category_slug) = resolve_footwear_category_slug(&self.catalogue_categories) else {
             if self.catalogue_categories.is_empty() {
                 if let Some(worker) = self.data.as_ref() {
                     let _ = worker.categories();
@@ -232,7 +233,9 @@ impl App {
             (ids!(shoes_filter_high), ShoesFilterMode::PriceDesc),
             (ids!(shoes_filter_stock), ShoesFilterMode::InStockOnly),
         ] {
-            self.ui.button(cx, button_id).set_open(cx, mode == chip_mode);
+            self.ui
+                .button(cx, button_id)
+                .set_open(cx, mode == chip_mode);
         }
     }
 
@@ -253,10 +256,9 @@ impl App {
             self.ui
                 .label(cx, ids!(shoes_spotlight_name))
                 .set_text(cx, &product.name);
-            self.ui.label(cx, ids!(shoes_spotlight_price)).set_text(
-                cx,
-                &format!("{} {}", product.currency, product.price),
-            );
+            self.ui
+                .label(cx, ids!(shoes_spotlight_price))
+                .set_text(cx, &format!("{} {}", product.currency, product.price));
             let stock_text = if self.persistent_state.settings.show_stock_badges {
                 let badge = stock_summary(product.stock);
                 format!("{} · {badge}", product.category.name)
@@ -293,10 +295,9 @@ impl App {
                 continue;
             };
             self.ui.label(cx, &card.name).set_text(cx, &product.name);
-            self.ui.label(cx, &card.price).set_text(
-                cx,
-                &format!("{} {}", product.currency, product.price),
-            );
+            self.ui
+                .label(cx, &card.price)
+                .set_text(cx, &format!("{} {}", product.currency, product.price));
             let meta_text = if show_badges {
                 let badge = stock_summary(product.stock);
                 format!("{}  ·  {badge}", product.category.name)

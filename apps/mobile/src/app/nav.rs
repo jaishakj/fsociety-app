@@ -190,7 +190,9 @@ impl App {
             .view(cx, ids!(category_filter_section))
             .set_visible(cx, matches!(&route, routes::Route::Shop));
         let is_shoes = matches!(&route, routes::Route::Shoes);
-        self.ui.view(cx, ids!(shoes_screen)).set_visible(cx, is_shoes);
+        self.ui
+            .view(cx, ids!(shoes_screen))
+            .set_visible(cx, is_shoes);
         self.ui
             .view(cx, ids!(kicks_mascot_art))
             .set_visible(cx, is_shoes && mascots_enabled);
