@@ -271,7 +271,7 @@ impl Widget for KicksStageWidget {
                     .unwrap_or(1.0 / 60.0);
                 self.last_time = Some(next.time);
                 if self.pulse > 0.0 {
-                    self.pulse = (self.pulse - dt * 1.8).max(0.0);
+                    self.pulse = decay_pulse(self.pulse, dt);
                 }
                 self.draw_bg.time = next.time as f32;
                 self.draw_bg.pulse = self.pulse;

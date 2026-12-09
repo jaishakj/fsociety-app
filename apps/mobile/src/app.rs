@@ -1260,7 +1260,6 @@ mod tests {
                 status: "published".into(),
                 category: categories[1].clone(),
                 images: Vec::new(),
-                variants: Vec::new(),
             },
             fsociety_api::Product {
                 id: "s2".into(),
@@ -1273,7 +1272,6 @@ mod tests {
                 status: "published".into(),
                 category: categories[1].clone(),
                 images: Vec::new(),
-                variants: Vec::new(),
             },
         ];
         let asc = crate::app::screens::shoes::apply_shoes_filter_and_sort(
