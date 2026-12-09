@@ -883,6 +883,7 @@ script_mod! {
                                     shop_sort_price_desc := SettingChip{text: "HIGH → LOW" width: Fill}
                                     shop_stock_chip := SettingChip{text: "IN STOCK" width: Fit padding: Inset{left: 10 right: 10}}
                                 }
+                                shop_clear_search_button := GlassActionButton{visible: false text: "CLEAR ACTIVE SEARCH" width: Fill height: 38 draw_bg.border_radius: 19.0 draw_text.text_style.font_size: 11.5}
                             }
                             catalogue_row_1 := View{
                                 width: Fill
@@ -1935,6 +1936,19 @@ script_mod! {
                                 account_saved_chip := GlassActionButton{text: "SAVED (0)" width: Fill height: 40 draw_bg.border_radius: 20.0 draw_text.text_style.font_size: 11.5}
                                 account_bag_chip := GlassActionButton{text: "BAG (0)" width: Fill height: 40 draw_bg.border_radius: 20.0 draw_text.text_style.font_size: 11.5}
                             }
+                            account_milestone_card := GlassCardView{
+                                width: Fill
+                                height: Fit
+                                flow: Down
+                                spacing: 4
+                                padding: Inset{top: 12 bottom: 12 left: 14 right: 14}
+                                draw_bg.color: theme_glass_well
+                                draw_bg.border_color: theme_glass_border_soft
+                                draw_bg.border_radius: 8.0
+                                BodyLabel{text: "COLLECTOR MILESTONES" draw_text.color: theme_signal draw_text.text_style.font_size: 10}
+                                account_milestone_title := BodyLabel{text: "First Look Tier · 0 pts" width: Fill draw_text.color: theme_paper draw_text.text_style.font_size: 16}
+                                account_milestone_detail := BodyLabel{text: "0 explored · 0 saved · 0 in bag" width: Fill draw_text.color: theme_steel draw_text.text_style.font_size: 12}
+                            }
                             BodyLabel{text: "Sign in to keep your profile close on every device." draw_text.color: theme_steel draw_text.text_style.font_size: 14}
                             account_auth_panel := View{
                                 width: Fill
@@ -2043,6 +2057,7 @@ script_mod! {
                                 }
                                 settings_stock_toggle := SettingChip{text: "Hide Sold-Out Pieces: OFF" width: Fill height: 44}
                                 settings_badges_toggle := SettingChip{text: "Show Stock Badges: ON" width: Fill height: 44}
+                                settings_restock_toggle := SettingChip{text: "Saved Stock & Restock Notes: ON" width: Fill height: 44}
                                 settings_auto_bag_toggle := SettingChip{text: "Jump to Bag on Add: OFF" width: Fill height: 44}
                             }
 
@@ -2058,6 +2073,7 @@ script_mod! {
                             SettingGroupCard{
                                 BodyLabel{text: "ACCOUNT & SHARING" draw_text.color: theme_signal draw_text.text_style.font_size: 10}
                                 settings_greeting_toggle := SettingChip{text: "Time-of-Day Greeting: ON" width: Fill height: 44}
+                                settings_milestones_toggle := SettingChip{text: "Collector Milestones on Account: ON" width: Fill height: 44}
                                 settings_share_price_toggle := SettingChip{text: "Include Price in Share Links: ON" width: Fill height: 44}
                             }
 

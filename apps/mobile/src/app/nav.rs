@@ -133,6 +133,7 @@ impl App {
         self.ui
             .widget(cx, ids!(account_greeting))
             .set_visible(cx, self.persistent_state.settings.show_greeting);
+        self.render_account_milestones(cx);
         self.ui
             .label(cx, ids!(hero_description))
             .set_text(cx, description);
@@ -361,6 +362,13 @@ impl App {
 
         match route {
             routes::Route::Home => {
+                if let Some(worker) = self
+                    .data
+                    .as_ref()
+                    .filter(|_| self.catalogue_categories.is_empty())
+                {
+                    let _ = worker.categories();
+                }
                 self.render_category_buttons(cx);
                 self.render_recently_viewed(cx);
                 if self.home_category_loaded {
@@ -397,6 +405,13 @@ impl App {
                 }
             }
             routes::Route::Shop => {
+                if let Some(worker) = self
+                    .data
+                    .as_ref()
+                    .filter(|_| self.catalogue_categories.is_empty())
+                {
+                    let _ = worker.categories();
+                }
                 self.render_category_buttons(cx);
                 if self.catalogue_items.is_empty() && self.catalogue_loading_page.is_none() {
                     self.request_catalogue_page(cx, 1);
@@ -546,6 +561,34 @@ impl App {
             routes::Route::Payment => self.render_payment(cx),
             _ => {}
         }
+    }
+
+    pub(in crate::app) fn render_account_milestones(&mut self, cx: &mut Cx) {
+        let show = self.persistent_state.settings.show_style_milestones;
+        self.ui
+            .view(cx, ids!(account_milestone_card))
+            .set_visible(cx, show);
+        if !show {
+            return;
+        }
+        let (tier, explored, score, next_target) = self.persistent_state.style_milestone_tier();
+        let saved = self.persistent_state.wishlist.items.len();
+        let bag = self.persistent_state.cart.total_count() as usize;
+        let title = format!("{tier} Tier · {score} pts");
+        let detail = if tier == "Archivist" {
+            format!("{explored} explored · {saved} saved · {bag} in bag · Top collector tier")
+        } else {
+            let remaining = next_target.saturating_sub(score);
+            format!(
+                "{explored} explored · {saved} saved · {bag} in bag · {remaining} pts to next tier"
+            )
+        };
+        self.ui
+            .label(cx, ids!(account_milestone_title))
+            .set_text(cx, &title);
+        self.ui
+            .label(cx, ids!(account_milestone_detail))
+            .set_text(cx, &detail);
     }
 
     pub(in crate::app) fn find_cached_product(

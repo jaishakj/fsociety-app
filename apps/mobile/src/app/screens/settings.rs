@@ -82,6 +82,14 @@ impl App {
                 settings.show_stock_badges,
             ),
             (
+                ids!(settings_restock_toggle),
+                toggle_text(
+                    "Saved Stock & Restock Notes",
+                    settings.restock_watch_alerts,
+                ),
+                settings.restock_watch_alerts,
+            ),
+            (
                 ids!(settings_auto_bag_toggle),
                 toggle_text("Jump to Bag on Add", settings.auto_open_bag_on_add),
                 settings.auto_open_bag_on_add,
@@ -125,6 +133,14 @@ impl App {
                 ids!(settings_greeting_toggle),
                 toggle_text("Time-of-Day Greeting", settings.show_greeting),
                 settings.show_greeting,
+            ),
+            (
+                ids!(settings_milestones_toggle),
+                toggle_text(
+                    "Collector Milestones on Account",
+                    settings.show_style_milestones,
+                ),
+                settings.show_style_milestones,
             ),
             (
                 ids!(settings_share_price_toggle),
@@ -375,6 +391,25 @@ impl App {
 
         if self
             .ui
+            .button(cx, ids!(settings_restock_toggle))
+            .clicked(actions)
+        {
+            let next = !self.persistent_state.settings.restock_watch_alerts;
+            self.persistent_state.settings.restock_watch_alerts = next;
+            self.render_wishlist(cx);
+            self.save_settings_with_status(
+                cx,
+                if next {
+                    "Live stock & low-stock notes enabled on Saved."
+                } else {
+                    "Live stock notes hidden on Saved."
+                },
+            );
+            return None;
+        }
+
+        if self
+            .ui
             .button(cx, ids!(settings_auto_bag_toggle))
             .clicked(actions)
         {
@@ -504,6 +539,25 @@ impl App {
 
         if self
             .ui
+            .button(cx, ids!(settings_milestones_toggle))
+            .clicked(actions)
+        {
+            let next = !self.persistent_state.settings.show_style_milestones;
+            self.persistent_state.settings.show_style_milestones = next;
+            self.render_account_milestones(cx);
+            self.save_settings_with_status(
+                cx,
+                if next {
+                    "Collector Milestones card shown on Account."
+                } else {
+                    "Collector Milestones card hidden on Account."
+                },
+            );
+            return None;
+        }
+
+        if self
+            .ui
             .button(cx, ids!(settings_share_price_toggle))
             .clicked(actions)
         {
@@ -583,6 +637,9 @@ impl App {
             self.persistent_state.wishlist.items.clear();
             self.persist_state();
             self.render_wishlist(cx);
+            if self.current_product.is_some() {
+                self.render_product(cx);
+            }
             self.render_settings(cx);
             self.ui
                 .label(cx, ids!(settings_status))
@@ -599,6 +656,8 @@ impl App {
             self.invalidate_catalogue_for_filter_change();
             self.home_category_loaded = false;
             self.home_category_tried_slugs.clear();
+            self.render_wishlist(cx);
+            self.render_account_milestones(cx);
             self.save_settings_with_status(cx, "All settings restored to defaults.");
             return None;
         }

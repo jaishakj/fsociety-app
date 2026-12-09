@@ -38,24 +38,26 @@ FSOCIETY Mobile (`com.fsociety.mobile`) is a hardware-accelerated native Android
 ## Features
 
 - **Home & Live Shop Storefront**
-  - Fresh randomized showcase product order on each app launch
-  - Live product search bar accessible from the top header search icon
-  - Category filter chips (`Dress`, `Foot Wears`, `Inner Wears`, `Saree`, `Skirts`, `T-Shirts`, `Tops`), paginated browsing, and infinite-scroll prefetching
-  - Uniform aspect-correct product cards with skeleton shimmer loaders and bounded image caching
-- **Product Detail Experience**
-  - Swipeable full-ratio image gallery with indicator counters
-  - Category-aware size selection, live stock badge, sticky `ADD TO BAG` footer, share action, and wishlist saving
+  - Rotating per-launch category spotlight rail (`Dress`, `Foot Wears`, `Inner Wears`, `Saree`, `Skirts`, `T-Shirts`, `Tops`), fresh mixed showcase grid, and `Recently Viewed` shelf
+  - Dock-side Search toggle with up to 5 recent-search history chips (`RecentSearches`) and an inline Shop `CLEAR ACTIVE SEARCH` reset button
+  - Category filter chips, sort controls (`NEWEST`, `LOW → HIGH`, `HIGH → LOW`), `IN STOCK` filter chip, paginated browsing, and infinite-scroll prefetching
+  - Uniform 3:4 portrait product cards with Liquid Glass styling, skeleton shimmer loaders, and bounded image caching
+- **Product Detail & Saved Wishlist**
+  - Swipeable full-ratio image gallery with thumbnail strip and indicator counters
+  - Category-aware size selection, stock badges, sticky `ADD TO BAG` footer, share action, related pieces, and Wishlist saving
+  - Dedicated **Saved** screen accessible from the header heart button, ordering newest saved pieces first, showing category counts and cached stock/low-stock notes
 - **Bag & Payment Status**
-  - Live header bag icon counter badge, quantity/size breakdown, per-item `×` remove buttons, and decimal-exact subtotal calculation via `rust_decimal`
+  - Live header bag badge, per-item quantity steppers (`-` / `+`) capped against cached product stock, `Save for later` and `×` remove actions, shipping hint, and decimal-exact piece-count subtotal via `rust_decimal`
   - **Checkout** action routes to an explicit payment-status view while server-side order and payment endpoints remain unimplemented on the backend
 - **Reality Knowledge Hub**
-  - Filterable topics and concept cards with reading time, evidence context, tags, and related concepts
+  - Filterable topics, difficulty chips (`ALL`, `BEGINNER`, `INTERMEDIATE`, `ADVANCED`), paginated concept cards, and detailed concept views with sources
 - **Interactive Live Mascots (`Hope` & `Reality Companion`)**
   - Custom `LiveMascot` widget animated with dual sprite atlases (`-directions.webp` and `-reactions.webp`) featuring pointer/touch gaze tracking, blinking, spring squash-and-stretch physics, and tap/boop reactions
-- **Account & Customer Profile**
-  - Customer sign-in and registration against the shared FSOCIETY API, Android Keystore credential storage, and shipping address editing
+- **Account, Collector Milestones & Settings**
+  - Customer sign-in and registration against the shared FSOCIETY API, Android Keystore credential storage, shipping address editing, and local **Collector Milestones** tier card (`First Look`, `Curator`, `Insider`, `Archivist`)
+  - Dedicated **Settings** screen with persistent defaults (`default_sort`, `default_size`, `hide_out_of_stock`, `show_stock_badges`, `restock_watch_alerts`, `auto_open_bag_on_add`, `rotate_home_category`, `show_recently_viewed`, `mascots_enabled`, `ambient_fireflies`, `reduced_motion`, `show_greeting`, `show_style_milestones`, `include_price_in_share`), cache/data clearing actions, and Privacy/Terms views
 - **Smooth Mobile UX**
-  - Tuned inertial touch scrolling across all pages, shader firefly background effects, title decrypt transitions, and a curved icon-based bottom navigation bar (`Home`, `Shop`, `Reality`, `Account`) with per-tab back stacks and Android system Back support
+  - Tuned inertial touch scrolling, shader firefly background effects, title decrypt transitions, and a Liquid Glass curved bottom navigation bar (`Home`, `Shop`, `Reality`, `Account`) + adjacent floating Search button
 
 ---
 
@@ -71,15 +73,16 @@ fsociety-app/
 │   └── src/
 │       ├── main.rs              # App entry point using FontSet::System
 │       ├── app.rs               # Event loop, touch inertia, and screen state
+│       ├── app/nav.rs           # Typed routing, visibility sync, and Collector Milestones card
 │       ├── mascot.rs            # Animated LiveMascot widget & spring/gaze math
 │       ├── images.rs            # Multi-worker bounded HTTPS image loader & LRU/disk cache
 │       ├── data.rs              # Background API worker with request deduplication & cancellation
 │       ├── routes.rs            # Typed routes and per-tab navigation stacks
-│       ├── ui.rs                # Makepad live DSL layout, theme tokens & shaders
-│       └── app/screens/         # Screen controllers (catalogue, product, bag, reality, events)
+│       ├── ui.rs                # Makepad live DSL layout, Liquid Glass theme & shaders
+│       └── app/screens/         # Screen controllers (bag, catalogue, events, product, reality, settings, wishlist)
 ├── crates/
 │   ├── api/                     # Typed blocking REST client, AuthSession & Keystore persistence
-│   ├── store/                   # Persistent local cart, wishlist & atomic JSON storage
+│   ├── store/                   # Persistent cart, wishlist, settings, history & atomic JSON storage
 │   ├── theme/                   # Design system color tokens & contrast tests
 │   └── fx/                      # Reusable animation easing & spring math primitives
 └── docs/mobile/                 # API contract, parity matrix, security audit & design docs

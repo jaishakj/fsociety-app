@@ -50,6 +50,13 @@ impl MatchEvent for App {
             .button(cx, ids!(catalogue_retry_button))
             .clicked(actions)
         {
+            if let Some(worker) = self
+                .data
+                .as_ref()
+                .filter(|_| self.catalogue_categories.is_empty())
+            {
+                let _ = worker.categories();
+            }
             if let Some(page) = self.catalogue_retry_page {
                 self.request_catalogue_page(cx, page);
             }
@@ -113,6 +120,16 @@ impl MatchEvent for App {
             let next = !self.persistent_state.settings.hide_out_of_stock;
             self.persistent_state.settings.hide_out_of_stock = next;
             self.persist_state();
+            self.render_shop_sort_controls(cx);
+            self.request_catalogue_page(cx, 1);
+        }
+        if self
+            .ui
+            .button(cx, ids!(shop_clear_search_button))
+            .clicked(actions)
+        {
+            self.search_query.clear();
+            self.ui.text_input(cx, ids!(search_input)).set_text(cx, "");
             self.render_shop_sort_controls(cx);
             self.request_catalogue_page(cx, 1);
         }

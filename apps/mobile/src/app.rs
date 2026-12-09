@@ -327,18 +327,28 @@ impl App {
                     }
                 }
                 Err(_) => {
+                    let product_hero_failed =
+                        matches!(&self.route, Some(routes::Route::Product(_)))
+                            && targets
+                                .iter()
+                                .any(|image_id| image_id == ids!(product_page_image));
+                    let catalogue_failed = matches!(&self.route, Some(routes::Route::Shop));
                     for image_id in targets {
                         self.image_targets.remove(&image_id);
                         self.loaded_image_urls.remove(&image_id);
                     }
-                    self.ui.label(cx, ids!(product_status)).set_text(
-                        cx,
-                        "A product image could not load. Check your connection and retry.",
-                    );
-                    self.ui.label(cx, ids!(product_action_status)).set_text(
-                        cx,
-                        "This image could not load. Check your connection and try again.",
-                    );
+                    if catalogue_failed {
+                        self.ui.label(cx, ids!(product_status)).set_text(
+                            cx,
+                            "Some product images could not load. Check your connection and retry.",
+                        );
+                    }
+                    if product_hero_failed {
+                        self.ui.label(cx, ids!(product_action_status)).set_text(
+                            cx,
+                            "This image could not load. Check your connection and try again.",
+                        );
+                    }
                 }
             }
         }
@@ -507,8 +517,12 @@ impl App {
                         }
                     } else if let Some(query) = active_search.as_deref() {
                         format!("Showing {loaded} of {total} results for \"{query}\".")
-                    } else if loaded >= total {
-                        format!("Showing all {loaded} pieces from the live catalogue.")
+                    } else if loaded >= total || fetched_up_to >= total {
+                        if hide_sold_out && loaded < total {
+                            format!("Showing {loaded} in-stock pieces (of {total} in catalogue).")
+                        } else {
+                            format!("Showing all {loaded} pieces from the live catalogue.")
+                        }
                     } else if loaded >= crate::app::screens::catalogue::CATALOGUE_CAPACITY {
                         format!(
                             "Showing {loaded} of {total} pieces. The catalogue limit has been reached."
@@ -519,9 +533,12 @@ impl App {
                     self.ui
                         .label(cx, ids!(product_status))
                         .set_text(cx, &status);
+                    let caught_up = loaded >= total
+                        || fetched_up_to >= total
+                        || loaded >= crate::app::screens::catalogue::CATALOGUE_CAPACITY;
                     self.ui.label(cx, ids!(catalogue_page_label)).set_text(
                         cx,
-                        if loaded >= total {
+                        if caught_up {
                             "YOU'RE ALL CAUGHT UP"
                         } else {
                             "MORE PIECES LOAD AS YOU SCROLL"
@@ -1039,6 +1056,7 @@ mod tests {
         let item = fsociety_store::CartItem {
             id: "product-id:M".into(),
             product_id: "product-id".into(),
+            slug: None,
             name: "Dress".into(),
             price: "779.00".into(),
             currency: "INR".into(),
@@ -1049,6 +1067,42 @@ mod tests {
             size: Some(fsociety_store::ProductSize::M),
         };
         assert_eq!(format_bag_subtotal(&[item]), "INR 2337.00");
+    }
+
+    #[test]
+    fn bag_line_max_quantity_respects_combined_stock_across_sizes() {
+        let items = vec![
+            fsociety_store::CartItem {
+                id: "p1:S".into(),
+                product_id: "p1".into(),
+                slug: Some("dress-p1".into()),
+                name: "Dress".into(),
+                price: "500.00".into(),
+                currency: "INR".into(),
+                image: None,
+                quantity: 2,
+                category_slug: "dress".into(),
+                category_name: "Dress".into(),
+                size: Some(fsociety_store::ProductSize::S),
+            },
+            fsociety_store::CartItem {
+                id: "p1:M".into(),
+                product_id: "p1".into(),
+                slug: Some("dress-p1".into()),
+                name: "Dress".into(),
+                price: "500.00".into(),
+                currency: "INR".into(),
+                image: None,
+                quantity: 3,
+                category_slug: "dress".into(),
+                category_name: "Dress".into(),
+                size: Some(fsociety_store::ProductSize::M),
+            },
+        ];
+        let max_s = crate::app::screens::bag::max_quantity_for_bag_line("p1", 2, &items, Some(6));
+        assert_eq!(max_s, 3);
+        let uncapped = crate::app::screens::bag::max_quantity_for_bag_line("p1", 2, &items, None);
+        assert_eq!(uncapped, 99);
     }
 
     #[test]

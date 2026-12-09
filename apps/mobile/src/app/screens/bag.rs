@@ -126,7 +126,37 @@ fn bag_detail_ids() -> [&'static [LiveId]; BAG_IMAGE_SLOTS] {
     ]
 }
 
+pub(in crate::app) fn max_quantity_for_bag_line(
+    item_product_id: &str,
+    item_quantity: u32,
+    cart_items: &[fsociety_store::CartItem],
+    product_stock: Option<u32>,
+) -> u32 {
+    let Some(stock) = product_stock else {
+        return 99;
+    };
+    let total_in_bag = cart_items
+        .iter()
+        .filter(|entry| entry.product_id == item_product_id)
+        .map(|entry| entry.quantity)
+        .fold(0, u32::saturating_add);
+    let remaining = stock.saturating_sub(total_in_bag);
+    item_quantity.saturating_add(remaining).min(99)
+}
+
 impl App {
+    fn max_quantity_for_bag_item(&self, item: &fsociety_store::CartItem) -> u32 {
+        let stock = self
+            .find_cached_product(&item.product_id)
+            .map(|product| product.stock);
+        max_quantity_for_bag_line(
+            &item.product_id,
+            item.quantity,
+            &self.persistent_state.cart.items,
+            stock,
+        )
+    }
+
     pub(in crate::app) fn render_bag(&mut self, cx: &mut Cx) {
         let count = self.persistent_state.cart.total_count();
         let count_label = if count == 0 {
@@ -214,9 +244,10 @@ impl App {
             self.ui
                 .widget(cx, minus_ids[index])
                 .set_disabled(cx, item.quantity <= 1);
+            let max_qty = self.max_quantity_for_bag_item(item);
             self.ui
                 .widget(cx, plus_ids[index])
-                .set_disabled(cx, item.quantity >= 99);
+                .set_disabled(cx, item.quantity >= max_qty);
             if let Some(url) = item.image.as_deref() {
                 self.queue_image(cx, image, url);
             }
@@ -233,10 +264,12 @@ impl App {
             .label(cx, ids!(bag_shipping_hint))
             .set_text(cx, shipping_hint);
 
+        let total_pieces = self.persistent_state.cart.total_count();
+        let piece_word = if total_pieces == 1 { "PIECE" } else { "PIECES" };
         self.ui.label(cx, ids!(bag_subtotal_label)).set_text(
             cx,
             &format!(
-                "BAG SUBTOTAL · {}",
+                "BAG SUBTOTAL ({total_pieces} {piece_word}) · {}",
                 format_bag_subtotal(&self.persistent_state.cart.items)
             ),
         );
@@ -274,19 +307,19 @@ impl App {
         slot_index: usize,
         delta: i32,
     ) {
-        let Some((item_id, next_qty)) =
-            self.persistent_state
-                .cart
-                .items
-                .get(slot_index)
-                .map(|item| {
-                    let updated = (item.quantity as i32 + delta).clamp(1, 99) as u32;
-                    (item.id.clone(), updated)
-                })
-        else {
+        let Some(item) = self.persistent_state.cart.items.get(slot_index).cloned() else {
             return;
         };
-        self.persistent_state.cart.set_quantity(&item_id, next_qty);
+        let max_qty = self.max_quantity_for_bag_item(&item);
+        if delta > 0 && item.quantity >= max_qty {
+            self.ui.label(cx, ids!(bag_status)).set_text(
+                cx,
+                "Your bag already contains all remaining stock for this item.",
+            );
+            return;
+        }
+        let next_qty = (item.quantity as i32 + delta).clamp(1, max_qty as i32) as u32;
+        self.persistent_state.cart.set_quantity(&item.id, next_qty);
         self.persist_state();
         self.render_bag(cx);
     }
@@ -296,9 +329,13 @@ impl App {
             return;
         };
         if !self.persistent_state.wishlist.has(&item.product_id) {
-            let slug = self
-                .find_cached_product(&item.product_id)
-                .map(|product| product.slug)
+            let slug = item
+                .slug
+                .clone()
+                .or_else(|| {
+                    self.find_cached_product(&item.product_id)
+                        .map(|product| product.slug)
+                })
                 .unwrap_or_else(|| item.name.clone());
             self.persistent_state
                 .wishlist
@@ -323,18 +360,20 @@ impl App {
     }
 
     pub(in crate::app) fn open_bag_item(&mut self, cx: &mut Cx, slot_index: usize) {
-        let Some(product_id) = self
+        let Some((product_id, saved_slug)) = self
             .persistent_state
             .cart
             .items
             .get(slot_index)
-            .map(|item| item.product_id.clone())
+            .map(|item| (item.product_id.clone(), item.slug.clone()))
         else {
             return;
         };
-        let target = self
-            .find_cached_product(&product_id)
-            .map(|product| product.slug)
+        let target = saved_slug
+            .or_else(|| {
+                self.find_cached_product(&product_id)
+                    .map(|product| product.slug)
+            })
             .unwrap_or(product_id);
         self.navigate_to(cx, crate::routes::Route::Product(target));
     }

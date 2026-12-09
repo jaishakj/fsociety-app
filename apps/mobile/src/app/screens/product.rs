@@ -364,6 +364,7 @@ impl App {
             .map(|image| image.url.as_str());
         let add_product = fsociety_store::AddProduct {
             id: &product.id,
+            slug: Some(&product.slug),
             name: &product.name,
             price: &price,
             currency: &product.currency,

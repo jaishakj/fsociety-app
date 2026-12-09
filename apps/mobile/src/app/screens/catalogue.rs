@@ -314,6 +314,10 @@ impl App {
         self.ui
             .button(cx, ids!(shop_stock_chip))
             .set_open(cx, hide_sold_out);
+        let has_search = self.active_search_query().is_some();
+        self.ui
+            .widget(cx, ids!(shop_clear_search_button))
+            .set_visible(cx, has_search);
     }
 
     pub(in crate::app) fn record_recently_viewed(
@@ -321,6 +325,7 @@ impl App {
         cx: &mut Cx,
         product: &fsociety_api::Product,
     ) {
+        self.persistent_state.push_explored_product(&product.id);
         let image = product
             .images
             .iter()
@@ -753,13 +758,15 @@ impl App {
     }
 
     pub(in crate::app) fn maybe_load_more_products(&mut self, cx: &mut Cx) {
+        let fetched_up_to =
+            (self.catalogue_page as u64).saturating_mul(CATALOGUE_PAGE_SIZE as u64);
         if !matches!(&self.route, Some(routes::Route::Shop))
             || self.catalogue_loading_page.is_some()
             || self.catalogue_retry_page.is_some()
             || self.catalogue_page == 0
             || self.catalogue_items.is_empty()
             || self.catalogue_items.len() >= CATALOGUE_CAPACITY
-            || self.catalogue_items.len() >= self.catalogue_total as usize
+            || fetched_up_to >= self.catalogue_total
         {
             return;
         }
