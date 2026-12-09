@@ -110,7 +110,11 @@ pub(in crate::app) fn build_named_card_paths(
                 name: child_path(&parent, name),
                 price: child_path(&parent, price),
                 meta: child_path(&parent, meta),
-                open: child_path(&parent, open),
+                open: if open.is_empty() {
+                    Vec::new()
+                } else {
+                    child_path(&parent, open)
+                },
             }
         })
         .collect()
@@ -134,9 +138,11 @@ pub(in crate::app) fn tapped_card_index(
     for (index, card) in cards.iter().take(count).enumerate() {
         // The child button has its own action in handle_actions. Let that route
         // the tap so the whole-card hit cannot push the same product twice.
-        let open_rect = app.ui.widget(cx, &card.open).area().rect(cx);
-        if open_rect.contains(release.abs_start) || open_rect.contains(release.abs_end) {
-            continue;
+        if !card.open.is_empty() {
+            let open_rect = app.ui.widget(cx, &card.open).area().rect(cx);
+            if open_rect.contains(release.abs_start) || open_rect.contains(release.abs_end) {
+                continue;
+            }
         }
         if release.is_tap_in(app.ui.widget(cx, &card.card).area().rect(cx)) {
             return Some(index);

@@ -248,13 +248,6 @@ impl MatchEvent for App {
             self.shoes_loaded = false;
             self.request_shoes_products(cx);
         }
-        if self
-            .ui
-            .button(cx, ids!(shoes_next_drop_button))
-            .clicked(actions)
-        {
-            self.step_shoes_spotlight(cx);
-        }
         use super::shoes::ShoesFilterMode;
         for (button_id, mode) in [
             (ids!(shoes_filter_all), ShoesFilterMode::All),
@@ -265,28 +258,9 @@ impl MatchEvent for App {
             let clicked = self.ui.button(cx, button_id).clicked(actions);
             if clicked && self.shoes_filter_mode != mode {
                 self.shoes_filter_mode = mode;
-                self.shoes_showcase_index = 0;
                 self.render_shoes(cx);
             }
         }
-
-        let visible_shoes = self.visible_shoes_items();
-        let selected_shoe_spotlight = if self
-            .ui
-            .button(cx, ids!(shoes_spotlight_open))
-            .clicked(actions)
-        {
-            self.shoes_spotlight_product()
-                .map(|product| routes::Route::Product(product.slug))
-        } else {
-            None
-        };
-        let selected_shoe_product = super::shoes::shoes_card_paths()
-            .iter()
-            .enumerate()
-            .find(|(_, card)| self.ui.button(cx, &card.open).clicked(actions))
-            .and_then(|(index, _)| visible_shoes.get(index))
-            .map(|product| routes::Route::Product(product.slug.clone()));
 
         let selected_catalogue_product = super::catalogue::catalogue_card_paths()
             .iter()
@@ -365,8 +339,6 @@ impl MatchEvent for App {
         } else if let Some(route) = selected_catalogue_product
             .or(selected_home_dress)
             .or(selected_related_product)
-            .or(selected_shoe_spotlight)
-            .or(selected_shoe_product)
         {
             Some(route)
         } else if self.ui.button(cx, ids!(saved_button)).clicked(actions) {

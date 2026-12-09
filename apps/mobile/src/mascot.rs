@@ -55,6 +55,8 @@ script_mod! {
         ..mod.draw.DrawQuad
         atlas_tex: texture_2d(float)
         cell: vec2(1.0, 1.0)
+        prev_cell: vec2(1.0, 1.0)
+        cell_blend: 1.0
         anim_scale: vec2(1.0, 1.0)
         anim_offset: vec2(0.0, 0.0)
         anim_tilt: 0.0
@@ -115,7 +117,17 @@ script_mod! {
                 (self.cell.y + clamped_uv.y) / 6.0
             )
             let texel = self.atlas_tex.sample(atlas_uv)
-            let fg_p = Pal.premul(vec4(texel.x, texel.y, texel.z, texel.w))
+            let fg_curr = Pal.premul(vec4(texel.x, texel.y, texel.z, texel.w))
+            var fg_p = fg_curr
+            if self.cell_blend < 0.999 {
+                let prev_uv = vec2(
+                    (self.prev_cell.x + clamped_uv.x) / 3.0,
+                    (self.prev_cell.y + clamped_uv.y) / 6.0
+                )
+                let prev_tex = self.atlas_tex.sample(prev_uv)
+                let fg_prev = Pal.premul(vec4(prev_tex.x, prev_tex.y, prev_tex.z, prev_tex.w))
+                fg_p = mix(fg_prev, fg_curr, self.cell_blend)
+            }
             return fg_p + bg_p * (1.0 - fg_p.w)
         }
     }
@@ -146,6 +158,10 @@ pub struct DrawLiveMascot {
     draw_super: DrawQuad,
     #[live]
     cell: Vec2f,
+    #[live]
+    prev_cell: Vec2f,
+    #[live]
+    cell_blend: f32,
     #[live]
     anim_scale: Vec2f,
     #[live]
@@ -242,6 +258,14 @@ pub struct LiveMascotWidget {
     aim: Vec2f,
     #[rust]
     aim_vel: Vec2f,
+    #[rust]
+    cell_initialized: bool,
+    #[rust]
+    target_rendered_cell: Vec2f,
+    #[rust]
+    blend_from_cell: Vec2f,
+    #[rust]
+    cell_blend_progress: f32,
 
     #[rust]
     pointer_starts: HashMap<u64, Vec2d>,
@@ -369,6 +393,11 @@ impl LiveMascotWidget {
         let norm_x = (dx / (rect.size.x * 0.9)).clamp(-1.0, 1.0) as f32;
         let norm_y = (dy / (rect.size.y * 0.9)).clamp(-1.0, 1.0) as f32;
         self.target_aim = vec2(norm_x, norm_y);
+        if self.kicks_mode {
+            self.current_sector = None;
+            self.target_cell = 4;
+            return;
+        }
 
         let angle = dy.atan2(dx);
         let sector_span = TAU / SECTOR_CELLS.len() as f64;
@@ -393,6 +422,14 @@ impl LiveMascotWidget {
         self.last_time = Some(now);
         self.anim_time += f64::from(dt);
 
+        if !self.cell_initialized {
+            self.cell_initialized = true;
+            self.target_cell = 4;
+            let start = vec2(1.0, 1.0);
+            self.target_rendered_cell = start;
+            self.blend_from_cell = start;
+            self.cell_blend_progress = 1.0;
+        }
         if self.next_blink_at == 0.0 {
             self.next_blink_at = now + 2.8;
             self.last_pointer_at = now;
@@ -428,7 +465,13 @@ impl LiveMascotWidget {
 
         // Curious autonomous gaze + drowsy rest when user is not actively touching.
         let idle_for = now - self.last_pointer_at;
-        if idle_for > 1.8 && now >= self.next_glance_at && self.active_reaction.is_none() {
+        if self.kicks_mode {
+            self.current_sector = None;
+            self.target_cell = 4;
+            if idle_for > 1.8 && self.active_reaction.is_none() {
+                self.target_aim = vec2(0.0, 0.0);
+            }
+        } else if idle_for > 1.8 && now >= self.next_glance_at && self.active_reaction.is_none() {
             const IDLE_PATTERN: [Option<usize>; 8] = [
                 Some(5), // up-left
                 None,    // center
@@ -439,22 +482,7 @@ impl LiveMascotWidget {
                 Some(7), // up-right
                 None,    // center
             ];
-            const KICKS_IDLE_PATTERN: [Option<usize>; 8] = [
-                Some(2), // inspect sneakers down
-                None,    // hero sneaker stance
-                Some(1), // check right shoe
-                Some(0), // right profile
-                None,    // hero sneaker stance
-                Some(3), // check left shoe
-                Some(4), // left profile
-                None,    // hero sneaker stance
-            ];
-            let pattern = if self.kicks_mode {
-                &KICKS_IDLE_PATTERN
-            } else {
-                &IDLE_PATTERN
-            };
-            let step = pattern[self.glance_step % pattern.len()];
+            let step = IDLE_PATTERN[self.glance_step % IDLE_PATTERN.len()];
             self.glance_step = self.glance_step.wrapping_add(1);
             match step {
                 Some(sector) => {
@@ -558,8 +586,18 @@ impl LiveMascotWidget {
         };
         let col = (cell_idx % 3) as f32;
         let row = row_base + (cell_idx / 3) as f32;
+        let next_cell = vec2(col, row);
+        if next_cell != self.target_rendered_cell {
+            self.blend_from_cell = self.target_rendered_cell;
+            self.target_rendered_cell = next_cell;
+            self.cell_blend_progress = 0.0;
+        }
+        self.cell_blend_progress = (self.cell_blend_progress + dt / 0.16).min(1.0);
+        let smooth_blend = smoothstep01(self.cell_blend_progress);
 
-        self.draw_bg.cell = vec2(col, row);
+        self.draw_bg.cell = next_cell;
+        self.draw_bg.prev_cell = self.blend_from_cell;
+        self.draw_bg.cell_blend = smooth_blend;
         self.draw_bg.anim_scale = vec2(sx, sy);
         self.draw_bg.anim_offset = vec2(off_x, off_y);
         self.draw_bg.anim_tilt = tilt;
@@ -635,7 +673,7 @@ impl Widget for LiveMascotWidget {
         if self.next_frame.is_event(event).is_some() {
             let visible = self.area.is_valid(cx) && {
                 let rect = self.area.clipped_rect(cx);
-                rect.size.x > 0.0 && rect.size.y > 0.0
+                rect.size.x > 4.0 && rect.size.y > 4.0
             };
             if self.active && visible {
                 self.step_animation(now);

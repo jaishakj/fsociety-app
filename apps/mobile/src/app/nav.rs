@@ -309,10 +309,7 @@ impl App {
         self.next_frame = NextFrame::default();
         self.hero_decrypt_started = None;
         self.hero_decrypt_pending = !self.persistent_state.settings.reduced_motion
-            && matches!(
-                &route,
-                routes::Route::Home | routes::Route::Shop | routes::Route::Shoes
-            );
+            && matches!(&route, routes::Route::Home | routes::Route::Shop);
         if self.hero_decrypt_pending {
             self.ui.label(cx, ids!(hero_title)).set_text(
                 cx,

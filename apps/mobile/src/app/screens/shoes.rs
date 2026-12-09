@@ -11,6 +11,7 @@ use std::sync::OnceLock;
 
 pub(in crate::app) const SHOES_PAGE_SIZE: u32 = 32;
 pub(in crate::app) const SHOES_GRID_SLOTS: usize = 32;
+pub(in crate::app) const SHOES_DROP_SLOTS: usize = 8;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub(in crate::app) enum ShoesFilterMode {
@@ -75,7 +76,22 @@ pub(in crate::app) fn shoes_card_paths() -> &'static [ProductCardPaths] {
             "kicks_name",
             "kicks_price",
             "kicks_meta",
-            "kicks_open",
+            "",
+        )
+    })
+}
+
+pub(in crate::app) fn shoes_drop_card_paths() -> &'static [ProductCardPaths] {
+    static DROPS: OnceLock<Vec<ProductCardPaths>> = OnceLock::new();
+    DROPS.get_or_init(|| {
+        build_named_card_paths(
+            "shoes_drop",
+            SHOES_DROP_SLOTS,
+            "drop_image",
+            "drop_name",
+            "drop_price",
+            "drop_stock",
+            "drop_badge",
         )
     })
 }
@@ -98,25 +114,14 @@ impl App {
         if !matches!(&self.route, Some(routes::Route::Shoes)) {
             return None;
         }
-        let open_rect = self
-            .ui
-            .widget(cx, ids!(shoes_spotlight_open))
-            .area()
-            .rect(cx);
-        if !open_rect.contains(release.abs_start)
-            && !open_rect.contains(release.abs_end)
-            && release.is_tap_in(
-                self.ui
-                    .widget(cx, ids!(shoes_spotlight_card))
-                    .area()
-                    .rect(cx),
-            )
-        {
-            if let Some(product) = self.shoes_spotlight_product() {
-                return Some(routes::Route::Product(product.slug));
+        let visible_items = self.visible_shoes_items();
+        let drop_paths = shoes_drop_card_paths();
+        let drop_count = visible_items.len().min(SHOES_DROP_SLOTS);
+        for (index, card) in drop_paths.iter().take(drop_count).enumerate() {
+            if release.is_tap_in(self.ui.widget(cx, &card.card).area().rect(cx)) {
+                return Some(routes::Route::Product(visible_items[index].slug.clone()));
             }
         }
-        let visible_items = self.visible_shoes_items();
         if let Some(index) = tapped_card_index(
             self,
             cx,
@@ -141,15 +146,6 @@ impl App {
             self.persistent_state.settings.hide_out_of_stock,
             seed,
         )
-    }
-
-    pub(in crate::app) fn shoes_spotlight_product(&self) -> Option<fsociety_api::Product> {
-        let visible = self.visible_shoes_items();
-        if visible.is_empty() {
-            return None;
-        }
-        let idx = self.shoes_showcase_index % visible.len();
-        Some(visible[idx].clone())
     }
 
     pub(in crate::app) fn is_shoes_request(&self, filters: &fsociety_api::ProductFilters) -> bool {
@@ -243,49 +239,53 @@ impl App {
         self.render_shoes_filter_chips(cx);
         let visible_items = self.visible_shoes_items();
         let total = visible_items.len();
+        let is_shoes_route = matches!(&self.route, Some(routes::Route::Shoes));
+        let show_badges = self.persistent_state.settings.show_stock_badges;
 
-        let spotlight = self.shoes_spotlight_product();
+        let drop_count = total.min(SHOES_DROP_SLOTS);
         self.ui
             .view(cx, ids!(shoes_spotlight_card))
-            .set_visible(cx, spotlight.is_some());
-        if let Some(product) = spotlight.as_ref() {
-            let idx = (self.shoes_showcase_index % total.max(1)) + 1;
+            .set_visible(cx, is_shoes_route && drop_count > 0);
+        self.ui
+            .label(cx, ids!(shoes_carousel_counter))
+            .set_text(cx, &format!("{drop_count:02} CURATED DROPS"));
+        for (index, card) in shoes_drop_card_paths().iter().enumerate() {
+            let product = visible_items.get(index);
             self.ui
-                .label(cx, ids!(shoes_spotlight_index))
-                .set_text(cx, &format!("[ DROP {idx:02} / {total:02} ] · SECTOR 08"));
+                .widget(cx, &card.card)
+                .set_visible(cx, product.is_some());
+            let Some(product) = product else {
+                continue;
+            };
             self.ui
-                .label(cx, ids!(shoes_spotlight_name))
-                .set_text(cx, &product.name);
-            self.ui
-                .label(cx, ids!(shoes_spotlight_price))
-                .set_text(cx, &format!("{} {}", product.currency, product.price));
-            let stock_text = if self.persistent_state.settings.show_stock_badges {
-                let badge = stock_summary(product.stock);
-                format!("{} · {badge}", product.category.name)
+                .label(cx, &card.open)
+                .set_text(cx, &format!("DROP {:02}", index + 1));
+            let badge = if show_badges {
+                stock_summary(product.stock)
             } else {
                 product.category.name.clone()
             };
+            self.ui.label(cx, &card.meta).set_text(cx, &badge);
+            self.ui.label(cx, &card.name).set_text(cx, &product.name);
             self.ui
-                .label(cx, ids!(shoes_spotlight_meta))
-                .set_text(cx, &stock_text);
+                .label(cx, &card.price)
+                .set_text(cx, &format!("{} {}", product.currency, product.price));
             if let Some(image_url) = product
                 .images
                 .iter()
                 .min_by_key(|img| img.position)
                 .map(|img| img.url.as_str())
             {
-                self.queue_image(cx, ids!(shoes_spotlight_image), image_url);
+                self.queue_image(cx, &card.image, image_url);
             }
         }
 
-        let is_shoes_route = matches!(&self.route, Some(routes::Route::Shoes));
         for (row_index, row) in shoes_row_paths().iter().enumerate() {
             self.ui
                 .view(cx, row)
                 .set_visible(cx, is_shoes_route && row_index * 2 < total);
         }
         let cards = shoes_card_paths();
-        let show_badges = self.persistent_state.settings.show_stock_badges;
         for (index, card) in cards.iter().enumerate() {
             let product = visible_items.get(index);
             self.ui
@@ -330,23 +330,14 @@ impl App {
             if self.shoes_items.is_empty() {
                 "No pairs found in Footwears right now.".to_owned()
             } else {
-                "All pairs match Sold Out filter. Tap ALL KICKS to inspect archived releases."
-                    .to_owned()
+                "All pairs match Sold Out filter. Tap ALL to view archived editions.".to_owned()
             }
         } else {
             format!(
-                "{total} live footwear edition{} · full aspect · tap any pair",
+                "{total} live pair{} in vault · tap any sneaker to inspect",
                 if total == 1 { "" } else { "s" }
             )
         };
         self.ui.label(cx, ids!(shoes_status)).set_text(cx, &status);
-    }
-
-    pub(in crate::app) fn step_shoes_spotlight(&mut self, cx: &mut Cx) {
-        let count = self.visible_shoes_items().len();
-        if count > 1 {
-            self.shoes_showcase_index = (self.shoes_showcase_index + 1) % count;
-            self.render_shoes(cx);
-        }
     }
 }

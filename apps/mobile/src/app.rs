@@ -104,8 +104,6 @@ pub struct App {
     #[rust]
     shoes_filter_mode: screens::shoes::ShoesFilterMode,
     #[rust]
-    shoes_showcase_index: usize,
-    #[rust]
     shoes_loading: bool,
     #[rust]
     shoes_loaded: bool,
@@ -383,7 +381,6 @@ impl App {
                     self.shoes_loaded = true;
                     self.shoes_error = None;
                     self.shoes_items = response.items;
-                    self.shoes_showcase_index = 0;
                     self.render_shoes(cx);
                 }
                 data::DataEvent::Products {

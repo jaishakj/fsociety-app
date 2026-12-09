@@ -33,61 +33,47 @@ script_mod! {
                 + self.mint_color.xyz * top_tint
                 + self.violet_color.xyz * bot_tint
 
-            // Procedural 3D-feel energy ribbon arcs sweeping behind the mascot (Images 3 & 5).
-            let wave1 = sin(p.x * 3.1 + t * 1.45) * 0.14 + 0.04 * cos(t * 0.8)
-            let ribbon1 = 1.0 - smoothstep(0.008, 0.072, abs(p.y - wave1))
-            let wave2 = cos(p.x * 2.5 - t * 1.15) * 0.17 - 0.05
-            let ribbon2 = 1.0 - smoothstep(0.008, 0.085, abs(p.y - wave2))
-            col = col + self.volt_color.xyz * (ribbon1 * (0.24 + self.pulse * 0.35))
-            col = col + self.violet_color.xyz * (ribbon2 * (0.28 + self.pulse * 0.22))
+            // Smooth diagonal Nike/Streetwear energy ribbons behind foreground (Image 3).
+            let wave1 = sin(p.x * 2.7 + t * 1.25) * 0.16 + 0.03 * cos(t * 0.7)
+            let ribbon1 = 1.0 - smoothstep(0.012, 0.088, abs(p.y - wave1))
+            let wave2 = cos(p.x * 2.1 - t * 0.95) * 0.18 - 0.06
+            let ribbon2 = 1.0 - smoothstep(0.012, 0.095, abs(p.y - wave2))
+            col = col + self.volt_color.xyz * (ribbon1 * (0.20 + self.pulse * 0.32))
+            col = col + self.violet_color.xyz * (ribbon2 * (0.24 + self.pulse * 0.20))
 
-            // Subtle perspective depth grid horizon near the sneaker floor + radial rim glow.
-            let floor_glow = exp(-abs(uv.y - 0.80) * 10.0) * (0.20 + self.pulse * 0.35)
+            // Subtle floor reflection sheen near kaiyo's sneakers.
+            let floor_glow = exp(-abs(uv.y - 0.80) * 11.0) * (0.18 + self.pulse * 0.34)
             col = col + self.mint_color.xyz * floor_glow
 
-            // Tilted 3D perspective orbital halo behind head & mid-body (Images 1 & 5).
-            let rot_a = 0.22 * sin(t * 0.72)
+            // Crisp tilted 3D orbital halo behind Kaiyo with orbiting neon highlight (Image 1).
+            let rot_a = 0.20 * sin(t * 0.68)
             let ca = cos(rot_a)
             let sa = sin(rot_a)
-            let hp = p - vec2(0.0, -0.18)
+            let hp = p - vec2(0.0, -0.17)
             let hrot = vec2(hp.x * ca - hp.y * sa, hp.x * sa + hp.y * ca)
-            let halo_d = length(hrot / vec2(0.46, 0.095))
-            let halo_ring = smoothstep(1.08, 0.99, halo_d) * smoothstep(0.86, 0.96, halo_d)
-            let node_angle = t * 2.1
-            let node_pos = vec2(cos(node_angle) * 0.45, sin(node_angle) * 0.092)
-            let node_glint = 1.0 - smoothstep(0.005, 0.055, length(hrot - node_pos))
-            col = col + self.magenta_color.xyz * (halo_ring * (0.58 + self.pulse * 0.42))
-            col = col + vec3(1.0, 0.96, 1.0) * (node_glint * (0.78 + self.pulse * 0.22))
+            let halo_d = length(hrot / vec2(0.44, 0.090))
+            let halo_ring = smoothstep(1.07, 0.99, halo_d) * smoothstep(0.88, 0.96, halo_d)
+            let node_angle = t * 1.85
+            let node_pos = vec2(cos(node_angle) * 0.43, sin(node_angle) * 0.088)
+            let node_glint = 1.0 - smoothstep(0.005, 0.052, length(hrot - node_pos))
+            col = col + self.magenta_color.xyz * (halo_ring * (0.48 + self.pulse * 0.42))
+            col = col + vec3(1.0, 0.96, 1.0) * (node_glint * (0.70 + self.pulse * 0.28))
 
-            // Pulsing cyber radar target reticle in the upper right quadrant (Image 6).
-            let radar_p = p - vec2(aspect * 0.34, -0.27)
-            let rd = length(radar_p)
-            let r_ring1 = smoothstep(0.115, 0.105, rd) * smoothstep(0.092, 0.100, rd)
-            let r_ring2 = smoothstep(0.068, 0.059, rd) * smoothstep(0.048, 0.055, rd)
-            let radar_pulse = 0.45 + 0.55 * (0.5 + 0.5 * sin(t * 3.0))
-            col = col + self.volt_color.xyz * ((r_ring1 + r_ring2 * 0.8) * 0.35 * radar_pulse)
-
-            // Floating cyber shard glint left & right (Image 4).
-            let shard_l = length(p - vec2(-aspect * 0.36, 0.05 + sin(t * 1.8) * 0.035))
-            let shard_r = length(p - vec2(aspect * 0.37, 0.14 + cos(t * 1.5) * 0.035))
-            col = col + self.volt_color.xyz * ((1.0 - smoothstep(0.01, 0.055, shard_l)) * 0.36)
-            col = col + self.mint_color.xyz * ((1.0 - smoothstep(0.01, 0.048, shard_r)) * 0.34)
-
-            // Expanding radial shockwave ring triggered when tapping/booping the mascot.
+            // Subtle expanding shockwave pulse triggered cleanly on boop/flex.
             if self.pulse > 0.005 {
                 let wave_r = (1.0 - self.pulse) * 0.72 + 0.08
                 let shock_d = abs(length(p) - wave_r)
                 let shock = (1.0 - smoothstep(0.0, 0.06, shock_d)) * self.pulse
-                col = col + self.volt_color.xyz * (shock * 0.85)
+                col = col + self.volt_color.xyz * (shock * 0.80)
             }
 
-            // Scrolling diagonal hazard speed-stripes along top/bottom HUD rails (Images 1 & 6).
-            let rail_top = 1.0 - smoothstep(0.024, 0.038, uv.y)
-            let rail_bot = smoothstep(0.962, 0.976, uv.y)
+            // Minimal top/bottom architectural accent bar ticks.
+            let rail_top = 1.0 - smoothstep(0.012, 0.022, uv.y)
+            let rail_bot = smoothstep(0.978, 0.988, uv.y)
             let rail_mask = clamp(rail_top + rail_bot, 0.0, 1.0)
-            let stripe = fract((uv.x * 16.0 - uv.y * 10.0) - t * 0.55)
-            let bar = smoothstep(0.42, 0.52, stripe) * (1.0 - smoothstep(0.88, 0.96, stripe))
-            col = mix(col, self.volt_color.xyz * 0.58, bar * rail_mask * 0.75)
+            let stripe = fract((uv.x * 14.0 - uv.y * 8.0) - t * 0.42)
+            let bar = smoothstep(0.45, 0.55, stripe) * (1.0 - smoothstep(0.85, 0.94, stripe))
+            col = mix(col, self.volt_color.xyz * 0.48, bar * rail_mask * 0.65)
 
             // Frosted Liquid Glass specular dome + volt/magenta corner rim shimmer.
             let rim_mix = clamp(uv.x * 0.6 + uv.y * 0.4, 0.0, 1.0)
