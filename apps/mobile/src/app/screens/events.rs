@@ -226,6 +226,8 @@ impl MatchEvent for App {
             Some(routes::Tab::Home)
         } else if self.ui.button(cx, ids!(shop_button)).clicked(actions) {
             Some(routes::Tab::Shop)
+        } else if self.ui.button(cx, ids!(shoes_button)).clicked(actions) {
+            Some(routes::Tab::Shoes)
         } else if self.ui.button(cx, ids!(reality_button)).clicked(actions) {
             Some(routes::Tab::Reality)
         } else if self.ui.button(cx, ids!(account_button)).clicked(actions) {
@@ -236,6 +238,51 @@ impl MatchEvent for App {
         if let Some(tab) = selected_tab {
             self.select_tab(cx, tab);
         }
+
+        if self.ui.button(cx, ids!(shoes_retry_button)).clicked(actions) {
+            self.shoes_error = None;
+            self.shoes_loaded = false;
+            self.request_shoes_products(cx);
+        }
+        if self
+            .ui
+            .button(cx, ids!(shoes_next_drop_button))
+            .clicked(actions)
+        {
+            self.step_shoes_spotlight(cx);
+        }
+        use super::shoes::ShoesFilterMode;
+        for (button_id, mode) in [
+            (ids!(shoes_filter_all), ShoesFilterMode::All),
+            (ids!(shoes_filter_low), ShoesFilterMode::PriceAsc),
+            (ids!(shoes_filter_high), ShoesFilterMode::PriceDesc),
+            (ids!(shoes_filter_stock), ShoesFilterMode::InStockOnly),
+        ] {
+            let clicked = self.ui.button(cx, button_id).clicked(actions);
+            if clicked && self.shoes_filter_mode != mode {
+                self.shoes_filter_mode = mode;
+                self.shoes_showcase_index = 0;
+                self.render_shoes(cx);
+            }
+        }
+
+        let visible_shoes = self.visible_shoes_items();
+        let selected_shoe_spotlight = if self
+            .ui
+            .button(cx, ids!(shoes_spotlight_open))
+            .clicked(actions)
+        {
+            self.shoes_spotlight_product()
+                .map(|product| routes::Route::Product(product.slug))
+        } else {
+            None
+        };
+        let selected_shoe_product = super::shoes::shoes_card_paths()
+            .iter()
+            .enumerate()
+            .find(|(_, card)| self.ui.button(cx, &card.open).clicked(actions))
+            .and_then(|(index, _)| visible_shoes.get(index))
+            .map(|product| routes::Route::Product(product.slug.clone()));
 
         let selected_catalogue_product = super::catalogue::catalogue_card_paths()
             .iter()
@@ -314,6 +361,8 @@ impl MatchEvent for App {
         } else if let Some(route) = selected_catalogue_product
             .or(selected_home_dress)
             .or(selected_related_product)
+            .or(selected_shoe_spotlight)
+            .or(selected_shoe_product)
         {
             Some(route)
         } else if self.ui.button(cx, ids!(saved_button)).clicked(actions) {
@@ -682,10 +731,41 @@ impl MatchEvent for App {
         {
             self.update_reality_mascot_status(cx, count, dizzy);
         }
+
+        let mask_ok = self.ui.button(cx, ids!(kicks_boop_button)).clicked(actions);
+        if mask_ok {
+            let mascot = self.ui.widget(cx, ids!(kicks_mascot_image));
+            if let Some((count, dizzy)) = crate::mascot::trigger_boop(cx, &mascot) {
+                let stage = self.ui.widget(cx, ids!(kicks_stage_bg));
+                crate::kicks_fx::trigger_kicks_stage_pulse(cx, &stage);
+                self.update_kicks_mascot_status(cx, count, dizzy);
+            }
+        } else if let Some((count, dizzy)) =
+            crate::mascot::booped_action(&self.ui.widget(cx, ids!(kicks_mascot_image)), actions)
+        {
+            let stage = self.ui.widget(cx, ids!(kicks_stage_bg));
+            crate::kicks_fx::trigger_kicks_stage_pulse(cx, &stage);
+            self.update_kicks_mascot_status(cx, count, dizzy);
+        }
     }
 }
 
 impl App {
+    fn update_kicks_mascot_status(&self, cx: &mut Cx, count: u32, dizzy: bool) {
+        let message = if dizzy {
+            "Whoa — Kaiyo spun out! Catching her breath…"
+        } else {
+            match count % 4 {
+                1 => "Kaiyo locked onto the beat · Sole Glow +1!",
+                2 => "Fresh drop energy! Tap again for a shockwave.",
+                3 => "Headphones cranked · ready to Lace Up.",
+                _ => "Air-walk flex unlocked — keep browsing Kicks.",
+            }
+        };
+        self.ui
+            .label(cx, ids!(kicks_mascot_status))
+            .set_text(cx, message);
+    }
     fn update_hero_mascot_status(&self, cx: &mut Cx, count: u32, dizzy: bool) {
         let message = if dizzy {
             "Whoa — Hope is dizzy! Give it a second…"

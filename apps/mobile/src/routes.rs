@@ -6,6 +6,7 @@ use std::collections::HashMap;
 pub enum Tab {
     Home,
     Shop,
+    Shoes,
     Reality,
     Account,
 }
@@ -23,6 +24,7 @@ impl Default for NavigationState {
             stacks: HashMap::from([
                 (Tab::Home, vec![Route::Home]),
                 (Tab::Shop, vec![Route::Shop]),
+                (Tab::Shoes, vec![Route::Shoes]),
                 (Tab::Reality, vec![Route::Reality]),
                 (Tab::Account, vec![Route::Account]),
             ]),
@@ -32,12 +34,15 @@ impl Default for NavigationState {
 
 impl NavigationState {
     pub fn push(&mut self, route: Route) -> Route {
-        if let Some(tab) = tab_for_route(&route) {
-            self.active_tab = tab;
-            if route == tab.root() {
-                let stack = self.stacks.entry(tab).or_insert_with(|| vec![tab.root()]);
-                stack.truncate(1);
-                return route;
+        let keep_shoes_tab = self.active_tab == Tab::Shoes && matches!(route, Route::Product(_));
+        if !keep_shoes_tab {
+            if let Some(tab) = tab_for_route(&route) {
+                self.active_tab = tab;
+                if route == tab.root() {
+                    let stack = self.stacks.entry(tab).or_insert_with(|| vec![tab.root()]);
+                    stack.truncate(1);
+                    return route;
+                }
             }
         }
         let stack = self.stacks.entry(self.active_tab).or_default();
@@ -83,6 +88,7 @@ impl Tab {
         match self {
             Self::Home => Route::Home,
             Self::Shop => Route::Shop,
+            Self::Shoes => Route::Shoes,
             Self::Reality => Route::Reality,
             Self::Account => Route::Account,
         }
@@ -92,6 +98,7 @@ impl Tab {
 fn tab_for_route(route: &Route) -> Option<Tab> {
     match route {
         Route::Home => Some(Tab::Home),
+        Route::Shoes => Some(Tab::Shoes),
         Route::Shop | Route::Product(_) | Route::Checkout | Route::Payment | Route::Wishlist => {
             Some(Tab::Shop)
         }
@@ -111,6 +118,7 @@ fn tab_for_route(route: &Route) -> Option<Tab> {
 pub enum Route {
     Home,
     Shop,
+    Shoes,
     Product(String),
     Checkout,
     Payment,
@@ -140,6 +148,7 @@ impl Route {
         match path {
             "" | "/" => Self::Home,
             "/shop" => Self::Shop,
+            "/shoes" => Self::Shoes,
             "/checkout" => Self::Checkout,
             "/payment" => Self::Payment,
             "/sign-up" => Self::SignUp,
@@ -168,6 +177,7 @@ impl Route {
         match self {
             Self::Home => "/".into(),
             Self::Shop => "/shop".into(),
+            Self::Shoes => "/shoes".into(),
             Self::Product(slug) => format!("/product/{slug}"),
             Self::Checkout => "/checkout".into(),
             Self::Payment => "/payment".into(),
@@ -192,6 +202,7 @@ impl Route {
         match self {
             Self::Home => "Home",
             Self::Shop => "Shop",
+            Self::Shoes => "Kicks",
             Self::Product(_) => "Product",
             Self::Checkout => "Checkout",
             Self::Payment => "Payment",
@@ -229,6 +240,7 @@ mod tests {
         let paths = [
             "/",
             "/shop",
+            "/shoes",
             "/product/dress",
             "/checkout",
             "/payment",
@@ -291,5 +303,14 @@ mod tests {
 
         assert_eq!(navigation.back(), Some(Route::Checkout));
         assert_eq!(Route::parse("/payment"), Route::Payment);
+    }
+
+    #[test]
+    fn shoes_tab_preserves_back_stack_for_opened_footwear() {
+        let mut navigation = NavigationState::default();
+        assert_eq!(navigation.select_tab(Tab::Shoes), Route::Shoes);
+        navigation.push(Route::Product("cyber-runner".into()));
+        assert_eq!(navigation.active_tab(), Tab::Shoes);
+        assert_eq!(navigation.back(), Some(Route::Shoes));
     }
 }

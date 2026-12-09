@@ -111,7 +111,7 @@ impl App {
             (
                 ids!(settings_mascots_toggle),
                 toggle_text(
-                    "Interactive Live Mascots (HOPE & Reality)",
+                    "Interactive Live Mascots (HOPE, Kaiyo & Reality)",
                     settings.mascots_enabled,
                 ),
                 settings.mascots_enabled,
@@ -355,6 +355,7 @@ impl App {
             self.persistent_state.settings.hide_out_of_stock = next;
             self.invalidate_catalogue_for_filter_change();
             self.home_category_loaded = false;
+            self.render_shoes(cx);
             self.save_settings_with_status(
                 cx,
                 if next {
@@ -375,6 +376,7 @@ impl App {
             self.persistent_state.settings.show_stock_badges = next;
             self.render_catalogue_products(cx);
             self.render_home_dress_products(cx);
+            self.render_shoes(cx);
             self.save_settings_with_status(
                 cx,
                 if next {
@@ -472,7 +474,7 @@ impl App {
             self.save_settings_with_status(
                 cx,
                 if next {
-                    "Live mascots (HOPE & Reality) enabled."
+                    "Live mascots (HOPE, Kaiyo & Reality) enabled."
                 } else {
                     "Live mascots hidden to save battery."
                 },

@@ -100,6 +100,18 @@ pub struct App {
     #[rust]
     home_showcase_page: Option<u32>,
     #[rust]
+    shoes_items: Vec<fsociety_api::Product>,
+    #[rust]
+    shoes_filter_mode: screens::shoes::ShoesFilterMode,
+    #[rust]
+    shoes_showcase_index: usize,
+    #[rust]
+    shoes_loading: bool,
+    #[rust]
+    shoes_loaded: bool,
+    #[rust]
+    shoes_error: Option<String>,
+    #[rust]
     launch_seed: u64,
     #[rust]
     catalogue_page: u32,
@@ -363,6 +375,26 @@ impl App {
         }
         for event in events {
             match event {
+                data::DataEvent::Products {
+                    filters,
+                    result: Ok(response),
+                } if self.is_shoes_request(&filters) => {
+                    self.shoes_loading = false;
+                    self.shoes_loaded = true;
+                    self.shoes_error = None;
+                    self.shoes_items = response.items;
+                    self.shoes_showcase_index = 0;
+                    self.render_shoes(cx);
+                }
+                data::DataEvent::Products {
+                    filters,
+                    result: Err(error),
+                } if self.is_shoes_request(&filters) => {
+                    self.shoes_loading = false;
+                    self.shoes_loaded = false;
+                    self.shoes_error = Some(error);
+                    self.render_shoes(cx);
+                }
                 data::DataEvent::Products {
                     filters,
                     result: Ok(response),
@@ -660,6 +692,9 @@ impl App {
                     self.catalogue_categories = categories;
                     self.render_category_buttons(cx);
                     self.request_home_category_products(cx);
+                    if matches!(&self.route, Some(routes::Route::Shoes)) {
+                        self.request_shoes_products(cx);
+                    }
                 }
                 data::DataEvent::Categories(Err(error)) => {
                     self.home_category_loaded = true;
@@ -895,8 +930,10 @@ impl AppMain for App {
             }
         }
         if let Some(next) = self.next_frame.is_event(event) {
-            let home_visible =
-                matches!(&self.route, Some(routes::Route::Home | routes::Route::Shop));
+            let home_visible = matches!(
+                &self.route,
+                Some(routes::Route::Home | routes::Route::Shop | routes::Route::Shoes)
+            );
             let mut animation_active = false;
 
             if home_visible {
@@ -939,7 +976,10 @@ impl AppMain for App {
         // so Makepad's ScrollBar stays in ScrollDirection::Free on every swipe.
         for release in self.collect_pointer_releases(event) {
             if !self.is_over_floating_chrome(cx, &release) {
-                if let Some(route) = self.catalogue_image_tap(cx, &release) {
+                if let Some(route) = self
+                    .catalogue_image_tap(cx, &release)
+                    .or_else(|| self.shoes_card_tap(cx, &release))
+                {
                     self.navigate_to(cx, route);
                 }
                 if let Some(index) = self.product_thumbnail_tap(cx, &release) {
@@ -1187,5 +1227,69 @@ mod tests {
             0,
         );
         assert_eq!(fallback, Some(0));
+    }
+
+    #[test]
+    fn footwear_category_slug_and_filters_behave_consistently() {
+        let categories = vec![
+            fsociety_api::Category {
+                id: "1".into(),
+                name: "Dress".into(),
+                slug: "dress".into(),
+            },
+            fsociety_api::Category {
+                id: "2".into(),
+                name: "Foot Wears".into(),
+                slug: "foot-wears".into(),
+            },
+        ];
+        assert_eq!(
+            crate::app::screens::shoes::resolve_footwear_category_slug(&categories).as_deref(),
+            Some("foot-wears")
+        );
+
+        let shoes = vec![
+            fsociety_api::Product {
+                id: "s1".into(),
+                name: "Neon Runner".into(),
+                slug: "neon-runner".into(),
+                description: None,
+                price: "2499.00".parse().unwrap(),
+                currency: "INR".into(),
+                stock: 0,
+                status: "published".into(),
+                category: categories[1].clone(),
+                images: Vec::new(),
+                variants: Vec::new(),
+            },
+            fsociety_api::Product {
+                id: "s2".into(),
+                name: "Volt High-Top".into(),
+                slug: "volt-high-top".into(),
+                description: None,
+                price: "1299.00".parse().unwrap(),
+                currency: "INR".into(),
+                stock: 4,
+                status: "published".into(),
+                category: categories[1].clone(),
+                images: Vec::new(),
+                variants: Vec::new(),
+            },
+        ];
+        let asc = crate::app::screens::shoes::apply_shoes_filter_and_sort(
+            &shoes,
+            crate::app::screens::shoes::ShoesFilterMode::PriceAsc,
+            false,
+            7,
+        );
+        assert_eq!(asc[0].slug, "volt-high-top");
+        let in_stock = crate::app::screens::shoes::apply_shoes_filter_and_sort(
+            &shoes,
+            crate::app::screens::shoes::ShoesFilterMode::InStockOnly,
+            false,
+            7,
+        );
+        assert_eq!(in_stock.len(), 1);
+        assert_eq!(in_stock[0].id, "s2");
     }
 }

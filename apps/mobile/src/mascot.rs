@@ -60,6 +60,7 @@ script_mod! {
         anim_bend: 0.0
         shadow_scale: 1.0
         glow_strength: 0.0
+        kicks_mode: 0.0
         accent_color: vec4(1.0, 0.24, 0.34, 1.0)
 
         pixel: fn() {
@@ -71,6 +72,13 @@ script_mod! {
             let sd = (sp - shadow_center) / vec2(0.22 * self.shadow_scale, 0.036 * self.shadow_scale)
             let shadow_a = (1.0 - smoothstep(0.20, 1.0, dot(sd, sd))) * (0.44 * clamp(self.shadow_scale, 0.4, 1.25))
             let shadow_p = vec4(0.0, 0.0, 0.0, shadow_a)
+
+            // Neon floor halo & tilted cyber halo ring for Kicks mode.
+            let floor_ring_d = length((sp - shadow_center) / vec2(0.30 * self.shadow_scale, 0.052 * self.shadow_scale))
+            let floor_ring_a = smoothstep(1.12, 0.92, floor_ring_d) * smoothstep(0.66, 0.88, floor_ring_d) * (0.34 + self.glow_strength * 0.55) * self.kicks_mode
+            let orbit_d = length((sp - vec2(0.5, 0.20 + self.anim_offset.y * 0.6)) / vec2(0.38, 0.085))
+            let orbit_a = smoothstep(1.08, 0.96, orbit_d) * smoothstep(0.84, 0.94, orbit_d) * (0.28 + self.glow_strength * 0.50) * self.kicks_mode
+            let ring_p = vec4(self.accent_color.xyz * (floor_ring_a + orbit_a), clamp(floor_ring_a + orbit_a, 0.0, 0.85))
 
             // Soft celebration glow behind the character during reactions.
             let gd = (sp - vec2(0.5, 0.48)) / vec2(0.36, 0.40)
@@ -93,7 +101,8 @@ script_mod! {
             let curved_x = local.x - self.anim_bend * height_factor * height_factor
             let tile_uv = vec2(curved_x, local.y)
 
-            let bg_p = glow_p + shadow_p * (1.0 - glow_p.w)
+            let bg_base = glow_p + shadow_p * (1.0 - glow_p.w)
+            let bg_p = ring_p + bg_base * (1.0 - ring_p.w)
             if tile_uv.x < 0.0 || tile_uv.x > 1.0 || tile_uv.y < 0.0 || tile_uv.y > 1.0 {
                 return bg_p
             }
@@ -113,6 +122,7 @@ script_mod! {
     mod.widgets.LiveMascot = set_type_default() do mod.widgets.LiveMascotBase{
         width: 260
         height: 260
+        kicks_mode: false
         accent: vec4(1.0, 0.24, 0.34, 1.0)
     }
 }
@@ -147,6 +157,8 @@ pub struct DrawLiveMascot {
     #[live]
     glow_strength: f32,
     #[live]
+    kicks_mode: f32,
+    #[live]
     accent_color: Vec4f,
 }
 
@@ -162,6 +174,8 @@ pub struct LiveMascotWidget {
     directions_src: Option<ScriptHandleRef>,
     #[live]
     reactions_src: Option<ScriptHandleRef>,
+    #[live]
+    kicks_mode: bool,
     #[live]
     accent: Vec4f,
     #[redraw]
@@ -465,6 +479,17 @@ impl LiveMascotWidget {
         let mut bend = self.aim.x * 0.022 + self.aim_vel.x * 0.012;
         let mut shadow_scale = 1.0 - 0.03 * breath;
         let mut glow = 0.0_f32;
+        if self.kicks_mode {
+            let beat = (t * 4.6).sin();
+            let groove = (t * 2.3).sin();
+            sx *= 1.0 + beat * 0.011;
+            sy *= 1.0 - beat * 0.014;
+            off_y += beat.abs() * -0.010;
+            tilt += groove * 0.028;
+            bend += groove * 0.016;
+            shadow_scale *= 1.0 - beat.abs() * 0.05;
+            glow = 0.14 + 0.08 * (0.5 + 0.5 * (t * 3.1).sin());
+        }
 
         // Multi-stage volume-preserving squash & stretch on boop.
         if let Some(started) = self.boop_started {
@@ -519,6 +544,7 @@ impl LiveMascotWidget {
         self.draw_bg.anim_bend = bend;
         self.draw_bg.shadow_scale = shadow_scale;
         self.draw_bg.glow_strength = glow;
+        self.draw_bg.kicks_mode = if self.kicks_mode { 1.0 } else { 0.0 };
         self.draw_bg.accent_color = self.accent;
     }
 }
@@ -614,6 +640,7 @@ impl Widget for LiveMascotWidget {
             self.draw_bg.draw_vars.empty_texture(0);
         }
         self.draw_bg.accent_color = self.accent;
+        self.draw_bg.kicks_mode = if self.kicks_mode { 1.0 } else { 0.0 };
         if self.draw_bg.anim_scale.x <= 0.0 {
             self.draw_bg.anim_scale = vec2(1.0, 1.0);
         }

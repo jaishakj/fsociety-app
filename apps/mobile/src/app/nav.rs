@@ -73,6 +73,11 @@ impl App {
                 "SHOP / THE COLLECTION",
                 "Explore the latest pieces from the live FSOCIETY catalogue.",
             ),
+            routes::Route::Shoes => (
+                "STEP LOUD.",
+                "KICKS // SECTOR 08",
+                "Cyber streetwear footwear archive — acid-tuned drops & full-ratio silhouettes.",
+            ),
             routes::Route::Reality => (
                 "KNOW WHAT'S REAL.",
                 "REALITY / QUESTION EVERYTHING",
@@ -184,6 +189,17 @@ impl App {
         self.ui
             .view(cx, ids!(category_filter_section))
             .set_visible(cx, matches!(&route, routes::Route::Shop));
+        let is_shoes = matches!(&route, routes::Route::Shoes);
+        self.ui.view(cx, ids!(shoes_screen)).set_visible(cx, is_shoes);
+        self.ui
+            .view(cx, ids!(kicks_mascot_art))
+            .set_visible(cx, is_shoes && mascots_enabled);
+        self.ui
+            .widget(cx, ids!(kicks_mascot_status))
+            .set_visible(cx, is_shoes && mascots_enabled);
+        self.ui
+            .widget(cx, ids!(kicks_boop_button))
+            .set_visible(cx, is_shoes && mascots_enabled);
         self.ui
             .view(cx, ids!(product_screen))
             .set_visible(cx, matches!(&route, routes::Route::Product(_)));
@@ -291,7 +307,10 @@ impl App {
         self.next_frame = NextFrame::default();
         self.hero_decrypt_started = None;
         self.hero_decrypt_pending = !self.persistent_state.settings.reduced_motion
-            && matches!(&route, routes::Route::Home | routes::Route::Shop);
+            && matches!(
+                &route,
+                routes::Route::Home | routes::Route::Shop | routes::Route::Shoes
+            );
         if self.hero_decrypt_pending {
             self.ui.label(cx, ids!(hero_title)).set_text(
                 cx,
@@ -311,20 +330,49 @@ impl App {
             &reality_mascot,
             mascots_enabled && matches!(&route, routes::Route::Reality | routes::Route::Topics),
         );
+        let kicks_mascot = self.ui.widget(cx, ids!(kicks_mascot_image));
+        crate::mascot::set_active(
+            cx,
+            &kicks_mascot,
+            mascots_enabled && matches!(&route, routes::Route::Shoes),
+        );
+        let reduced_motion = self.persistent_state.settings.reduced_motion;
+        let kicks_stage = self.ui.widget(cx, ids!(kicks_stage_bg));
+        crate::kicks_fx::set_kicks_stage_active(
+            cx,
+            &kicks_stage,
+            matches!(&route, routes::Route::Shoes),
+            reduced_motion,
+        );
+        let kicks_spotlight = self.ui.widget(cx, ids!(kicks_spotlight_bg));
+        crate::kicks_fx::set_kicks_spotlight_active(
+            cx,
+            &kicks_spotlight,
+            matches!(&route, routes::Route::Shoes),
+            reduced_motion,
+        );
         self.route = Some(route.clone());
         let active_tab = self.navigation.active_tab();
         let active_color = theme_vec4(fsociety_theme::GLASS_EDGE_LIGHT);
+        let kicks_active_color = theme_vec4(fsociety_theme::KICKS_VOLT);
         let inactive_color = theme_vec4(fsociety_theme::GLASS_TAB_INACTIVE);
         for (button_id, tab) in [
             (ids!(home_button), routes::Tab::Home),
             (ids!(shop_button), routes::Tab::Shop),
+            (ids!(shoes_button), routes::Tab::Shoes),
             (ids!(reality_button), routes::Tab::Reality),
             (ids!(account_button), routes::Tab::Account),
         ] {
             let active = active_tab == tab;
             let button = self.ui.button(cx, button_id);
             if let Some(mut inner) = button.borrow_mut() {
-                let target_color = if active { active_color } else { inactive_color };
+                let target_color = if active && tab == routes::Tab::Shoes {
+                    kicks_active_color
+                } else if active {
+                    active_color
+                } else {
+                    inactive_color
+                };
                 if inner.draw_icon.color != target_color {
                     inner.draw_icon.color = target_color;
                     inner.redraw(cx);
@@ -418,6 +466,12 @@ impl App {
                 } else {
                     self.render_catalogue_products(cx);
                 }
+            }
+            routes::Route::Shoes => {
+                if self.shoes_items.is_empty() && !self.shoes_loading {
+                    self.request_shoes_products(cx);
+                }
+                self.render_shoes(cx);
             }
             routes::Route::Reality | routes::Route::Topics => {
                 self.active_concept_domain = None;
@@ -600,6 +654,7 @@ impl App {
             .chain(self.featured_product.iter())
             .chain(self.home_category_items.iter())
             .chain(self.home_dress_items.iter())
+            .chain(self.shoes_items.iter())
             .chain(self.catalogue_items.iter())
             .chain(self.related_products.iter())
             .find(|product| product.slug == slug_or_id || product.id == slug_or_id)

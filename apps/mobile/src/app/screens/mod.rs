@@ -4,4 +4,5 @@ mod events;
 mod product;
 mod reality;
 mod settings;
+pub(in crate::app) mod shoes;
 mod wishlist;

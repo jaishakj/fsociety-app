@@ -42,6 +42,11 @@ FSOCIETY Mobile (`com.fsociety.mobile`) is a hardware-accelerated native Android
   - Dock-side Search toggle with up to 5 recent-search history chips (`RecentSearches`) and an inline Shop `CLEAR ACTIVE SEARCH` reset button
   - Category filter chips, sort controls (`NEWEST`, `LOW → HIGH`, `HIGH → LOW`), `IN STOCK` filter chip, paginated browsing, and infinite-scroll prefetching
   - Uniform 3:4 portrait product cards with Liquid Glass styling, skeleton shimmer loaders, and bounded image caching
+- **Dedicated Kicks / Footwear Experience (`Tab::Shoes`)**
+  - Separate acid-volt, cyber-mint, violet & magenta colorway with custom single-pass Liquid Glass (`KicksGlassPanel`, `KicksGlassChip`, `KicksGlassButton`, `KicksNameplate`, `KicksCard`)
+  - Animated `KicksStage` & `KicksSpotlight` GPU shaders: sweeping energy ribbons, spinning orbital halo ring, pulsing cyber reticle, swinging lace cords, hazard HUD rails, and tap-triggered neon shockwaves
+  - Interactive **Kaiyo** Sneakerhead Mascot (`shoes-directions.webp` / `shoes-reactions.webp`) with beat-groove bounce, gaze tracking, and air-walk boop reactions
+  - Live `Foot Wears` drop spotlight (`NEXT DROP` cycler), filter/sort bar (`ALL KICKS`, `LOW → HIGH`, `HIGH → LOW`, `IN STOCK`), and uncropped sneaker grid
 - **Product Detail & Saved Wishlist**
   - Swipeable full-ratio image gallery with thumbnail strip and indicator counters
   - Category-aware size selection, stock badges, sticky `ADD TO BAG` footer, share action, related pieces, and Wishlist saving
@@ -75,6 +80,7 @@ fsociety-app/
 │       ├── app.rs               # Event loop, touch inertia, and screen state
 │       ├── app/nav.rs           # Typed routing, visibility sync, and Collector Milestones card
 │       ├── mascot.rs            # Animated LiveMascot widget & spring/gaze math
+│       ├── kicks_fx.rs          # GPU shader stage, spotlight suspension & pulse effects for Kicks
 │       ├── images.rs            # Multi-worker bounded HTTPS image loader & LRU/disk cache
 │       ├── data.rs              # Background API worker with request deduplication & cancellation
 │       ├── routes.rs            # Typed routes and per-tab navigation stacks

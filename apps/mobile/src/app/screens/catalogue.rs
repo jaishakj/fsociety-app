@@ -80,23 +80,43 @@ fn child_path(parent: &str, child: &str) -> Vec<LiveId> {
     vec![live_id(parent), live_id(child)]
 }
 
-fn build_card_paths(prefix: &str, count: usize) -> Vec<ProductCardPaths> {
+pub(in crate::app) fn build_card_paths(prefix: &str, count: usize) -> Vec<ProductCardPaths> {
+    build_named_card_paths(
+        prefix,
+        count,
+        "catalogue_image",
+        "catalogue_name",
+        "catalogue_price",
+        "catalogue_meta",
+        "catalogue_open",
+    )
+}
+
+pub(in crate::app) fn build_named_card_paths(
+    prefix: &str,
+    count: usize,
+    image: &str,
+    name: &str,
+    price: &str,
+    meta: &str,
+    open: &str,
+) -> Vec<ProductCardPaths> {
     (0..count)
         .map(|index| {
             let parent = format!("{prefix}_{index}");
             ProductCardPaths {
                 card: path(&parent),
-                image: child_path(&parent, "catalogue_image"),
-                name: child_path(&parent, "catalogue_name"),
-                price: child_path(&parent, "catalogue_price"),
-                meta: child_path(&parent, "catalogue_meta"),
-                open: child_path(&parent, "catalogue_open"),
+                image: child_path(&parent, image),
+                name: child_path(&parent, name),
+                price: child_path(&parent, price),
+                meta: child_path(&parent, meta),
+                open: child_path(&parent, open),
             }
         })
         .collect()
 }
 
-fn stock_summary(stock: u32) -> String {
+pub(in crate::app) fn stock_summary(stock: u32) -> String {
     match stock {
         0 => "SOLD OUT".to_owned(),
         1..=3 => format!("ONLY {stock} LEFT"),
@@ -104,7 +124,7 @@ fn stock_summary(stock: u32) -> String {
     }
 }
 
-fn tapped_card_index(
+pub(in crate::app) fn tapped_card_index(
     app: &App,
     cx: &mut Cx,
     cards: &[ProductCardPaths],
