@@ -1555,11 +1555,11 @@ where
     F: Fn(f32, f32, (f32, f32)) -> [f32; 3],
 {
     let mut ring_pts = vec![vec![[0.0f32; 3]; sectors + 1]; slices + 1];
-    for i in 0..=slices {
+    for (i, row) in ring_pts.iter_mut().enumerate() {
         let u = i as f32 / slices as f32;
-        for j in 0..=sectors {
+        for (j, cell) in row.iter_mut().enumerate() {
             let theta = TAU * j as f32 / sectors as f32;
-            ring_pts[i][j] = shape_fn(u, theta, theta.sin_cos());
+            *cell = shape_fn(u, theta, theta.sin_cos());
         }
     }
 
@@ -1621,7 +1621,7 @@ mod tests {
             assert!((idx as usize) < vert_count, "{name}: index out of bounds");
         }
         let mut outward_dot_sum = 0.0f32;
-        for tri in indices.chunks_exact(3) {
+        for tri in indices.as_chunks::<3>().0 {
             let a = &vertices[tri[0] as usize * 8..tri[0] as usize * 8 + 8];
             let b = &vertices[tri[1] as usize * 8..tri[1] as usize * 8 + 8];
             let c = &vertices[tri[2] as usize * 8..tri[2] as usize * 8 + 8];
