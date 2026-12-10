@@ -35,7 +35,7 @@ def main() -> int:
     unassigned_ids = sorted(referenced_ids - set(ids))
     ui_source = (SOURCE_ROOT / "ui.rs").read_text(encoding="utf-8")
     imported_widgets = set(re.findall(r"(?m)^\s*use\s+mod\.widgets\.([A-Z]\w*)\b", ui_source))
-    custom_widgets = [w for w in ("KicksStage", "KicksSpotlight", "LiveMascot") if re.search(rf"\b{w}\s*\{{", ui_source)]
+    custom_widgets = [w for w in ("KicksStage", "KicksSpotlight", "LiveMascot", "KicksMascot3d") if re.search(rf"\b{w}\s*\{{", ui_source)]
     missing_widget_imports = [w for w in custom_widgets if w not in imported_widgets]
     manifest = MOBILE_MANIFEST.read_text(encoding="utf-8")
     workspace_inheritance = re.findall(

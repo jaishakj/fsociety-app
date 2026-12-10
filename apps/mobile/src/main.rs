@@ -4,6 +4,7 @@ mod app;
 #[expect(dead_code, reason = "worker API operations are wired by WS6")]
 mod data;
 mod images;
+mod kicks_3d;
 mod kicks_fx;
 mod mascot;
 #[allow(dead_code, reason = "route stack helpers are wired by WS4")]
