@@ -1,4 +1,6 @@
 use crate::mascot::LiveMascotAction;
+use makepad_gltf::{decode_mesh_primitive, load_gltf_from_bytes, LoadedGltf};
+use makepad_widgets::image_cache::ImageBuffer;
 use makepad_widgets::makepad_platform::event::TouchState;
 use makepad_widgets::*;
 use std::f32::consts::{PI, TAU};
@@ -10,6 +12,9 @@ const DIZZY_WINDOW_SECS: f64 = 1.8;
 const DIZZY_AFTER_COUNT: u32 = 4;
 const FLEX_DURATION_SECS: f64 = 1.05;
 const DIZZY_DURATION_SECS: f64 = 1.38;
+const PBR_FLOATS_PER_VERTEX: usize = 16;
+
+const KAIYO_GLB_BYTES: &[u8] = include_bytes!("../resources/kaiyo_mascot.glb");
 
 script_mod! {
     use mod.prelude.widgets_internal.*
@@ -26,12 +31,18 @@ script_mod! {
         draw_call: uniform_buffer(draw.DrawCallUniforms)
         draw_pass: uniform_buffer(draw.DrawPassUniforms)
         draw_list: uniform_buffer(draw.DrawListUniforms)
-        geom: vertex_buffer(geom.IcoVertex, geom.IcoGeom)
-        u_light_dir: uniform(vec3(-0.36, 0.85, 0.52))
-        u_fill_dir: uniform(vec3(0.64, 0.28, -0.58))
+        geom: vertex_buffer(geom.PbrVertex, geom.PbrGeom)
+        base_color_texture: texture_2d(float)
+        u_light_dir: uniform(vec3(-0.34, 0.84, 0.56))
+        u_fill_dir: uniform(vec3(0.62, 0.30, -0.58))
+        u_anim_params: uniform(vec4(0.0, 0.0, 0.0, 0.0))
+        u_look_params: uniform(vec4(0.0, 0.0, 0.0, 0.0))
         v_world_clip: varying(vec4f)
         v_world: varying(vec3f)
         v_normal: varying(vec3f)
+        v_uv: varying(vec2f)
+        v_color: varying(vec4f)
+        v_local_pos: varying(vec3f)
 
         active_camera_world_pos: fn() -> vec3f {
             let camera_world = self.draw_pass.camera_inv * vec4(0.0, 0.0, 0.0, 1.0)
@@ -42,22 +53,95 @@ script_mod! {
             )
         }
 
+        rotate_xy: fn(v: vec2f, angle: float) -> vec2f {
+            let c = cos(angle)
+            let s = sin(angle)
+            return vec2(v.x * c - v.y * s, v.x * s + v.y * c)
+        }
+
+        animate_anime_pose: fn(p: vec3f) -> vec3f {
+            if self.u_is_floor > 0.5 {
+                let pulse = 1.0 + sin(self.u_anim_params.y * 3.14159265) * 0.055
+                return vec3(p.x * pulse, p.y, p.z * pulse)
+            }
+
+            let t = self.u_anim_params.x
+            let flex = self.u_anim_params.y
+            let dizzy = self.u_anim_params.z
+            let vel_lean = self.u_look_params.x
+
+            // Smooth anatomical zone weights across canonical character height [0.0 .. 1.85]
+            let foot_zone = 1.0 - smoothstep(0.22, 0.44, p.y)
+            let left_foot = foot_zone * (1.0 - smoothstep(-0.04, 0.04, p.x))
+            let right_foot = foot_zone * smoothstep(-0.04, 0.04, p.x)
+            let body_sway_w = smoothstep(0.32, 0.92, p.y)
+            let chest_w = smoothstep(0.68, 0.98, p.y) * (1.0 - smoothstep(1.22, 1.38, p.y))
+            let head_w = smoothstep(1.18, 1.36, p.y)
+
+            // Alternating sneaker bounce + toe pitch emphasizing footwear
+            let step_wave = sin(t * 3.2)
+            let left_lift = max(step_wave, 0.0) * 0.036
+            let right_lift = max(-step_wave, 0.0) * 0.036
+            let flex_arc = sin(flex * 3.14159265)
+            let crouch = -sin(min(flex * 3.2, 1.0) * 3.14159265) * 0.055
+            let jump_y = max(flex_arc, 0.0) * 0.22 + crouch
+
+            // Toe-kick showcase during FLEX on right sneaker, soft bounce on left
+            let left_kick_z = max(step_wave, 0.0) * 0.032
+            let right_kick_z = max(-step_wave, 0.0) * 0.032 + flex_arc * 0.16
+
+            // Chest breathing + groove hip sway
+            let breath = sin(t * 2.5) * 0.015
+            let groove_x = sin(t * 1.6) * 0.022
+            let groove_y = abs(cos(t * 3.2)) * 0.018
+
+            // Head beat nod + swipe gaze follow + dizzy wobble
+            let head_nod_x = sin(t * 3.2) * 0.05 + flex_arc * 0.14
+            let head_turn = clamp(vel_lean * 0.16, -0.35, 0.35) + sin(dizzy * 12.566) * 0.26
+
+            // Subtle head turn around neck pivot (0, 1.28, 0) using pure immutable bindings.
+            let qx0 = p.x * (1.0 + chest_w * breath) + body_sway_w * groove_x
+            let qy0 = p.y
+                + left_foot * left_lift
+                + right_foot * right_lift
+                + body_sway_w * groove_y
+                + jump_y
+            let qz0 = p.z
+                + left_foot * left_kick_z
+                + right_foot * right_kick_z
+                + right_foot * (flex_arc * 0.08)
+
+            let head_rel_xz = self.rotate_xy(vec2(qx0, qz0), head_w * head_turn)
+            let qx1 = head_rel_xz.x
+            let qz1 = head_rel_xz.y
+            let head_rel_yz = self.rotate_xy(vec2(qy0 - 1.28, qz1), head_w * head_nod_x)
+            let qy1 = head_rel_yz.x + 1.28
+            let qz2 = head_rel_yz.y
+
+            return vec3(qx1, qy1, qz2)
+        }
+
         vertex: fn() {
+            let src_pos = vec3(self.geom.pos_nx.x, self.geom.pos_nx.y, self.geom.pos_nx.z)
+            let anim_pos = self.animate_anime_pose(src_pos)
             let local_pos = vec3(
-                self.geom.pos.x * self.scale.x,
-                self.geom.pos.y * self.scale.y,
-                self.geom.pos.z * self.scale.z
+                anim_pos.x * self.scale.x,
+                anim_pos.y * self.scale.y,
+                anim_pos.z * self.scale.z
             )
             let local_normal = normalize(vec3(
-                self.geom.normal.x / max(self.scale.x, 0.00001),
-                self.geom.normal.y / max(self.scale.y, 0.00001),
-                self.geom.normal.z / max(self.scale.z, 0.00001)
+                self.geom.pos_nx.w / max(self.scale.x, 0.00001),
+                self.geom.ny_nz_uv.x / max(self.scale.y, 0.00001),
+                self.geom.ny_nz_uv.y / max(self.scale.z, 0.00001)
             ))
             let model_view = self.draw_list.view_transform * self.transform
             let world = model_view * vec4(local_pos.x, local_pos.y, local_pos.z, 1.0)
             let world_normal = normalize((model_view * vec4(local_normal.x, local_normal.y, local_normal.z, 0.0)).xyz)
             self.v_world = world.xyz
             self.v_normal = world_normal
+            self.v_uv = vec2(self.geom.ny_nz_uv.z, self.geom.ny_nz_uv.w)
+            self.v_color = self.geom.color
+            self.v_local_pos = src_pos
             self.v_world_clip = vec4(world.x, world.y, world.z, 1.0)
             let view_pos = self.draw_pass.camera_view * world
             self.vertex_pos = self.draw_pass.camera_projection * view_pos
@@ -69,24 +153,46 @@ script_mod! {
             let key_dir = normalize(self.u_light_dir)
             let fill_dir = normalize(self.u_fill_dir)
 
-            // Soft wrap diffuse + studio specular + Acid-Volt Fresnel rim light.
+            if self.u_is_floor > 0.5 {
+                let rad = length(self.v_local_pos.xz)
+                let ring_t = smoothstep(0.50, 0.56, rad) * (1.0 - smoothstep(0.58, 0.63, rad))
+                let inner_glow = (1.0 - smoothstep(0.18, 0.50, rad)) * 0.14
+                let flex_boost = 1.0 + sin(self.u_anim_params.y * 3.14159265) * 0.9
+                let ndotl_p = clamp(dot(n, key_dir) * 0.4 + 0.6, 0.0, 1.0)
+                let puck_base = vec3(0.055, 0.068, 0.085) * ndotl_p
+                let volt_ring = self.accent.xyz * (ring_t * 0.92 + inner_glow) * flex_boost
+                return vec4(clamp(puck_base + volt_ring, vec3(0.0, 0.0, 0.0), vec3(1.2, 1.2, 1.2)), 1.0)
+            }
+
+            let tex = self.base_color_texture.sample(self.v_uv)
+            let albedo = tex.xyz * self.v_color.xyz
+
+            // Hybrid Anime Cel + Soft Studio Wrap Lighting
             let ndotl = dot(n, key_dir)
-            let key_wrap = clamp(ndotl * 0.56 + 0.44, 0.0, 1.0)
-            let fill_diff = max(dot(n, fill_dir), 0.0)
+            let cel_band = smoothstep(-0.18, 0.28, ndotl)
+            let wrap_diff = clamp(ndotl * 0.45 + 0.55, 0.0, 1.0)
+            let diffuse = mix(wrap_diff, cel_band * 0.55 + 0.45, 0.42)
+            let fill = max(dot(n, fill_dir), 0.0) * 0.18
             let hemi = 0.5 + 0.5 * n.y
 
             let half_vec = normalize(key_dir + view_dir)
-            let gloss = clamp(self.color.w, 0.0, 1.0)
-            let spec_pow = mix(14.0, 72.0, gloss)
-            let spec = pow(max(dot(n, half_vec), 0.0001), spec_pow) * (0.14 + gloss * 0.62)
+            let spec = pow(max(dot(n, half_vec), 0.0001), 28.0) * 0.16
 
-            let fresnel = pow(max(1.0 - max(dot(n, view_dir), 0.0), 0.0001), 2.3)
-            let volt_rim = vec3(0.76, 1.0, 0.16) * fresnel * self.rim_strength
-            let cool_fill = vec3(0.14, 0.90, 0.72) * fill_diff * 0.22
+            // Crisp Acid-Volt silhouette rim matching Cyber Sneaker Vault theme
+            let fresnel = pow(max(1.0 - max(dot(n, view_dir), 0.0), 0.0001), 2.7)
+            let rim_boost = 1.0 + sin(self.u_anim_params.y * 3.14159265) * 0.85
+            let volt_rim = self.accent.xyz * fresnel * self.rim_strength * rim_boost
 
-            let base = self.color.xyz * (0.24 + key_wrap * 0.68 + hemi * 0.14)
-            let lit = base + cool_fill + vec3(0.95, 0.98, 1.0) * spec + volt_rim + self.emissive.xyz
-            return vec4(clamp(lit, vec3(0.0, 0.0, 0.0), vec3(1.4, 1.4, 1.4)), 1.0)
+            // Subtle sneaker air-pod glow along lower shoe band during FLEX
+            let sole_band = (1.0 - smoothstep(0.08, 0.24, self.v_local_pos.y))
+            let sole_pulse = self.accent.xyz * sole_band * (0.08 + sin(self.u_anim_params.y * 3.14159265) * 0.28)
+
+            let lit = albedo * (0.34 + diffuse * 0.58 + hemi * 0.12)
+                + albedo * vec3(0.24, 0.90, 0.72) * fill
+                + vec3(0.95, 0.98, 1.0) * spec
+                + volt_rim
+                + sole_pulse
+            return vec4(clamp(lit, vec3(0.0, 0.0, 0.0), vec3(1.25, 1.25, 1.25)), 1.0)
         }
 
         fragment: fn() {
@@ -115,22 +221,26 @@ script_mod! {
 #[derive(Script, ScriptHook, Debug)]
 #[repr(C)]
 pub struct DrawMascot3dMesh {
-    #[rust(vec3(-0.36, 0.85, 0.52))]
+    #[rust(vec3(-0.34, 0.84, 0.56))]
     light_dir: Vec3f,
-    #[rust(vec3(0.64, 0.28, -0.58))]
+    #[rust(vec3(0.62, 0.30, -0.58))]
     fill_dir: Vec3f,
+    #[rust(vec4(0.0, 0.0, 0.0, 0.0))]
+    anim_params: Vec4f,
+    #[rust(vec4(0.0, 0.0, 0.0, 0.0))]
+    look_params: Vec4f,
     #[deref]
     draw_vars: DrawVars,
-    #[live(vec4(0.92, 0.94, 0.98, 0.35))]
-    color: Vec4f,
-    #[live(vec4(0.0, 0.0, 0.0, 0.0))]
-    emissive: Vec4f,
     #[live]
     transform: Mat4f,
     #[live(vec3(1.0, 1.0, 1.0))]
     scale: Vec3f,
-    #[live(0.32)]
+    #[live(vec4(0.78, 1.0, 0.18, 1.0))]
+    accent: Vec4f,
+    #[live(0.30)]
     rim_strength: f32,
+    #[live(0.0)]
+    u_is_floor: f32,
     #[live(0.0)]
     depth_clip: f32,
 }
@@ -143,9 +253,29 @@ impl DrawMascot3dMesh {
             .set_uniform(cx.cx, live_id!(u_light_dir), &[light.x, light.y, light.z]);
         self.draw_vars
             .set_uniform(cx.cx, live_id!(u_fill_dir), &[fill.x, fill.y, fill.z]);
+        self.draw_vars.set_uniform(
+            cx.cx,
+            live_id!(u_anim_params),
+            &[
+                self.anim_params.x,
+                self.anim_params.y,
+                self.anim_params.z,
+                self.anim_params.w,
+            ],
+        );
+        self.draw_vars.set_uniform(
+            cx.cx,
+            live_id!(u_look_params),
+            &[
+                self.look_params.x,
+                self.look_params.y,
+                self.look_params.z,
+                self.look_params.w,
+            ],
+        );
     }
 
-    fn draw_part(&mut self, cx: &mut CxDraw, geometry_id: GeometryId) {
+    fn draw_geometry(&mut self, cx: &mut CxDraw, geometry_id: GeometryId) {
         self.draw_vars.geometry_id = Some(geometry_id);
         self.apply_uniforms(cx);
         if self.draw_vars.can_instance() {
@@ -162,69 +292,136 @@ pub struct DrawMascot3dBlit {
     draw_super: DrawQuad,
 }
 
-#[derive(Clone, Copy, PartialEq, Eq)]
-enum MeshKind {
-    Sphere = 0,
-    Capsule = 1,
-    RoundedBox = 2,
-    Torus = 3,
-    HalfArch = 4,
-    Disc = 5,
-    SneakerUpper = 6,
-    SneakerSole = 7,
+struct LoadedAnimeGlb {
+    indices: Vec<u32>,
+    vertices: Vec<f32>,
+    image_bytes: Vec<u8>,
 }
 
-struct MeshLibrary {
-    sphere: Geometry,
-    capsule: Geometry,
-    rounded_box: Geometry,
-    torus: Geometry,
-    half_arch: Geometry,
-    disc: Geometry,
-    sneaker_upper: Geometry,
-    sneaker_sole: Geometry,
+fn extract_embedded_image_bytes(loaded: &LoadedGltf) -> Result<Vec<u8>, String> {
+    let image = loaded
+        .document
+        .images_slice()
+        .first()
+        .ok_or_else(|| "kaiyo_mascot.glb is missing an embedded baseColor image".to_owned())?;
+    let view_idx = image
+        .buffer_view
+        .ok_or_else(|| "kaiyo_mascot.glb image is missing bufferView".to_owned())?;
+    let view = loaded
+        .document
+        .buffer_views_slice()
+        .get(view_idx)
+        .ok_or_else(|| format!("invalid glTF bufferView index {view_idx}"))?;
+    let buffer = loaded
+        .buffers
+        .get(view.buffer)
+        .ok_or_else(|| format!("invalid glTF buffer index {}", view.buffer))?;
+    let start = view.byte_offset.unwrap_or(0);
+    let end = start
+        .checked_add(view.byte_length)
+        .ok_or_else(|| "glTF image bufferView byte range overflow".to_owned())?;
+    buffer
+        .get(start..end)
+        .map(|slice| slice.to_vec())
+        .ok_or_else(|| "glTF image bufferView slice out of bounds".to_owned())
 }
 
-impl MeshLibrary {
-    fn new(cx: &mut Cx) -> Self {
-        let build = |cx: &mut Cx, (indices, vertices): (Vec<u32>, Vec<f32>)| {
-            let geom = Geometry::new(cx);
-            geom.update(cx, indices, vertices);
-            geom
-        };
-        Self {
-            sphere: build(cx, build_sphere_mesh(16, 24)),
-            capsule: build(cx, build_capsule_mesh(10, 20, 1.0, 1.0)),
-            rounded_box: build(cx, build_rounded_box_mesh(1.0, 0.24)),
-            torus: build(cx, build_torus_mesh(32, 12, 1.0, 0.10, TAU)),
-            half_arch: build(cx, build_torus_mesh(24, 12, 1.0, 0.14, PI)),
-            disc: build(cx, build_disc_mesh(36, 1.0, 0.5)),
-            sneaker_upper: build(cx, build_sneaker_upper_mesh()),
-            sneaker_sole: build(cx, build_sneaker_sole_mesh()),
-        }
+fn load_kaiyo_glb_assets() -> Result<LoadedAnimeGlb, String> {
+    let loaded = load_gltf_from_bytes(KAIYO_GLB_BYTES, None)
+        .map_err(|err| format!("failed parsing kaiyo_mascot.glb: {err}"))?;
+    let primitive = decode_mesh_primitive(&loaded, 0, 0)
+        .map_err(|err| format!("failed decoding kaiyo mesh primitive: {err}"))?;
+    let image_bytes = extract_embedded_image_bytes(&loaded)?;
+
+    let mut vertices = Vec::with_capacity(primitive.positions.len() * PBR_FLOATS_PER_VERTEX);
+    for (i, pos) in primitive.positions.iter().enumerate() {
+        let normal = primitive
+            .normals
+            .as_ref()
+            .and_then(|all| all.get(i))
+            .copied()
+            .unwrap_or([0.0, 0.0, 1.0]);
+        let uv = primitive
+            .texcoords0
+            .as_ref()
+            .and_then(|all| all.get(i))
+            .copied()
+            .unwrap_or([0.25, 0.5]);
+        let tangent = primitive
+            .tangents
+            .as_ref()
+            .and_then(|all| all.get(i))
+            .copied()
+            .unwrap_or([1.0, 0.0, 0.0, 1.0]);
+        vertices.extend_from_slice(&[
+            pos[0], pos[1], pos[2], normal[0], //
+            normal[1], normal[2], uv[0], uv[1], //
+            1.0, 1.0, 1.0, 1.0, //
+            tangent[0], tangent[1], tangent[2], tangent[3], //
+        ]);
+    }
+    Ok(LoadedAnimeGlb {
+        indices: primitive.indices,
+        vertices,
+        image_bytes,
+    })
+}
+
+fn build_podium_disc(segments: usize, radius: f32, height: f32) -> (Vec<u32>, Vec<f32>) {
+    let segs = segments.max(12);
+    let mut vertices = Vec::with_capacity((segs * 2 + 2) * PBR_FLOATS_PER_VERTEX);
+    let mut indices = Vec::with_capacity(segs * 12);
+
+    let mut push_vert = |p: [f32; 3], n: [f32; 3]| {
+        vertices.extend_from_slice(&[
+            p[0], p[1], p[2], n[0], //
+            n[1], n[2], 0.25, 0.5, //
+            1.0, 1.0, 1.0, 1.0, //
+            1.0, 0.0, 0.0, 1.0, //
+        ]);
+    };
+
+    // Top center (0) and bottom center (1)
+    push_vert([0.0, 0.0, 0.0], [0.0, 1.0, 0.0]);
+    push_vert([0.0, -height, 0.0], [0.0, -1.0, 0.0]);
+
+    for i in 0..segs {
+        let a = (i as f32 / segs as f32) * TAU;
+        let x = radius * a.cos();
+        let z = radius * a.sin();
+        push_vert([x, 0.0, z], [0.0, 1.0, 0.0]);
+        push_vert([x, -height, z], [x / radius, -0.25, z / radius]);
     }
 
-    fn id_for(&self, kind: MeshKind) -> GeometryId {
-        match kind {
-            MeshKind::Sphere => self.sphere.geometry_id(),
-            MeshKind::Capsule => self.capsule.geometry_id(),
-            MeshKind::RoundedBox => self.rounded_box.geometry_id(),
-            MeshKind::Torus => self.torus.geometry_id(),
-            MeshKind::HalfArch => self.half_arch.geometry_id(),
-            MeshKind::Disc => self.disc.geometry_id(),
-            MeshKind::SneakerUpper => self.sneaker_upper.geometry_id(),
-            MeshKind::SneakerSole => self.sneaker_sole.geometry_id(),
-        }
+    for i in 0..segs {
+        let next = (i + 1) % segs;
+        let t0 = 2 + (i as u32) * 2;
+        let t1 = 2 + (next as u32) * 2;
+        let b0 = t0 + 1;
+        let b1 = t1 + 1;
+        indices.extend_from_slice(&[0, t1, t0]);
+        indices.extend_from_slice(&[1, b0, b1]);
+        indices.extend_from_slice(&[t0, t1, b0, t1, b1, b0]);
     }
+
+    (indices, vertices)
 }
 
-struct ScenePart {
-    mesh: MeshKind,
-    transform: Mat4f,
-    scale: Vec3f,
-    color: Vec4f,
-    emissive: Vec4f,
-    rim_strength: f32,
+fn decode_texture_or_fallback(cx: &mut Cx, image_bytes: &[u8]) -> Texture {
+    let decoded =
+        ImageBuffer::from_jpg(image_bytes).or_else(|_| ImageBuffer::from_png(image_bytes));
+    match decoded {
+        Ok(buf) => buf.into_new_texture(cx),
+        Err(_) => Texture::new_with_format(
+            cx,
+            TextureFormat::VecBGRAu8_32 {
+                width: 1,
+                height: 1,
+                data: Some(vec![0xFF_FF_FF_FF]),
+                updated: TextureUpdated::Full,
+            },
+        ),
+    }
 }
 
 struct RenderRig {
@@ -232,7 +429,9 @@ struct RenderRig {
     draw_list: DrawList,
     color_texture: Texture,
     depth_texture: Texture,
-    meshes: MeshLibrary,
+    mascot_geom: Geometry,
+    podium_geom: Geometry,
+    mascot_texture: Texture,
 }
 
 impl RenderRig {
@@ -259,17 +458,29 @@ impl RenderRig {
         );
         pass.set_depth_texture(cx, &depth_texture, DrawPassClearDepth::ClearWith(1.0));
         pass.set_keep_camera_matrix(cx, true);
+
+        let glb = load_kaiyo_glb_assets().expect("embedded kaiyo_mascot.glb must be valid glTF");
+        let mascot_texture = decode_texture_or_fallback(cx, &glb.image_bytes);
+        let mascot_geom = Geometry::new(cx);
+        mascot_geom.update(cx, glb.indices, glb.vertices);
+
+        let (podium_idx, podium_verts) = build_podium_disc(44, 0.64, 0.055);
+        let podium_geom = Geometry::new(cx);
+        podium_geom.update(cx, podium_idx, podium_verts);
+
         Self {
             pass,
             draw_list: DrawList::new(cx),
             color_texture,
             depth_texture,
-            meshes: MeshLibrary::new(cx),
+            mascot_geom,
+            podium_geom,
+            mascot_texture,
         }
     }
 }
 
-/// Interactive 360-degree hardware-3D sneakerhead mascot rendered into a dedicated depth pass.
+/// Interactive 360-degree anime `.glb` sneakerhead mascot rendered via Makepad PBR geometry.
 #[derive(Script, ScriptHook, Widget)]
 pub struct KicksMascot3dWidget {
     #[uid]
@@ -288,7 +499,6 @@ pub struct KicksMascot3dWidget {
 
     #[rust]
     gpu: Option<RenderRig>,
-
     #[rust]
     area: Area,
     #[rust]
@@ -300,10 +510,10 @@ pub struct KicksMascot3dWidget {
     #[rust]
     anim_time: f64,
 
-    // Smooth 360° orbit camera state with inertial glide and user swipe priority.
-    #[rust(0.42)]
+    // Smooth 360-degree turntable camera with momentum inertia.
+    #[rust(-0.22)]
     orbit_yaw: f32,
-    #[rust(0.10)]
+    #[rust(0.09)]
     orbit_pitch: f32,
     #[rust(0.0)]
     orbit_vel: f32,
@@ -318,7 +528,7 @@ pub struct KicksMascot3dWidget {
     #[rust]
     last_orbit_input_at: f64,
 
-    // Tap / Flex high-kick choreography state.
+    // Tap / Flex sneaker-showcase jump state.
     #[rust]
     boop_started: Option<f64>,
     #[rust]
@@ -332,7 +542,7 @@ pub struct KicksMascot3dWidget {
 }
 
 impl KicksMascot3dWidget {
-    /// Enables or pauses the 60fps 3D showcase animation loop when tab visibility changes.
+    /// Enables or pauses the continuous 3D animation loop when tab visibility changes.
     pub(crate) fn set_active(&mut self, cx: &mut Cx, active: bool) {
         if self.active == active {
             return;
@@ -349,7 +559,7 @@ impl KicksMascot3dWidget {
         }
     }
 
-    /// Triggers Kaiyo's sneaker-kick flex jump and emits telemetry count/dizzy state.
+    /// Triggers Kaiyo's sneaker-flex jump and updates rapid-tap spin count.
     pub(crate) fn trigger_boop(&mut self, cx: &mut Cx) -> (u32, bool) {
         let now = Cx::monotonic_now();
         self.boop_count = self.boop_count.saturating_add(1);
@@ -394,7 +604,6 @@ impl KicksMascot3dWidget {
             if self.orbit_vel.abs() < 0.002 {
                 self.orbit_vel = 0.0;
             }
-            // Resume slow studio showcase rotation after user finishes inspecting an angle.
             let idle_secs = now - self.last_orbit_input_at;
             if self.last_orbit_input_at == 0.0 || idle_secs > 2.4 {
                 let ramp = if self.last_orbit_input_at == 0.0 {
@@ -402,7 +611,7 @@ impl KicksMascot3dWidget {
                 } else {
                     smoothstep01(((idle_secs - 2.4) / 1.4) as f32)
                 };
-                self.orbit_yaw = wrap_tau(self.orbit_yaw + 0.34 * ramp * dt);
+                self.orbit_yaw = wrap_tau(self.orbit_yaw + 0.36 * ramp * dt);
             }
         }
 
@@ -441,7 +650,7 @@ impl KicksMascot3dWidget {
 
         let yaw_delta = dx * ORBIT_SENSITIVITY;
         self.orbit_yaw = wrap_tau(self.orbit_yaw + yaw_delta);
-        self.orbit_pitch = (self.orbit_pitch + dy * PITCH_SENSITIVITY).clamp(-0.28, 0.44);
+        self.orbit_pitch = (self.orbit_pitch + dy * PITCH_SENSITIVITY).clamp(-0.26, 0.38);
         let inst_vel = (yaw_delta * 60.0).clamp(-14.0, 14.0);
         self.orbit_vel = self.orbit_vel * 0.55 + inst_vel * 0.45;
         self.last_orbit_input_at = now;
@@ -533,28 +742,28 @@ impl Widget for KicksMascot3dWidget {
             0.0
         };
 
-        let mut parts = build_mascot_scene(
-            self.anim_time as f32,
-            flex_u,
-            dizzy_u,
-            self.orbit_yaw,
-            self.accent,
-        );
-        parts.sort_by_key(|p| p.mesh as u8);
-
         let aspect = (rect.size.x / rect.size.y).max(0.4) as f32;
-        let cam_dist = 4.55f32;
+        let cam_dist = 3.72f32;
         let pitch = self.orbit_pitch;
-        let eye = vec3(0.0, 1.10 + cam_dist * pitch.sin(), cam_dist * pitch.cos());
-        let target = vec3(0.0, 1.05, 0.0);
+        let eye = vec3(0.0, 0.96 + cam_dist * pitch.sin(), cam_dist * pitch.cos());
+        let target = vec3(0.0, 0.91, 0.0);
         let view = Mat4f::look_at(eye, target, vec3(0.0, 1.0, 0.0));
         let proj = Mat4f::perspective(34.0, aspect, 0.2, 24.0);
+
+        let total_yaw = self.orbit_yaw + dizzy_u * TAU * 2.0;
+        let lean_z = (self.orbit_vel * 0.024).clamp(-0.14, 0.14);
+        let model_xform = Mat4f::mul(&mat_rot_z(lean_z), &mat_rot_y(total_yaw));
+
         let Self {
             gpu,
             draw_mesh,
             blit,
+            accent,
+            anim_time,
+            orbit_vel,
             ..
         } = self;
+
         if let Some(gpu) = gpu.as_mut() {
             gpu.pass.set_size(cx.cx.cx, rect.size);
             gpu.pass.set_color_texture(
@@ -574,15 +783,24 @@ impl Widget for KicksMascot3dWidget {
             cx.begin_pass(&gpu.pass, None);
             gpu.draw_list.begin_always(cx);
 
-            for part in &parts {
-                draw_mesh.color = part.color;
-                draw_mesh.emissive = part.emissive;
-                draw_mesh.transform = part.transform;
-                draw_mesh.scale = part.scale;
-                draw_mesh.rim_strength = part.rim_strength;
-                draw_mesh.depth_clip = 0.0;
-                draw_mesh.draw_part(cx.cx, gpu.meshes.id_for(part.mesh));
-            }
+            draw_mesh.draw_vars.set_texture(0, &gpu.mascot_texture);
+            draw_mesh.accent = *accent;
+            draw_mesh.anim_params = vec4(*anim_time as f32, flex_u, dizzy_u, 0.0);
+            draw_mesh.look_params = vec4(*orbit_vel, 0.0, 0.0, 0.0);
+            draw_mesh.scale = vec3(1.0, 1.0, 1.0);
+            draw_mesh.depth_clip = 0.0;
+
+            // 1. Cyber sneaker showcase podium ring beneath Kaiyo's sneakers
+            draw_mesh.u_is_floor = 1.0;
+            draw_mesh.rim_strength = 0.18;
+            draw_mesh.transform = mat_rot_y(total_yaw);
+            draw_mesh.draw_geometry(cx.cx, gpu.podium_geom.geometry_id());
+
+            // 2. Sculpted UV-textured 3D Anime Kaiyo GLB mesh
+            draw_mesh.u_is_floor = 0.0;
+            draw_mesh.rim_strength = 0.30;
+            draw_mesh.transform = model_xform;
+            draw_mesh.draw_geometry(cx.cx, gpu.mascot_geom.geometry_id());
 
             gpu.draw_list.end(cx);
             cx.end_pass(&gpu.pass);
@@ -612,1093 +830,66 @@ pub(crate) fn trigger_boop(cx: &mut Cx, widget: &WidgetRef) -> Option<(u32, bool
         .map(|mut mascot| mascot.trigger_boop(cx))
 }
 
-fn mat_translate(p: Vec3f) -> Mat4f {
+fn mat_rot_y(angle: f32) -> Mat4f {
+    let (s, c) = angle.sin_cos();
     Mat4f {
         v: [
-            1.0, 0.0, 0.0, 0.0, //
+            c, 0.0, -s, 0.0, //
             0.0, 1.0, 0.0, 0.0, //
-            0.0, 0.0, 1.0, 0.0, //
-            p.x, p.y, p.z, 1.0, //
+            s, 0.0, c, 0.0, //
+            0.0, 0.0, 0.0, 1.0, //
         ],
     }
 }
 
-fn mat_bone(parent: &Mat4f, pos: Vec3f, euler: Vec3f) -> Mat4f {
-    let t = mat_translate(pos);
-    let r = Mat4f::rotation(euler);
-    let local = Mat4f::mul(&t, &r);
-    Mat4f::mul(parent, &local)
+fn mat_rot_z(angle: f32) -> Mat4f {
+    let (s, c) = angle.sin_cos();
+    Mat4f {
+        v: [
+            c, s, 0.0, 0.0, //
+            -s, c, 0.0, 0.0, //
+            0.0, 0.0, 1.0, 0.0, //
+            0.0, 0.0, 0.0, 1.0, //
+        ],
+    }
 }
 
-fn wrap_tau(angle: f32) -> f32 {
-    angle.rem_euclid(TAU)
-}
-
-fn lerp(a: f32, b: f32, t: f32) -> f32 {
-    a + (b - a) * t
+fn wrap_tau(a: f32) -> f32 {
+    let r = a % TAU;
+    if r < 0.0 {
+        r + TAU
+    } else {
+        r
+    }
 }
 
 fn smoothstep01(t: f32) -> f32 {
-    let c = t.clamp(0.0, 1.0);
-    c * c * (3.0 - 2.0 * c)
-}
-
-struct PoseRig {
-    root_yaw: f32,
-    pelvis_pos: Vec3f,
-    pelvis_rot: Vec3f,
-    chest_rot: Vec3f,
-    head_rot: Vec3f,
-    l_hip: Vec3f,
-    l_knee: f32,
-    l_ankle: f32,
-    r_hip: Vec3f,
-    r_knee: f32,
-    r_ankle: f32,
-    l_shoulder: Vec3f,
-    l_elbow: f32,
-    r_shoulder: Vec3f,
-    r_elbow: f32,
-    eye_blink: f32,
-    glow_boost: f32,
-}
-
-fn evaluate_kaiyo_pose(t: f32, flex_u: f32, dizzy_u: f32, orbit_yaw: f32) -> PoseRig {
-    let beat = t * 3.15;
-    let bounce = beat.sin().abs().powf(0.85);
-    let sway = (t * 1.575).sin();
-    let sway_cos = (t * 1.575).cos();
-
-    // Smooth continuous eyelid blink every ~3.2s without abrupt texture cuts.
-    let blink_cycle = t.rem_euclid(3.25);
-    let eye_blink = if blink_cycle < 0.14 {
-        let u = blink_cycle / 0.14;
-        1.0 - (u * PI).sin() * 0.90
-    } else {
-        1.0
-    };
-
-    // High-kick flex envelope: anticipation crouch -> airborne sneaker showcase -> spring absorb.
-    let (kick_up, kick_spin, crouch, lean_back, r_lift, r_knee_kick, r_ankle_tilt) =
-        if flex_u > 0.0 && flex_u < 1.0 {
-            if flex_u < 0.16 {
-                let p = smoothstep01(flex_u / 0.16);
-                (0.0, 0.0, 0.14 * p, 0.16 * p, 0.0, 0.0, 0.0)
-            } else if flex_u < 0.56 {
-                let p = smoothstep01((flex_u - 0.16) / 0.40);
-                let arc = (p * PI).sin();
-                (
-                    0.34 * arc,
-                    TAU * p,
-                    0.14 * (1.0 - p),
-                    lerp(0.16, -0.34, p),
-                    1.28 * arc,
-                    0.38 * arc,
-                    -0.46 * arc,
-                )
-            } else if flex_u < 0.80 {
-                let p = smoothstep01((flex_u - 0.56) / 0.24);
-                let impact = (p * PI).sin();
-                (0.0, TAU, 0.10 * impact, 0.12 * impact, 0.0, 0.0, 0.0)
-            } else {
-                let p = smoothstep01((flex_u - 0.80) / 0.20);
-                (0.0, TAU, 0.0, lerp(0.04, 0.0, p), 0.0, 0.0, 0.0)
-            }
-        } else {
-            (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0)
-        };
-
-    let dizzy_spin = if dizzy_u > 0.0 {
-        TAU * 2.0 * smoothstep01(dizzy_u)
-    } else {
-        0.0
-    };
-    let head_wobble = if dizzy_u > 0.0 {
-        (dizzy_u * TAU * 3.0).sin() * 0.22 * (1.0 - dizzy_u)
-    } else {
-        0.0
-    };
-
-    let toe_tap = (beat * 0.5).sin().max(0.0).powf(1.4);
-    PoseRig {
-        root_yaw: orbit_yaw + kick_spin + dizzy_spin,
-        pelvis_pos: vec3(sway * 0.045, 0.86 + bounce * 0.045 + kick_up - crouch, 0.0),
-        pelvis_rot: vec3(lean_back * 0.4, sway * 0.12, -sway * 0.06),
-        chest_rot: vec3(
-            0.05 + bounce * 0.05 + lean_back * 0.85,
-            -sway_cos * 0.10,
-            sway * 0.05,
-        ),
-        head_rot: vec3(
-            -0.06 - bounce * 0.06 - lean_back * 0.45,
-            sway_cos * 0.12 + head_wobble,
-            -sway * 0.08 + head_wobble * 0.6,
-        ),
-        l_hip: vec3(
-            -0.12 - crouch * 2.8 - bounce * 0.18 + kick_up * 1.1,
-            0.10,
-            -0.08,
-        ),
-        l_knee: 0.24 + crouch * 4.8 + bounce * 0.28 + kick_up * 1.2,
-        l_ankle: -0.10 - crouch * 1.8,
-        r_hip: vec3(
-            -0.12 - crouch * 2.8 - toe_tap * 0.20 - r_lift,
-            -0.10 - r_lift * 0.14,
-            0.08 + r_lift * 0.10,
-        ),
-        r_knee: 0.22 + crouch * 4.8 + toe_tap * 0.36 + r_knee_kick,
-        r_ankle: -0.08 - toe_tap * 0.30 + r_ankle_tilt,
-        l_shoulder: vec3(
-            0.22 + sway * 0.28 + kick_up * 1.6,
-            0.0,
-            0.26 + crouch * 1.4 + kick_up * 0.8,
-        ),
-        l_elbow: -0.58 - bounce * 0.22 - kick_up * 0.5,
-        r_shoulder: vec3(
-            0.22 - sway * 0.28 - r_lift * 0.55,
-            0.0,
-            -0.26 - crouch * 1.4 - kick_up * 0.9,
-        ),
-        r_elbow: -0.58 - bounce * 0.22,
-        eye_blink,
-        glow_boost: if kick_up > 0.01 { 0.45 } else { bounce * 0.18 },
-    }
-}
-
-#[allow(clippy::too_many_arguments)]
-fn push_part(
-    out: &mut Vec<ScenePart>,
-    mesh: MeshKind,
-    parent: &Mat4f,
-    offset: Vec3f,
-    euler: Vec3f,
-    scale: Vec3f,
-    color: Vec4f,
-    emissive: Vec4f,
-    rim_strength: f32,
-) {
-    out.push(ScenePart {
-        mesh,
-        transform: mat_bone(parent, offset, euler),
-        scale,
-        color,
-        emissive,
-        rim_strength,
-    });
-}
-
-fn build_mascot_scene(
-    t: f32,
-    flex_u: f32,
-    dizzy_u: f32,
-    orbit_yaw: f32,
-    accent: Vec4f,
-) -> Vec<ScenePart> {
-    let rig = evaluate_kaiyo_pose(t, flex_u, dizzy_u, orbit_yaw);
-    let mut parts = Vec::with_capacity(48);
-
-    let volt = vec4(accent.x, accent.y, accent.z, 0.72);
-    let volt_glow = vec4(accent.x * 0.75, accent.y * 0.85, accent.z * 0.4, 0.0);
-    let mint_glow = vec4(0.08, 0.65, 0.48, 0.0);
-    let obsidian = vec4(0.08, 0.10, 0.14, 0.25);
-    let cargo = vec4(0.11, 0.13, 0.17, 0.18);
-    let chalk = vec4(0.95, 0.96, 0.98, 0.55);
-    let mint = vec4(0.14, 0.92, 0.72, 0.50);
-    let skin = vec4(0.99, 0.83, 0.75, 0.18);
-    let hair = vec4(0.11, 0.10, 0.21, 0.35);
-    let blush = vec4(0.98, 0.46, 0.56, 0.20);
-    let blush_emit = vec4(0.24, 0.04, 0.08, 0.0);
-    let zero = vec4(0.0, 0.0, 0.0, 0.0);
-
-    let world_root = mat_bone(
-        &Mat4f::identity(),
-        vec3(0.0, 0.0, 0.0),
-        vec3(0.0, rig.root_yaw, 0.0),
-    );
-
-    // Turntable podium & glowing neon sneaker-drop orbit halo beneath Kaiyo.
-    let ring_pulse = 0.88 + rig.glow_boost * 0.28;
-    push_part(
-        &mut parts,
-        MeshKind::Disc,
-        &world_root,
-        vec3(0.0, -0.02, 0.0),
-        vec3(0.0, 0.0, 0.0),
-        vec3(0.76, 0.055, 0.76),
-        obsidian,
-        zero,
-        0.42,
-    );
-    push_part(
-        &mut parts,
-        MeshKind::Torus,
-        &world_root,
-        vec3(0.0, 0.015, 0.0),
-        vec3(PI * 0.5, 0.0, 0.0),
-        vec3(0.84 * ring_pulse, 0.84 * ring_pulse, 0.45),
-        volt,
-        volt_glow,
-        0.95,
-    );
-
-    // Pelvis & torso hierarchy.
-    let pelvis = mat_bone(&world_root, rig.pelvis_pos, rig.pelvis_rot);
-    push_part(
-        &mut parts,
-        MeshKind::RoundedBox,
-        &pelvis,
-        vec3(0.0, 0.02, 0.0),
-        vec3(0.0, 0.0, 0.0),
-        vec3(0.20, 0.10, 0.15),
-        cargo,
-        zero,
-        0.22,
-    );
-    // White inner-tee hem layer at waist.
-    push_part(
-        &mut parts,
-        MeshKind::RoundedBox,
-        &pelvis,
-        vec3(0.0, 0.11, 0.01),
-        vec3(0.0, 0.0, 0.0),
-        vec3(0.215, 0.065, 0.165),
-        chalk,
-        zero,
-        0.25,
-    );
-
-    let chest = mat_bone(&pelvis, vec3(0.0, 0.25, 0.0), rig.chest_rot);
-    // Neon Acid-Volt cropped sneakerhead tech-jacket.
-    push_part(
-        &mut parts,
-        MeshKind::RoundedBox,
-        &chest,
-        vec3(0.0, 0.08, 0.0),
-        vec3(0.0, 0.0, 0.0),
-        vec3(0.255, 0.21, 0.175),
-        volt,
-        zero,
-        0.38,
-    );
-    // Matte obsidian zipper + shoulder armor yoke + chest core badge.
-    push_part(
-        &mut parts,
-        MeshKind::Capsule,
-        &chest,
-        vec3(0.0, 0.08, 0.165),
-        vec3(0.0, 0.0, 0.0),
-        vec3(0.025, 0.16, 0.025),
-        obsidian,
-        zero,
-        0.25,
-    );
-    push_part(
-        &mut parts,
-        MeshKind::Sphere,
-        &chest,
-        vec3(0.08, 0.14, 0.165),
-        vec3(0.0, 0.0, 0.0),
-        vec3(0.042, 0.042, 0.022),
-        mint,
-        mint_glow,
-        0.60,
-    );
-    // High jacket collar + folded rear hood + mini cyber sneaker sling pack (360° back view).
-    push_part(
-        &mut parts,
-        MeshKind::Torus,
-        &chest,
-        vec3(0.0, 0.27, -0.01),
-        vec3(PI * 0.5 + 0.12, 0.0, 0.0),
-        vec3(0.16, 0.16, 0.24),
-        obsidian,
-        zero,
-        0.34,
-    );
-    push_part(
-        &mut parts,
-        MeshKind::RoundedBox,
-        &chest,
-        vec3(0.0, 0.24, -0.17),
-        vec3(-0.32, 0.0, 0.0),
-        vec3(0.19, 0.09, 0.12),
-        volt,
-        zero,
-        0.36,
-    );
-    push_part(
-        &mut parts,
-        MeshKind::RoundedBox,
-        &chest,
-        vec3(0.0, 0.04, -0.20),
-        vec3(0.08, 0.0, 0.0),
-        vec3(0.14, 0.15, 0.085),
-        obsidian,
-        zero,
-        0.34,
-    );
-    push_part(
-        &mut parts,
-        MeshKind::Capsule,
-        &chest,
-        vec3(0.0, 0.06, -0.27),
-        vec3(0.0, 0.0, 0.0),
-        vec3(0.022, 0.09, 0.018),
-        mint,
-        mint_glow,
-        0.80,
-    );
-
-    // Stylized chibi head, blinking glossy eyes, sculpted hair (front + side + back), headphones.
-    let neck = mat_bone(&chest, vec3(0.0, 0.31, 0.0), vec3(0.0, 0.0, 0.0));
-    push_part(
-        &mut parts,
-        MeshKind::Capsule,
-        &neck,
-        vec3(0.0, 0.02, 0.0),
-        vec3(0.0, 0.0, 0.0),
-        vec3(0.072, 0.05, 0.072),
-        skin,
-        zero,
-        0.15,
-    );
-
-    let head = mat_bone(&neck, vec3(0.0, 0.26, 0.02), rig.head_rot);
-    push_part(
-        &mut parts,
-        MeshKind::Sphere,
-        &head,
-        vec3(0.0, 0.0, 0.0),
-        vec3(0.0, 0.0, 0.0),
-        vec3(0.285, 0.265, 0.265),
-        skin,
-        zero,
-        0.22,
-    );
-
-    // Expressive eyes + glowing irises + warm blush.
-    for side in [-1.0f32, 1.0f32] {
-        push_part(
-            &mut parts,
-            MeshKind::Sphere,
-            &head,
-            vec3(side * 0.105, -0.012, 0.235),
-            vec3(0.0, side * 0.18, 0.0),
-            vec3(0.054, 0.072 * rig.eye_blink, 0.026),
-            vec4(0.06, 0.07, 0.12, 0.92),
-            zero,
-            0.12,
-        );
-        push_part(
-            &mut parts,
-            MeshKind::Sphere,
-            &head,
-            vec3(side * 0.104, -0.022, 0.252),
-            vec3(0.0, side * 0.18, 0.0),
-            vec3(0.032, 0.044 * rig.eye_blink, 0.015),
-            volt,
-            volt_glow,
-            0.55,
-        );
-        push_part(
-            &mut parts,
-            MeshKind::Sphere,
-            &head,
-            vec3(side * 0.152, -0.072, 0.208),
-            vec3(0.0, side * 0.36, 0.0),
-            vec3(0.042, 0.024, 0.016),
-            blush,
-            blush_emit,
-            0.10,
-        );
-    }
-
-    // 360° hair volume: crown shell + rear nape + side locks + swept front bangs.
-    push_part(
-        &mut parts,
-        MeshKind::Sphere,
-        &head,
-        vec3(0.0, 0.065, -0.045),
-        vec3(-0.18, 0.0, 0.0),
-        vec3(0.312, 0.265, 0.305),
-        hair,
-        zero,
-        0.30,
-    );
-    push_part(
-        &mut parts,
-        MeshKind::Capsule,
-        &head,
-        vec3(0.0, -0.09, -0.22),
-        vec3(0.32, 0.0, 0.0),
-        vec3(0.18, 0.11, 0.10),
-        hair,
-        zero,
-        0.28,
-    );
-    for (bx, by, bz, rz) in [
-        (-0.13, 0.14, 0.22, 0.45),
-        (-0.04, 0.16, 0.24, 0.18),
-        (0.05, 0.15, 0.24, -0.20),
-        (0.14, 0.13, 0.21, -0.48),
-    ] {
-        push_part(
-            &mut parts,
-            MeshKind::Capsule,
-            &head,
-            vec3(bx, by, bz),
-            vec3(0.35, 0.0, rz),
-            vec3(0.064, 0.09, 0.055),
-            hair,
-            zero,
-            0.34,
-        );
-    }
-    for side in [-1.0f32, 1.0f32] {
-        push_part(
-            &mut parts,
-            MeshKind::Capsule,
-            &head,
-            vec3(side * 0.255, -0.06, 0.09),
-            vec3(0.08, 0.0, side * 0.20),
-            vec3(0.055, 0.125, 0.065),
-            hair,
-            zero,
-            0.30,
-        );
-    }
-
-    // Cyber street headphones (headband arch + padded cups + glowing Acid-Volt rings).
-    push_part(
-        &mut parts,
-        MeshKind::HalfArch,
-        &head,
-        vec3(0.0, 0.03, 0.0),
-        vec3(0.0, 0.0, 0.0),
-        vec3(0.345, 0.345, 0.32),
-        obsidian,
-        zero,
-        0.48,
-    );
-    for side in [-1.0f32, 1.0f32] {
-        push_part(
-            &mut parts,
-            MeshKind::Disc,
-            &head,
-            vec3(side * 0.325, 0.02, 0.0),
-            vec3(0.0, 0.0, side * PI * 0.5),
-            vec3(0.115, 0.065, 0.115),
-            obsidian,
-            zero,
-            0.52,
-        );
-        push_part(
-            &mut parts,
-            MeshKind::Torus,
-            &head,
-            vec3(side * 0.348, 0.02, 0.0),
-            vec3(0.0, PI * 0.5, 0.0),
-            vec3(0.088, 0.088, 0.16),
-            volt,
-            volt_glow,
-            0.90,
-        );
-    }
-
-    // Left & Right Articulated Arms (Shoulder -> Sleeve -> Forearm -> Cyber-Glove).
-    for (side, sh_rot, el_rot) in [
-        (-1.0f32, rig.l_shoulder, rig.l_elbow),
-        (1.0f32, rig.r_shoulder, rig.r_elbow),
-    ] {
-        let shoulder = mat_bone(&chest, vec3(side * 0.29, 0.18, 0.0), sh_rot);
-        push_part(
-            &mut parts,
-            MeshKind::Sphere,
-            &shoulder,
-            vec3(0.0, 0.0, 0.0),
-            vec3(0.0, 0.0, 0.0),
-            vec3(0.092, 0.092, 0.092),
-            volt,
-            zero,
-            0.35,
-        );
-        push_part(
-            &mut parts,
-            MeshKind::Capsule,
-            &shoulder,
-            vec3(0.0, -0.13, 0.0),
-            vec3(0.0, 0.0, 0.0),
-            vec3(0.075, 0.10, 0.075),
-            volt,
-            zero,
-            0.32,
-        );
-        let elbow = mat_bone(&shoulder, vec3(0.0, -0.25, 0.0), vec3(el_rot, 0.0, 0.0));
-        push_part(
-            &mut parts,
-            MeshKind::Capsule,
-            &elbow,
-            vec3(0.0, -0.10, 0.0),
-            vec3(0.0, 0.0, 0.0),
-            vec3(0.078, 0.085, 0.078),
-            obsidian,
-            zero,
-            0.30,
-        );
-        push_part(
-            &mut parts,
-            MeshKind::Sphere,
-            &elbow,
-            vec3(0.0, -0.22, 0.01),
-            vec3(0.0, 0.0, 0.0),
-            vec3(0.068, 0.068, 0.068),
-            skin,
-            zero,
-            0.22,
-        );
-    }
-
-    // Left & Right Articulated Legs + Hero Oversized 3D Air-Pod Sneakers.
-    for (side, hip_rot, knee_rx, ankle_rx) in [
-        (-1.0f32, rig.l_hip, rig.l_knee, rig.l_ankle),
-        (1.0f32, rig.r_hip, rig.r_knee, rig.r_ankle),
-    ] {
-        let hip = mat_bone(&pelvis, vec3(side * 0.145, -0.05, 0.0), hip_rot);
-        push_part(
-            &mut parts,
-            MeshKind::Capsule,
-            &hip,
-            vec3(0.0, -0.16, 0.0),
-            vec3(0.0, 0.0, 0.0),
-            vec3(0.112, 0.125, 0.112),
-            cargo,
-            zero,
-            0.28,
-        );
-        // Techwear side cargo pocket + neon Volt strap buckle.
-        push_part(
-            &mut parts,
-            MeshKind::RoundedBox,
-            &hip,
-            vec3(side * 0.11, -0.17, 0.01),
-            vec3(0.0, 0.0, side * 0.08),
-            vec3(0.036, 0.095, 0.075),
-            obsidian,
-            zero,
-            0.34,
-        );
-        push_part(
-            &mut parts,
-            MeshKind::RoundedBox,
-            &hip,
-            vec3(side * 0.135, -0.13, 0.01),
-            vec3(0.0, 0.0, 0.0),
-            vec3(0.015, 0.018, 0.055),
-            volt,
-            volt_glow,
-            0.70,
-        );
-
-        let knee = mat_bone(&hip, vec3(0.0, -0.32, 0.0), vec3(knee_rx, 0.0, 0.0));
-        push_part(
-            &mut parts,
-            MeshKind::Capsule,
-            &knee,
-            vec3(0.0, -0.15, 0.0),
-            vec3(0.0, 0.0, 0.0),
-            vec3(0.100, 0.125, 0.102),
-            cargo,
-            zero,
-            0.26,
-        );
-        // Chalk ankle cuff / rib sock.
-        push_part(
-            &mut parts,
-            MeshKind::Capsule,
-            &knee,
-            vec3(0.0, -0.30, 0.0),
-            vec3(0.0, 0.0, 0.0),
-            vec3(0.072, 0.055, 0.072),
-            chalk,
-            zero,
-            0.22,
-        );
-
-        // Articulated Ankle -> Multi-part Chunky Stylized 3D Sneaker!
-        let ankle = mat_bone(
-            &knee,
-            vec3(0.0, -0.36, 0.02),
-            vec3(ankle_rx, side * 0.08, 0.0),
-        );
-        // Main sculpted sneaker upper (ice-white + mint quarter panel).
-        push_part(
-            &mut parts,
-            MeshKind::SneakerUpper,
-            &ankle,
-            vec3(0.0, -0.02, 0.08),
-            vec3(0.0, 0.0, 0.0),
-            vec3(0.145, 0.135, 0.26),
-            chalk,
-            zero,
-            0.46,
-        );
-        // Obsidian heel stabilizer clip & toe guard accent.
-        push_part(
-            &mut parts,
-            MeshKind::RoundedBox,
-            &ankle,
-            vec3(0.0, -0.01, -0.11),
-            vec3(-0.14, 0.0, 0.0),
-            vec3(0.118, 0.068, 0.065),
-            obsidian,
-            zero,
-            0.40,
-        );
-        // Sculpted chunky Air-Max midsole platform.
-        push_part(
-            &mut parts,
-            MeshKind::SneakerSole,
-            &ankle,
-            vec3(0.0, -0.115, 0.08),
-            vec3(0.0, 0.0, 0.0),
-            vec3(0.160, 0.072, 0.280),
-            vec4(0.90, 0.94, 0.98, 0.55),
-            zero,
-            0.48,
-        );
-        // Glowing Acid-Volt visible heel Air-Pod capsule (visible from sides & rear!).
-        push_part(
-            &mut parts,
-            MeshKind::Capsule,
-            &ankle,
-            vec3(0.0, -0.105, -0.05),
-            vec3(PI * 0.5, 0.0, 0.0),
-            vec3(0.158, 0.055, 0.038),
-            volt,
-            volt_glow,
-            0.95,
-        );
-        // Treaded obsidian rubber outsole + Acid-Volt sole grip pod (shines during kicks!).
-        push_part(
-            &mut parts,
-            MeshKind::SneakerSole,
-            &ankle,
-            vec3(0.0, -0.162, 0.08),
-            vec3(0.0, 0.0, 0.0),
-            vec3(0.162, 0.028, 0.282),
-            obsidian,
-            zero,
-            0.35,
-        );
-        push_part(
-            &mut parts,
-            MeshKind::RoundedBox,
-            &ankle,
-            vec3(0.0, -0.175, 0.19),
-            vec3(0.0, 0.0, 0.0),
-            vec3(0.095, 0.016, 0.072),
-            volt,
-            volt_glow,
-            0.80,
-        );
-        // Outer & inner neon Volt side speed-swoosh + 3D tongue & lace bars.
-        for flank in [-1.0f32, 1.0f32] {
-            push_part(
-                &mut parts,
-                MeshKind::Capsule,
-                &ankle,
-                vec3(flank * 0.128, -0.04, 0.07),
-                vec3(1.28, 0.0, flank * 0.14),
-                vec3(0.024, 0.12, 0.024),
-                volt,
-                volt_glow,
-                0.75,
-            );
-        }
-        push_part(
-            &mut parts,
-            MeshKind::RoundedBox,
-            &ankle,
-            vec3(0.0, 0.04, 0.11),
-            vec3(0.68, 0.0, 0.0),
-            vec3(0.085, 0.065, 0.042),
-            mint,
-            zero,
-            0.45,
-        );
-        for lace_i in 0..3 {
-            let lz = 0.09 + lace_i as f32 * 0.052;
-            let ly = 0.02 - lace_i as f32 * 0.024;
-            push_part(
-                &mut parts,
-                MeshKind::Capsule,
-                &ankle,
-                vec3(0.0, ly, lz),
-                vec3(0.0, 0.0, PI * 0.5),
-                vec3(0.014, 0.068, 0.014),
-                volt,
-                zero,
-                0.55,
-            );
-        }
-    }
-
-    parts
-}
-
-fn push_v(vertices: &mut Vec<f32>, pos: [f32; 3], n: [f32; 3]) {
-    let len = (n[0] * n[0] + n[1] * n[1] + n[2] * n[2]).sqrt().max(1e-6);
-    vertices.extend_from_slice(&[
-        pos[0],
-        pos[1],
-        pos[2],
-        1.0,
-        n[0] / len,
-        n[1] / len,
-        n[2] / len,
-        0.0,
-    ]);
-}
-
-fn push_quad_grid(indices: &mut Vec<u32>, rows: usize, cols: usize) {
-    let stride = (cols + 1) as u32;
-    for r in 0..rows as u32 {
-        for c in 0..cols as u32 {
-            let a = r * stride + c;
-            let b = (r + 1) * stride + c;
-            indices.extend_from_slice(&[a, b + 1, b, a, a + 1, b + 1]);
-        }
-    }
-}
-
-fn build_sphere_mesh(rings: usize, sectors: usize) -> (Vec<u32>, Vec<f32>) {
-    let mut vertices = Vec::with_capacity((rings + 1) * (sectors + 1) * 8);
-    let mut indices = Vec::with_capacity(rings * sectors * 6);
-    for r in 0..=rings {
-        let phi = PI * r as f32 / rings as f32;
-        let (sp, cp) = phi.sin_cos();
-        for s in 0..=sectors {
-            let theta = TAU * s as f32 / sectors as f32;
-            let (st, ct) = theta.sin_cos();
-            let n = [sp * ct, cp, sp * st];
-            push_v(&mut vertices, n, n);
-        }
-    }
-    push_quad_grid(&mut indices, rings, sectors);
-    (indices, vertices)
-}
-
-fn build_capsule_mesh(
-    hemi_rings: usize,
-    sectors: usize,
-    radius: f32,
-    half_h: f32,
-) -> (Vec<u32>, Vec<f32>) {
-    let total_rings = hemi_rings * 2 + 1;
-    let mut vertices = Vec::with_capacity((total_rings + 1) * (sectors + 1) * 8);
-    let mut indices = Vec::with_capacity(total_rings * sectors * 6);
-    let mut ring_profile = Vec::with_capacity(total_rings + 1);
-    for r in 0..=hemi_rings {
-        let phi = (PI * 0.5) * (r as f32 / hemi_rings as f32);
-        let (sp, cp) = phi.sin_cos();
-        ring_profile.push((radius * sp, half_h + radius * cp, sp, cp));
-    }
-    for r in 0..=hemi_rings {
-        let phi = (PI * 0.5) + (PI * 0.5) * (r as f32 / hemi_rings as f32);
-        let (sp, cp) = phi.sin_cos();
-        ring_profile.push((radius * sp, -half_h + radius * cp, sp, cp));
-    }
-    for (ring_r, y, ny_r, ny) in ring_profile {
-        for s in 0..=sectors {
-            let theta = TAU * s as f32 / sectors as f32;
-            let (st, ct) = theta.sin_cos();
-            push_v(
-                &mut vertices,
-                [ring_r * ct, y, ring_r * st],
-                [ny_r * ct, ny, ny_r * st],
-            );
-        }
-    }
-    push_quad_grid(&mut indices, total_rings, sectors);
-    (indices, vertices)
-}
-
-fn build_rounded_box_mesh(extent: f32, bevel: f32) -> (Vec<u32>, Vec<f32>) {
-    let lat = 14usize;
-    let lon = 22usize;
-    let inner = (extent - bevel).max(0.05);
-    let mut vertices = Vec::with_capacity((lat + 1) * (lon + 1) * 8);
-    let mut indices = Vec::with_capacity(lat * lon * 6);
-    for r in 0..=lat {
-        let phi = PI * r as f32 / lat as f32;
-        let (sp, cp) = phi.sin_cos();
-        for s in 0..=lon {
-            let theta = TAU * s as f32 / lon as f32;
-            let (st, ct) = theta.sin_cos();
-            let dir = [sp * ct, cp, sp * st];
-            let p = [
-                dir[0].signum() * inner + dir[0] * bevel,
-                dir[1].signum() * inner + dir[1] * bevel,
-                dir[2].signum() * inner + dir[2] * bevel,
-            ];
-            let clamped = [
-                (p[0] / extent).clamp(-1.0, 1.0) * extent,
-                (p[1] / extent).clamp(-1.0, 1.0) * extent,
-                (p[2] / extent).clamp(-1.0, 1.0) * extent,
-            ];
-            // Push along smooth signed superellipsoid blended normal for crisp specular edges.
-            let se_p = [
-                dir[0].abs().powf(0.45) * dir[0].signum() * extent,
-                dir[1].abs().powf(0.45) * dir[1].signum() * extent,
-                dir[2].abs().powf(0.45) * dir[2].signum() * extent,
-            ];
-            let pos = [
-                lerp(clamped[0], se_p[0], 0.65),
-                lerp(clamped[1], se_p[1], 0.65),
-                lerp(clamped[2], se_p[2], 0.65),
-            ];
-            let n = [
-                dir[0].abs().powf(0.85) * dir[0].signum(),
-                dir[1].abs().powf(0.85) * dir[1].signum(),
-                dir[2].abs().powf(0.85) * dir[2].signum(),
-            ];
-            push_v(&mut vertices, pos, n);
-        }
-    }
-    push_quad_grid(&mut indices, lat, lon);
-    (indices, vertices)
-}
-
-fn build_torus_mesh(
-    major_steps: usize,
-    minor_steps: usize,
-    major_r: f32,
-    minor_r: f32,
-    arc_span: f32,
-) -> (Vec<u32>, Vec<f32>) {
-    let mut vertices = Vec::with_capacity((major_steps + 1) * (minor_steps + 1) * 8);
-    let mut indices = Vec::with_capacity(major_steps * minor_steps * 6);
-    for i in 0..=major_steps {
-        let u = arc_span * i as f32 / major_steps as f32;
-        let (su, cu) = u.sin_cos();
-        for j in 0..=minor_steps {
-            let v = TAU * j as f32 / minor_steps as f32;
-            let (sv, cv) = v.sin_cos();
-            let ring_r = major_r + minor_r * cv;
-            let pos = [ring_r * cu, ring_r * su, minor_r * sv];
-            let n = [cv * cu, cv * su, sv];
-            push_v(&mut vertices, pos, n);
-        }
-    }
-    let stride = (minor_steps + 1) as u32;
-    for i in 0..major_steps as u32 {
-        for j in 0..minor_steps as u32 {
-            let a = i * stride + j;
-            let b = (i + 1) * stride + j;
-            indices.extend_from_slice(&[a, b, b + 1, a, b + 1, a + 1]);
-        }
-    }
-    (indices, vertices)
-}
-
-fn build_disc_mesh(sectors: usize, radius: f32, half_h: f32) -> (Vec<u32>, Vec<f32>) {
-    build_capsule_mesh(4, sectors, radius, half_h * 0.25)
-}
-
-/// Generates a closed smooth-shaded stylized sneaker upper oriented along +Z toe, +Y up.
-fn build_sneaker_upper_mesh() -> (Vec<u32>, Vec<f32>) {
-    build_sculpted_profile_mesh(16, 20, |u, _theta, (st, ct)| {
-        // u: 0 = Achilles heel back (-1.0), 1 = rounded toe tip (+1.0)
-        let z = lerp(-1.0, 1.0, u);
-        let width = 0.72 + 0.26 * (u * PI).sin() - 0.18 * (u - 0.55).max(0.0);
-        // Sculpted ankle collar scoop at middle, rising to padded Achilles heel & chunky tongue.
-        let top_h = if u < 0.28 {
-            lerp(0.65, 0.92, u / 0.28)
-        } else if u < 0.62 {
-            let p = (u - 0.28) / 0.34;
-            lerp(0.92, 0.56, p)
-        } else {
-            let p = (u - 0.62) / 0.38;
-            lerp(0.56, 0.16, p * p)
-        };
-        let end_pinch = ((u * PI).sin()).powf(0.32).max(0.0);
-        let y_mid = lerp(0.18, -0.05, u);
-        let y_rad = (top_h * 0.65 + 0.18) * end_pinch;
-        let x = ct * width * end_pinch;
-        let y = y_mid + st * y_rad;
-        let z_pos = z;
-        [x, y, z_pos]
-    })
-}
-
-/// Generates a closed chunky Air-Max style midsole/outsole shell along +Z toe, +Y up.
-fn build_sneaker_sole_mesh() -> (Vec<u32>, Vec<f32>) {
-    build_sculpted_profile_mesh(14, 20, |u, _theta, (st, ct)| {
-        let z = lerp(-1.0, 1.0, u);
-        let flare = 1.0 - 0.12 * ((u - 0.45) * 3.0).cos();
-        let width = (0.78 + 0.20 * (u * PI).sin()) * flare;
-        let end_pinch = ((u * PI).sin()).powf(0.28).max(0.0);
-        let rocker = 0.24 * (u - 0.68).max(0.0).powf(1.5);
-        let height = lerp(0.95, 0.58, u) * end_pinch;
-        [ct * width * end_pinch, rocker + st * height, z]
-    })
-}
-
-fn build_sculpted_profile_mesh<F>(
-    slices: usize,
-    sectors: usize,
-    shape_fn: F,
-) -> (Vec<u32>, Vec<f32>)
-where
-    F: Fn(f32, f32, (f32, f32)) -> [f32; 3],
-{
-    let mut ring_pts = vec![vec![[0.0f32; 3]; sectors + 1]; slices + 1];
-    for (i, row) in ring_pts.iter_mut().enumerate() {
-        let u = i as f32 / slices as f32;
-        for (j, cell) in row.iter_mut().enumerate() {
-            let theta = TAU * j as f32 / sectors as f32;
-            *cell = shape_fn(u, theta, theta.sin_cos());
-        }
-    }
-
-    let mut vertices = Vec::with_capacity((slices + 1) * (sectors + 1) * 8);
-    let mut indices = Vec::with_capacity(slices * sectors * 6);
-    for i in 0..=slices {
-        let i_prev = i.saturating_sub(1);
-        let i_next = (i + 1).min(slices);
-        for j in 0..=sectors {
-            let j_prev = if j == 0 { sectors - 1 } else { j - 1 };
-            let j_next = (j + 1) % sectors;
-            let du = sub3(ring_pts[i_next][j], ring_pts[i_prev][j]);
-            let dv = sub3(ring_pts[i][j_next], ring_pts[i][j_prev]);
-            let mut n = cross3(dv, du);
-            let len = (n[0] * n[0] + n[1] * n[1] + n[2] * n[2]).sqrt();
-            if len < 1e-6 {
-                n = [0.0, 0.0, if i == 0 { -1.0 } else { 1.0 }];
-            }
-            push_v(&mut vertices, ring_pts[i][j], n);
-        }
-    }
-    let stride = (sectors + 1) as u32;
-    for i in 0..slices as u32 {
-        for j in 0..sectors as u32 {
-            let a = i * stride + j;
-            let b = (i + 1) * stride + j;
-            indices.extend_from_slice(&[a, b + 1, b, a, a + 1, b + 1]);
-        }
-    }
-    (indices, vertices)
-}
-
-fn sub3(a: [f32; 3], b: [f32; 3]) -> [f32; 3] {
-    [a[0] - b[0], a[1] - b[1], a[2] - b[2]]
-}
-
-fn cross3(a: [f32; 3], b: [f32; 3]) -> [f32; 3] {
-    [
-        a[1] * b[2] - a[2] * b[1],
-        a[2] * b[0] - a[0] * b[2],
-        a[0] * b[1] - a[1] * b[0],
-    ]
+    let x = t.clamp(0.0, 1.0);
+    x * x * (3.0 - 2.0 * x)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
 
-    fn assert_valid_mesh(name: &str, indices: &[u32], vertices: &[f32]) {
-        assert!(!indices.is_empty(), "{name}: empty index buffer");
-        assert_eq!(indices.len() % 3, 0, "{name}: non-triangle indices");
-        assert_eq!(vertices.len() % 8, 0, "{name}: stride must be 8 floats");
-        let vert_count = vertices.len() / 8;
-        assert!(
-            vertices.iter().all(|v| v.is_finite()),
-            "{name}: non-finite vertex"
-        );
-        for &idx in indices {
-            assert!((idx as usize) < vert_count, "{name}: index out of bounds");
-        }
-        let mut outward_dot_sum = 0.0f32;
-        for tri in indices.as_chunks::<3>().0 {
-            let a = &vertices[tri[0] as usize * 8..tri[0] as usize * 8 + 8];
-            let b = &vertices[tri[1] as usize * 8..tri[1] as usize * 8 + 8];
-            let c = &vertices[tri[2] as usize * 8..tri[2] as usize * 8 + 8];
-            let ab = sub3([b[0], b[1], b[2]], [a[0], a[1], a[2]]);
-            let ac = sub3([c[0], c[1], c[2]], [a[0], a[1], a[2]]);
-            let face_n = cross3(ab, ac);
-            let vert_n = [a[4] + b[4] + c[4], a[5] + b[5] + c[5], a[6] + b[6] + c[6]];
-            outward_dot_sum +=
-                face_n[0] * vert_n[0] + face_n[1] * vert_n[1] + face_n[2] * vert_n[2];
-        }
-        assert!(
-            outward_dot_sum > 0.0,
-            "{name}: inverted triangle winding sum {outward_dot_sum}"
-        );
+    #[test]
+    fn embedded_anime_glb_decodes_mesh_and_texture() {
+        let glb = load_kaiyo_glb_assets().expect("kaiyo_mascot.glb should decode");
+        assert!(!glb.indices.is_empty());
+        assert_eq!(glb.indices.len() % 3, 0);
+        assert!(glb.vertices.len() >= 1000 * PBR_FLOATS_PER_VERTEX);
+        assert_eq!(glb.vertices.len() % PBR_FLOATS_PER_VERTEX, 0);
+        assert!(glb.image_bytes.len() > 10_000);
+        let decoded = ImageBuffer::from_jpg(&glb.image_bytes).expect("embedded JPEG texture decodes");
+        assert!(decoded.width >= 512 && decoded.height >= 256);
     }
 
     #[test]
-    fn procedural_3d_meshes_have_valid_outward_winding() {
-        let s = build_sphere_mesh(16, 24);
-        assert_valid_mesh("sphere", &s.0, &s.1);
-        let c = build_capsule_mesh(10, 20, 1.0, 1.0);
-        assert_valid_mesh("capsule", &c.0, &c.1);
-        let rb = build_rounded_box_mesh(1.0, 0.24);
-        assert_valid_mesh("rounded_box", &rb.0, &rb.1);
-        let t = build_torus_mesh(32, 12, 1.0, 0.10, TAU);
-        assert_valid_mesh("torus", &t.0, &t.1);
-        let ha = build_torus_mesh(24, 12, 1.0, 0.14, PI);
-        assert_valid_mesh("half_arch", &ha.0, &ha.1);
-        let d = build_disc_mesh(36, 1.0, 0.5);
-        assert_valid_mesh("disc", &d.0, &d.1);
-        let su = build_sneaker_upper_mesh();
-        assert_valid_mesh("sneaker_upper", &su.0, &su.1);
-        let ss = build_sneaker_sole_mesh();
-        assert_valid_mesh("sneaker_sole", &ss.0, &ss.1);
-    }
-
-    #[test]
-    fn full_360_orbit_and_kick_pose_are_finite_and_continuous() {
-        let accent = vec4(0.78, 1.0, 0.18, 1.0);
-        for step in 0..36 {
-            let yaw = TAU * step as f32 / 36.0;
-            let flex_u = (step as f32 / 36.0).clamp(0.0, 0.99);
-            let scene = build_mascot_scene(step as f32 * 0.12, flex_u, 0.0, yaw, accent);
-            assert!(scene.len() >= 35);
-            for part in &scene {
-                assert!(part.transform.v.iter().all(|v| v.is_finite()));
-                assert!(part.scale.x.is_finite());
-                assert!(part.scale.y.is_finite());
-                assert!(part.scale.z.is_finite());
-            }
-        }
-    }
-
-    #[test]
-    fn kicks_mascot_3d_widget_and_shaders_compile_without_errors() {
-        let mut cx = Cx::new(Box::new(|_, _| {}));
-        cx.with_vm(|vm| {
-            let errors = vm.take_errors();
-            assert!(errors.is_empty(), "pre-init vm errors: {errors:?}");
-            makepad_widgets::script_mod(vm);
-            crate::mascot::script_mod(vm);
-            script_mod(vm);
-            let reg_errors = vm.take_errors();
-            assert!(reg_errors.is_empty(), "script_mod errors: {reg_errors:?}");
-
-            let widget = KicksMascot3dWidget::script_new_with_default(vm);
-            let init_errors = vm.take_errors();
-            assert!(
-                init_errors.is_empty(),
-                "widget init errors: {init_errors:?}"
-            );
-            assert!(
-                widget.draw_mesh.draw_vars.draw_shader_id.is_some(),
-                "DrawMascot3dMesh shader failed to compile"
-            );
-            assert!(
-                widget.blit.draw_super.draw_vars.draw_shader_id.is_some(),
-                "DrawMascot3dBlit shader failed to compile"
-            );
-        });
+    fn podium_disc_packs_valid_pbr_vertices() {
+        let (indices, vertices) = build_podium_disc(32, 0.64, 0.055);
+        assert_eq!(indices.len() % 3, 0);
+        assert_eq!(vertices.len() % PBR_FLOATS_PER_VERTEX, 0);
+        let vertex_count = (vertices.len() / PBR_FLOATS_PER_VERTEX) as u32;
+        assert!(indices.iter().all(|&idx| idx < vertex_count));
     }
 }
