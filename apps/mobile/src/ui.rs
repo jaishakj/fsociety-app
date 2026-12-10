@@ -118,6 +118,34 @@ script_mod! {
             border_color: theme_glass_border_soft
             border_size: 0.75
             border_radius: 10.0
+            pixel: fn() {
+                let sdf = Sdf2d.viewport(self.pos * self.rect_size)
+                let inset = self.border_size
+                let max_r = min(self.rect_size.x - inset * 2.0, self.rect_size.y - inset * 2.0) * 0.5
+                let r = min(self.border_radius, max(max_r, 1.0))
+                sdf.box_all(
+                    inset
+                    inset
+                    max(self.rect_size.x - inset * 2.0, 1.0)
+                    max(self.rect_size.y - inset * 2.0, 1.0)
+                    r
+                    r
+                    r
+                    r
+                )
+                let uv = self.pos
+                let depth = max(-sdf.shape, 0.0)
+                let top_dome = (1.0 - smoothstep(0.0, 0.34, uv.y)) * 0.038
+                let top_arc = clamp(1.1 - uv.y * 2.4, 0.0, 1.0)
+                let top_edge = smoothstep(1.5, 0.0, depth) * top_arc * 0.12
+                var col = self.color.rgb + vec3(top_dome, top_dome, top_dome + 0.005)
+                col = mix(col, vec3(0.96, 0.97, 1.0), clamp(top_edge, 0.0, 0.28))
+                let clamped = clamp(col, vec3(0.0, 0.0, 0.0), vec3(1.0, 1.0, 1.0))
+                sdf.fill_keep(vec4(clamped, self.color.a))
+                let rim_alpha = self.border_color.a * clamp(0.65 + top_arc * 0.55, 0.0, 1.2)
+                sdf.stroke(vec4(self.border_color.rgb, rim_alpha), self.border_size)
+                return sdf.result
+            }
         }
     }
 
@@ -491,8 +519,36 @@ script_mod! {
         draw_bg +: {
             color: theme_kicks_surface
             border_color: theme_kicks_steel_border
-            border_size: 0.75
+            border_size: 0.9
             border_radius: 16.0
+            pixel: fn() {
+                let sdf = Sdf2d.viewport(self.pos * self.rect_size)
+                let inset = self.border_size
+                let max_r = min(self.rect_size.x - inset * 2.0, self.rect_size.y - inset * 2.0) * 0.5
+                let r = min(self.border_radius, max(max_r, 1.0))
+                sdf.box_all(
+                    inset
+                    inset
+                    max(self.rect_size.x - inset * 2.0, 1.0)
+                    max(self.rect_size.y - inset * 2.0, 1.0)
+                    r
+                    r
+                    r
+                    r
+                )
+                let uv = self.pos
+                let top_dome = (1.0 - smoothstep(0.0, 0.42, uv.y)) * 0.055
+                let corner_glow = (1.0 - smoothstep(0.0, 0.75, length(uv - vec2(0.86, 0.14)))) * 0.08
+                var col = self.color.rgb
+                    + vec3(top_dome, top_dome, top_dome + 0.008)
+                    + vec3(0.72, 1.0, 0.10) * corner_glow
+                let clamped = clamp(col, vec3(0.0, 0.0, 0.0), vec3(1.0, 1.0, 1.0))
+                sdf.fill_keep(vec4(clamped, self.color.a))
+                let rim = mix(vec3(0.72, 1.0, 0.14), vec3(0.55, 0.36, 0.96), clamp(uv.y * 1.15, 0.0, 1.0))
+                let stroke_col = mix(self.border_color.rgb, rim, 0.42)
+                sdf.stroke(vec4(stroke_col, max(self.border_color.a, 0.28)), self.border_size)
+                return sdf.result
+            }
         }
         RoundedView{
             width: Fill
@@ -533,8 +589,36 @@ script_mod! {
         draw_bg +: {
             color: theme_kicks_surface
             border_color: theme_kicks_steel_border
-            border_size: 0.75
+            border_size: 0.9
             border_radius: 16.0
+            pixel: fn() {
+                let sdf = Sdf2d.viewport(self.pos * self.rect_size)
+                let inset = self.border_size
+                let max_r = min(self.rect_size.x - inset * 2.0, self.rect_size.y - inset * 2.0) * 0.5
+                let r = min(self.border_radius, max(max_r, 1.0))
+                sdf.box_all(
+                    inset
+                    inset
+                    max(self.rect_size.x - inset * 2.0, 1.0)
+                    max(self.rect_size.y - inset * 2.0, 1.0)
+                    r
+                    r
+                    r
+                    r
+                )
+                let uv = self.pos
+                let top_dome = (1.0 - smoothstep(0.0, 0.40, uv.y)) * 0.05
+                let corner_glow = (1.0 - smoothstep(0.0, 0.75, length(uv - vec2(0.84, 0.16)))) * 0.07
+                var col = self.color.rgb
+                    + vec3(top_dome, top_dome, top_dome + 0.008)
+                    + vec3(0.55, 0.36, 0.96) * corner_glow
+                let clamped = clamp(col, vec3(0.0, 0.0, 0.0), vec3(1.0, 1.0, 1.0))
+                sdf.fill_keep(vec4(clamped, self.color.a))
+                let rim = mix(vec3(0.72, 1.0, 0.14), vec3(0.55, 0.36, 0.96), clamp(uv.x * 0.5 + uv.y * 0.7, 0.0, 1.0))
+                let stroke_col = mix(self.border_color.rgb, rim, 0.38)
+                sdf.stroke(vec4(stroke_col, max(self.border_color.a, 0.26)), self.border_size)
+                return sdf.result
+            }
         }
         RoundedView{
             width: Fill

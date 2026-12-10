@@ -155,12 +155,24 @@ script_mod! {
 
             if self.u_is_floor > 0.5 {
                 let rad = length(self.v_local_pos.xz)
+                let ang = atan2(self.v_local_pos.z, self.v_local_pos.x)
+                let tick = smoothstep(0.92, 0.985, cos(ang * 24.0))
+                    * smoothstep(0.41, 0.44, rad)
+                    * (1.0 - smoothstep(0.48, 0.50, rad))
+                let arc_wave = pow(max(0.5 + 0.5 * cos(ang - self.u_anim_params.x * 1.45), 0.0001), 6.0)
                 let ring_t = smoothstep(0.50, 0.56, rad) * (1.0 - smoothstep(0.58, 0.63, rad))
-                let inner_glow = (1.0 - smoothstep(0.18, 0.50, rad)) * 0.14
+                let inner_ring = smoothstep(0.35, 0.37, rad) * (1.0 - smoothstep(0.38, 0.40, rad))
+                let contact_ao = smoothstep(0.06, 0.32, rad)
+                let inner_glow = (1.0 - smoothstep(0.16, 0.50, rad)) * 0.14
                 let flex_boost = 1.0 + sin(self.u_anim_params.y * 3.14159265) * 0.9
                 let ndotl_p = clamp(dot(n, key_dir) * 0.4 + 0.6, 0.0, 1.0)
-                let puck_base = vec3(0.055, 0.068, 0.085) * ndotl_p
-                let volt_ring = self.accent.xyz * (ring_t * 0.92 + inner_glow) * flex_boost
+                let puck_base = vec3(0.055, 0.068, 0.085) * ndotl_p * (0.52 + 0.48 * contact_ao)
+                let volt_ring = self.accent.xyz * (
+                    ring_t * (0.72 + arc_wave * 0.55)
+                    + inner_ring * 0.42
+                    + tick * 0.68
+                    + inner_glow
+                ) * flex_boost
                 return vec4(clamp(puck_base + volt_ring, vec3(0.0, 0.0, 0.0), vec3(1.2, 1.2, 1.2)), 1.0)
             }
 
@@ -172,25 +184,30 @@ script_mod! {
             let cel_band = smoothstep(-0.18, 0.28, ndotl)
             let wrap_diff = clamp(ndotl * 0.45 + 0.55, 0.0, 1.0)
             let diffuse = mix(wrap_diff, cel_band * 0.55 + 0.45, 0.42)
-            let fill = max(dot(n, fill_dir), 0.0) * 0.18
+            let fill = max(dot(n, fill_dir), 0.0) * 0.22
             let hemi = 0.5 + 0.5 * n.y
 
             let half_vec = normalize(key_dir + view_dir)
-            let spec = pow(max(dot(n, half_vec), 0.0001), 28.0) * 0.16
+            let spec = pow(max(dot(n, half_vec), 0.0001), 28.0) * 0.18
 
-            // Crisp Acid-Volt silhouette rim matching Cyber Sneaker Vault theme
+            // Crisp Acid-Volt silhouette rim + subtle Violet counter-rim for 3D depth
             let fresnel = pow(max(1.0 - max(dot(n, view_dir), 0.0), 0.0001), 2.7)
             let rim_boost = 1.0 + sin(self.u_anim_params.y * 3.14159265) * 0.85
             let volt_rim = self.accent.xyz * fresnel * self.rim_strength * rim_boost
+            let counter_rim = vec3(0.55, 0.36, 0.96) * fresnel * max(dot(n, fill_dir), 0.0) * 0.28
 
-            // Subtle sneaker air-pod glow along lower shoe band during FLEX
-            let sole_band = (1.0 - smoothstep(0.08, 0.24, self.v_local_pos.y))
-            let sole_pulse = self.accent.xyz * sole_band * (0.08 + sin(self.u_anim_params.y * 3.14159265) * 0.28)
+            // Sneaker air-pod glow + upward podium bounce onto lower footwear
+            let sole_band = 1.0 - smoothstep(0.08, 0.28, self.v_local_pos.y)
+            let down_face = clamp(0.5 - n.y * 0.5, 0.0, 1.0)
+            let sole_pulse = self.accent.xyz * sole_band * (
+                0.08 + down_face * 0.12 + sin(self.u_anim_params.y * 3.14159265) * 0.30
+            )
 
             let lit = albedo * (0.34 + diffuse * 0.58 + hemi * 0.12)
                 + albedo * vec3(0.24, 0.90, 0.72) * fill
                 + vec3(0.95, 0.98, 1.0) * spec
                 + volt_rim
+                + counter_rim
                 + sole_pulse
             return vec4(clamp(lit, vec3(0.0, 0.0, 0.0), vec3(1.25, 1.25, 1.25)), 1.0)
         }
