@@ -99,10 +99,16 @@ script_mod! {
             )
             let frame_scale = mix(0.92, 0.965, self.kicks_mode)
             let local = unscaled / frame_scale + pivot
+            // Multi-zone anatomical weights: 0..0.43 head/hood, 0.43..0.72 chest, 0.72..1.0 sneakers.
+            let zone_head = 1.0 - smoothstep(0.32, 0.48, local.y)
+            let zone_legs = smoothstep(0.68, 0.80, local.y)
+            let leg_side = smoothstep(0.42, 0.58, local.x) * 2.0 - 1.0
+            let head_drift = self.anim_bend * 0.52 * zone_head
+            let shoe_tap = (self.anim_scale.x - 1.0) * 0.42 * zone_legs * leg_side
             let height_factor = clamp((pivot.y - local.y) / pivot.y, 0.0, 1.0)
-            let depth_pinch = 1.0 - (local.y - 0.5) * self.anim_bend * 0.38 * self.kicks_mode
-            let curved_x = (local.x - 0.5) * depth_pinch + 0.5 - self.anim_bend * height_factor * height_factor
-            let tile_uv = vec2(curved_x, local.y)
+            let depth_pinch = 1.0 - (local.y - 0.5) * self.anim_bend * 0.52 * self.kicks_mode
+            let curved_x = (local.x - 0.5) * depth_pinch + 0.5 - self.anim_bend * height_factor * height_factor - head_drift
+            let tile_uv = vec2(curved_x, clamp(local.y + shoe_tap, 0.0, 1.0))
 
             let bg_base = glow_p + shadow_p * (1.0 - glow_p.w)
             let bg_p = ring_p + bg_base * (1.0 - ring_p.w)
@@ -127,7 +133,18 @@ script_mod! {
                 let fg_prev = Pal.premul(vec4(prev_tex.x, prev_tex.y, prev_tex.z, prev_tex.w))
                 fg_p = mix(fg_prev, fg_curr, self.cell_blend)
             }
-            return fg_p + bg_p * (1.0 - fg_p.w)
+            // Directional 3D rim-light normal sampled strictly within current atlas cell bounds.
+            let dx_uv = vec2((self.cell.x + min(clamped_uv.x + 0.014, 0.998)) / 3.0, atlas_uv.y)
+            let dy_uv = vec2(atlas_uv.x, (self.cell.y + min(clamped_uv.y + 0.014, 0.998)) / 6.0)
+            let edge_dx = self.atlas_tex.sample(dx_uv).w - texel.w
+            let edge_dy = self.atlas_tex.sample(dy_uv).w - texel.w
+            let ldir_raw = vec2(self.anim_bend * 4.5 + 0.55, -0.65)
+            let light_dir = ldir_raw / max(length(ldir_raw), 0.001)
+            let rim_hit = clamp(dot(vec2(-edge_dx, -edge_dy), light_dir) * 2.4, 0.0, 1.0)
+            let rim_boost = rim_hit * texel.w * (0.36 + 0.45 * self.kicks_mode + self.glow_strength * 0.55)
+            let lit_rgb = fg_p.rgb + self.accent_color.xyz * (rim_boost * fg_p.w)
+            let lit_fg = vec4(clamp(lit_rgb, vec3(0.0, 0.0, 0.0), vec3(1.0, 1.0, 1.0)), fg_p.w)
+            return lit_fg + bg_p * (1.0 - lit_fg.w)
         }
     }
 
@@ -526,24 +543,26 @@ impl LiveMascotWidget {
         let t = self.anim_time as f32;
         let breath = (t * 2.15).sin();
         let sway = (t * 1.12).sin();
-        let mut sx = 1.0 - 0.010 * breath;
-        let mut sy = 1.0 + 0.014 * breath;
-        let mut off_x = 0.008 * sway + self.aim.x * 0.012;
-        let mut off_y = -0.004 * breath + self.aim.y * 0.008;
-        let mut tilt = 0.016 * sway + self.aim.x * 0.055;
-        let mut bend = self.aim.x * 0.022 + self.aim_vel.x * 0.012;
-        let mut shadow_scale = 1.0 - 0.03 * breath;
+        let mut sx = 1.0 - 0.016 * breath;
+        let mut sy = 1.0 + 0.022 * breath;
+        let mut off_x = 0.012 * sway + self.aim.x * 0.020;
+        let mut off_y = -0.007 * breath + self.aim.y * 0.012;
+        let mut tilt = 0.024 * sway + self.aim.x * 0.095;
+        let mut bend = self.aim.x * 0.042 + self.aim_vel.x * 0.018;
+        let mut shadow_scale = 1.0 - 0.04 * breath;
         let mut glow = 0.0_f32;
         if self.kicks_mode {
             let beat = (t * 4.2).sin();
             let groove = (t * 2.1).sin();
-            sx *= 1.0 + beat * 0.014;
-            sy *= 1.0 - beat * 0.018;
-            off_y += (-beat).max(0.0) * -0.012;
-            tilt += groove * 0.032 + self.aim.x * 0.045;
-            bend += groove * 0.020 + self.aim.x * 0.035;
-            shadow_scale *= 1.0 - (-beat).max(0.0) * 0.06;
-            glow = 0.20 + 0.12 * (0.5 + 0.5 * (t * 3.1).sin()) + (self.aim.x.abs() * 0.16);
+            let step_bounce = (t * 8.4).sin().max(0.0);
+            sx *= 1.0 + beat * 0.036;
+            sy *= 1.0 - beat * 0.032;
+            off_x += groove * 0.024 + self.aim.x * 0.018;
+            off_y += -step_bounce * 0.028;
+            tilt += groove * 0.068 + self.aim.x * 0.135;
+            bend += groove * 0.042 + self.aim.x * 0.065;
+            shadow_scale *= 1.0 - step_bounce * 0.12;
+            glow = 0.30 + 0.18 * (0.5 + 0.5 * (t * 4.2).sin()) + (self.aim.x.abs() * 0.24);
         }
 
         // Multi-stage volume-preserving squash & stretch on boop.
@@ -725,6 +744,8 @@ impl Widget for LiveMascotWidget {
 pub(crate) fn set_active(cx: &mut Cx, widget: &WidgetRef, active: bool) {
     if let Some(mut mascot) = widget.borrow_mut::<LiveMascotWidget>() {
         mascot.set_active(cx, active);
+    } else {
+        crate::kicks_3d::set_active(cx, widget, active);
     }
 }
 
@@ -732,6 +753,7 @@ pub(crate) fn trigger_boop(cx: &mut Cx, widget: &WidgetRef) -> Option<(u32, bool
     widget
         .borrow_mut::<LiveMascotWidget>()
         .map(|mut mascot| mascot.trigger_boop(cx))
+        .or_else(|| crate::kicks_3d::trigger_boop(cx, widget))
 }
 
 pub(crate) fn booped_action(widget: &WidgetRef, actions: &Actions) -> Option<(u32, bool)> {

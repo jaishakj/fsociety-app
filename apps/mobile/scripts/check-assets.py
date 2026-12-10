@@ -33,6 +33,10 @@ def main() -> int:
     duplicate_ids = sorted(name for name, count in Counter(ids).items() if count > 1)
     referenced_ids = set(re.findall(r"ids!\((\w+)\)", source))
     unassigned_ids = sorted(referenced_ids - set(ids))
+    ui_source = (SOURCE_ROOT / "ui.rs").read_text(encoding="utf-8")
+    imported_widgets = set(re.findall(r"(?m)^\s*use\s+mod\.widgets\.([A-Z]\w*)\b", ui_source))
+    custom_widgets = [w for w in ("KicksStage", "KicksSpotlight", "LiveMascot", "KicksMascot3d") if re.search(rf"\b{w}\s*\{{", ui_source)]
+    missing_widget_imports = [w for w in custom_widgets if w not in imported_widgets]
     manifest = MOBILE_MANIFEST.read_text(encoding="utf-8")
     workspace_inheritance = re.findall(
         r"(?m)^\s*[A-Za-z0-9_-]+(?:\.[A-Za-z0-9_-]+)?\s*=\s*(?:true|\{[^}\n]*\bworkspace\s*=\s*true)",
@@ -59,6 +63,10 @@ def main() -> int:
         print("Referenced live UI ids have no assignment:", file=sys.stderr)
         for name in unassigned_ids:
             print(f"  {name}", file=sys.stderr)
+    if missing_widget_imports:
+        print("Custom widgets used in ui.rs must be imported with `use mod.widgets.<Name>`:", file=sys.stderr)
+        for name in missing_widget_imports:
+            print(f"  use mod.widgets.{name}", file=sys.stderr)
     if workspace_inheritance:
         print(
             "Avoid workspace-inherited fields in apps/mobile/Cargo.toml: "
@@ -67,7 +75,7 @@ def main() -> int:
         )
         for field in workspace_inheritance:
             print(f"  {field.strip()}", file=sys.stderr)
-    if stale or raw_colors or missing or duplicate_ids or unassigned_ids or workspace_inheritance:
+    if stale or raw_colors or missing or duplicate_ids or unassigned_ids or missing_widget_imports or workspace_inheritance:
         return 1
 
     print(

@@ -26,25 +26,53 @@ script_mod! {
             let aspect = w / h
             let p = vec2((uv.x - 0.5) * aspect, uv.y - 0.5)
 
-            // Stealth obsidian studio depth with crisp diagonal Volt & Violet corner studio wash.
-            let top_right_wash = (1.0 - smoothstep(0.0, 0.85, length(uv - vec2(0.88, 0.14)))) * 0.14
-            let bot_left_wash = (1.0 - smoothstep(0.0, 0.90, length(uv - vec2(0.15, 0.88)))) * 0.20
+            // Luminous cyber-editorial studio contrast wash (Volt top beam + Royal Violet rim).
+            let top_beam = (1.0 - smoothstep(0.0, 0.88, length(uv - vec2(0.84, 0.24)))) * 0.26
+            let center_aura = (1.0 - smoothstep(0.0, 0.62, length((uv - vec2(0.5, 0.56)) * vec2(1.0, 1.35)))) * 0.22
+            let bot_left_wash = (1.0 - smoothstep(0.0, 0.85, length(uv - vec2(0.16, 0.86)))) * 0.28
             var col = self.base_color.xyz
-                + self.volt_color.xyz * top_right_wash
-                + self.violet_color.xyz * bot_left_wash
+                + self.volt_color.xyz * top_beam
+                + self.violet_color.xyz * (bot_left_wash + center_aura * 0.55)
+
+            // Perspective 3D cyber floor grid receding toward Kaiyo's sneakers (uv.y >= 0.72).
+            if uv.y > 0.68 {
+                let fy = max((uv.y - 0.66) * 2.9, 0.06)
+                let gx = (uv.x - 0.5) / fy
+                let gz = 1.0 / fy - t * 0.65
+                let grid_x = 1.0 - smoothstep(0.0, 0.045, abs(fract(gx * 2.2) - 0.5))
+                let grid_z = 1.0 - smoothstep(0.0, 0.055, abs(fract(gz * 0.75) - 0.5))
+                let floor_fade = smoothstep(0.68, 0.88, uv.y) * (1.0 - smoothstep(0.92, 1.0, uv.y))
+                let grid_glow = clamp(grid_x + grid_z, 0.0, 1.0) * floor_fade * (0.28 + self.pulse * 0.35)
+                col = col + mix(self.volt_color.xyz, self.mint_color.xyz, 0.4) * grid_glow
+            }
 
             // Smooth Nike-poster diagonal kinetic energy ribbons sweeping behind Kaiyo.
-            let wave1 = sin(p.x * 2.4 + t * 1.15) * 0.15 + (p.x * -0.18) + 0.04
-            let ribbon1 = 1.0 - smoothstep(0.010, 0.075, abs(p.y - wave1))
-            let wave2 = cos(p.x * 2.0 - t * 0.90) * 0.16 + (p.x * 0.16) - 0.05
-            let ribbon2 = 1.0 - smoothstep(0.010, 0.085, abs(p.y - wave2))
-            col = col + self.volt_color.xyz * (ribbon1 * (0.22 + self.pulse * 0.34))
-            col = col + self.violet_color.xyz * (ribbon2 * (0.24 + self.pulse * 0.22))
+            let wave1 = sin(p.x * 2.4 + t * 1.35) * 0.16 + (p.x * -0.18) + 0.04
+            let ribbon1 = 1.0 - smoothstep(0.010, 0.080, abs(p.y - wave1))
+            let wave2 = cos(p.x * 2.0 - t * 1.05) * 0.17 + (p.x * 0.16) - 0.05
+            let ribbon2 = 1.0 - smoothstep(0.010, 0.090, abs(p.y - wave2))
+            col = col + self.volt_color.xyz * (ribbon1 * (0.28 + self.pulse * 0.38))
+            col = col + self.violet_color.xyz * (ribbon2 * (0.28 + self.pulse * 0.25))
+
+            // Floating 3D isometric faceted prism shards orbiting cleanly in upper/side depth.
+            let s1_c = vec2(0.14, 0.46 + 0.025 * sin(t * 1.7))
+            let s1_p = vec2((uv.x - s1_c.x) * aspect, uv.y - s1_c.y)
+            let s1_d = abs(s1_p.x) + abs(s1_p.y) * 1.25
+            let shard1 = 1.0 - smoothstep(0.032, 0.040, s1_d)
+            let facet_mix = smoothstep(-0.002, 0.002, s1_p.x)
+            let shard1_edge = smoothstep(0.036, 0.028, s1_d) * mix(0.24, 0.08, facet_mix)
+            col = col + mix(self.violet_color.xyz, vec3(0.95, 0.98, 1.0), 0.45) * (shard1 * 0.22 + shard1_edge)
+
+            let s2_c = vec2(0.87, 0.58 + 0.028 * cos(t * 1.45))
+            let s2_p = vec2((uv.x - s2_c.x) * aspect, uv.y - s2_c.y)
+            let s2_d = abs(s2_p.x) + abs(s2_p.y) * 1.15
+            let shard2 = 1.0 - smoothstep(0.028, 0.035, s2_d)
+            col = col + self.volt_color.xyz * (shard2 * 0.38)
 
             // Illuminated 3D sneaker turntable glow plate anchored beneath Kaiyo's soles (uv.y ~ 0.88).
-            let podium_d = (uv - vec2(0.5, 0.885)) / vec2(0.32, 0.055)
-            let podium_glow = (1.0 - smoothstep(0.10, 1.0, dot(podium_d, podium_d))) * (0.28 + self.pulse * 0.42)
-            col = col + mix(self.volt_color.xyz, self.mint_color.xyz, 0.45) * podium_glow
+            let podium_d = (uv - vec2(0.5, 0.885)) / vec2(0.34, 0.058)
+            let podium_glow = (1.0 - smoothstep(0.08, 1.0, dot(podium_d, podium_d))) * (0.36 + self.pulse * 0.48)
+            col = col + mix(self.volt_color.xyz, self.mint_color.xyz, 0.35) * podium_glow
 
             // Crisp expanding sneaker-stomp shockwave triggered cleanly on tap / Flex.
             if self.pulse > 0.005 {
