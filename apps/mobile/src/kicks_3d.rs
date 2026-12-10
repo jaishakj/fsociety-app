@@ -3,8 +3,6 @@ use makepad_widgets::makepad_platform::event::TouchState;
 use makepad_widgets::*;
 use std::f32::consts::{PI, TAU};
 
-const PASS_WIDTH: usize = 640;
-const PASS_HEIGHT: usize = 560;
 const MOUSE_POINTER_ID: u64 = u64::MAX;
 const ORBIT_SENSITIVITY: f32 = 0.0135;
 const PITCH_SENSITIVITY: f32 = 0.0048;
@@ -20,9 +18,9 @@ script_mod! {
     use mod.draw
     use mod.geom
 
-    mod.draw.DrawMascot3dMesh = mod.std.set_type_default() do #(DrawMascot3dMesh::script_shader(vm)){
+    set_type_default() do #(DrawMascot3dMesh::script_shader(vm)){
         alpha_blend: false
-        backface_culling: true
+        backface_culling: false
         vertex_pos: vertex_position(vec4f)
         fb0: fragment_output(0, vec4f)
         draw_call: uniform_buffer(draw.DrawCallUniforms)
@@ -80,9 +78,9 @@ script_mod! {
             let half_vec = normalize(key_dir + view_dir)
             let gloss = clamp(self.color.w, 0.0, 1.0)
             let spec_pow = mix(14.0, 72.0, gloss)
-            let spec = pow(max(dot(n, half_vec), 0.0), spec_pow) * (0.14 + gloss * 0.62)
+            let spec = pow(max(dot(n, half_vec), 0.0001), spec_pow) * (0.14 + gloss * 0.62)
 
-            let fresnel = pow(max(1.0 - max(dot(n, view_dir), 0.0), 0.0), 2.3)
+            let fresnel = pow(max(1.0 - max(dot(n, view_dir), 0.0), 0.0001), 2.3)
             let volt_rim = vec3(0.76, 1.0, 0.16) * fresnel * self.rim_strength
             let cool_fill = vec3(0.14, 0.90, 0.72) * fill_diff * 0.22
 
@@ -96,7 +94,7 @@ script_mod! {
         }
     }
 
-    mod.draw.DrawMascot3dBlit = mod.std.set_type_default() do #(DrawMascot3dBlit::script_shader(vm)){
+    set_type_default() do #(DrawMascot3dBlit::script_shader(vm)){
         ..mod.draw.DrawQuad
         image: texture_2d(float)
 
@@ -111,8 +109,6 @@ script_mod! {
         width: Fill
         height: 294
         accent: vec4(0.78, 1.0, 0.18, 1.0)
-        draw_mesh: mod.draw.DrawMascot3dMesh{}
-        blit: mod.draw.DrawMascot3dBlit{}
     }
 }
 
@@ -241,27 +237,33 @@ struct RenderRig {
 
 impl RenderRig {
     fn new(cx: &mut Cx) -> Self {
-        let size = TextureSize::Fixed {
-            width: PASS_WIDTH,
-            height: PASS_HEIGHT,
-        };
+        let pass = DrawPass::new_with_name(cx, "kicks_3d_mascot");
+        let color_texture = Texture::new_with_format(
+            cx,
+            TextureFormat::RenderBGRAu8 {
+                size: TextureSize::Auto,
+                initial: true,
+            },
+        );
+        let depth_texture = Texture::new_with_format(
+            cx,
+            TextureFormat::DepthD32 {
+                size: TextureSize::Auto,
+                initial: true,
+            },
+        );
+        pass.set_color_texture(
+            cx,
+            &color_texture,
+            DrawPassClearColor::ClearWith(vec4(0.0, 0.0, 0.0, 0.0)),
+        );
+        pass.set_depth_texture(cx, &depth_texture, DrawPassClearDepth::ClearWith(1.0));
+        pass.set_keep_camera_matrix(cx, true);
         Self {
-            pass: DrawPass::new_with_name(cx, "kicks_3d_mascot"),
+            pass,
             draw_list: DrawList::new(cx),
-            color_texture: Texture::new_with_format(
-                cx,
-                TextureFormat::RenderBGRAu8 {
-                    size: size.clone(),
-                    initial: true,
-                },
-            ),
-            depth_texture: Texture::new_with_format(
-                cx,
-                TextureFormat::DepthD32 {
-                    size,
-                    initial: true,
-                },
-            ),
+            color_texture,
+            depth_texture,
             meshes: MeshLibrary::new(cx),
         }
     }
@@ -547,8 +549,6 @@ impl Widget for KicksMascot3dWidget {
         let target = vec3(0.0, 1.05, 0.0);
         let view = Mat4f::look_at(eye, target, vec3(0.0, 1.0, 0.0));
         let proj = Mat4f::perspective(34.0, aspect, 0.2, 24.0);
-        let pass_size = dvec2(PASS_WIDTH as f64, PASS_HEIGHT as f64);
-
         let Self {
             gpu,
             draw_mesh,
@@ -556,8 +556,7 @@ impl Widget for KicksMascot3dWidget {
             ..
         } = self;
         if let Some(gpu) = gpu.as_mut() {
-            gpu.pass.set_size(cx.cx.cx, pass_size);
-            gpu.pass.clear_color_textures(cx.cx.cx);
+            gpu.pass.set_size(cx.cx.cx, rect.size);
             gpu.pass.set_color_texture(
                 cx.cx.cx,
                 &gpu.color_texture,
@@ -572,9 +571,8 @@ impl Widget for KicksMascot3dWidget {
             gpu.pass.set_keep_camera_matrix(cx.cx.cx, true);
 
             cx.make_child_pass(&gpu.pass);
-            cx.begin_pass(&gpu.pass, Some(1.0));
+            cx.begin_pass(&gpu.pass, None);
             gpu.draw_list.begin_always(cx);
-            cx.begin_root_turtle(pass_size, Layout::flow_overlay());
 
             for part in &parts {
                 draw_mesh.color = part.color;
@@ -586,12 +584,12 @@ impl Widget for KicksMascot3dWidget {
                 draw_mesh.draw_part(cx.cx, gpu.meshes.id_for(part.mesh));
             }
 
-            cx.end_pass_sized_turtle();
             gpu.draw_list.end(cx);
             cx.end_pass(&gpu.pass);
 
             blit.draw_super.draw_vars.set_texture(0, &gpu.color_texture);
             blit.draw_super.draw_abs(cx, rect);
+            cx.set_pass_area(&gpu.pass, blit.draw_super.area());
         }
 
         cx.end_turtle_with_area(&mut self.area);
@@ -1673,5 +1671,31 @@ mod tests {
                 assert!(part.scale.z.is_finite());
             }
         }
+    }
+
+    #[test]
+    fn kicks_mascot_3d_widget_and_shaders_compile_without_errors() {
+        let mut cx = Cx::new(Box::new(|_, _| {}));
+        cx.with_vm(|vm| {
+            let errors = vm.take_errors();
+            assert!(errors.is_empty(), "pre-init vm errors: {errors:?}");
+            makepad_widgets::script_mod(vm);
+            crate::mascot::script_mod(vm);
+            script_mod(vm);
+            let reg_errors = vm.take_errors();
+            assert!(reg_errors.is_empty(), "script_mod errors: {reg_errors:?}");
+
+            let widget = KicksMascot3dWidget::script_new_with_default(vm);
+            let init_errors = vm.take_errors();
+            assert!(init_errors.is_empty(), "widget init errors: {init_errors:?}");
+            assert!(
+                widget.draw_mesh.draw_vars.draw_shader_id.is_some(),
+                "DrawMascot3dMesh shader failed to compile"
+            );
+            assert!(
+                widget.blit.draw_super.draw_vars.draw_shader_id.is_some(),
+                "DrawMascot3dBlit shader failed to compile"
+            );
+        });
     }
 }

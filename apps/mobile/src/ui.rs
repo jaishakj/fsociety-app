@@ -6,6 +6,7 @@ script_mod! {
     use mod.widgets.KicksStage
     use mod.widgets.KicksSpotlight
     use mod.widgets.LiveMascot
+    use mod.widgets.KicksMascot3d
 
     let theme_void = #(ScriptValue::from_color(fsociety_theme::VOID.to_rgba_u32()))
     let theme_panel = #(ScriptValue::from_color(fsociety_theme::PANEL.to_rgba_u32()))
