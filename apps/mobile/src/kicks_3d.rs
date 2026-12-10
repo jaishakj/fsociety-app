@@ -1687,7 +1687,10 @@ mod tests {
 
             let widget = KicksMascot3dWidget::script_new_with_default(vm);
             let init_errors = vm.take_errors();
-            assert!(init_errors.is_empty(), "widget init errors: {init_errors:?}");
+            assert!(
+                init_errors.is_empty(),
+                "widget init errors: {init_errors:?}"
+            );
             assert!(
                 widget.draw_mesh.draw_vars.draw_shader_id.is_some(),
                 "DrawMascot3dMesh shader failed to compile"
