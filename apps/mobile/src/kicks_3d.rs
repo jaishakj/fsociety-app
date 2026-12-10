@@ -457,10 +457,7 @@ impl KicksMascot3dWidget {
         let rect_hit = self.area.is_valid(cx) && self.area.clipped_rect(cx).contains(abs);
         if self.drag_max_dist_sq < 144.0 && rect_hit {
             let (count, dizzy) = self.trigger_boop(cx);
-            cx.widget_action(
-                self.widget_uid(),
-                LiveMascotAction::Booped { count, dizzy },
-            );
+            cx.widget_action(self.widget_uid(), LiveMascotAction::Booped { count, dizzy });
         }
     }
 }
@@ -688,40 +685,32 @@ fn evaluate_kaiyo_pose(t: f32, flex_u: f32, dizzy_u: f32, orbit_yaw: f32) -> Pos
     // High-kick flex envelope: anticipation crouch -> airborne sneaker showcase -> spring absorb.
     let (kick_up, kick_spin, crouch, lean_back, r_lift, r_knee_kick, r_ankle_tilt) =
         if flex_u > 0.0 && flex_u < 1.0 {
-        if flex_u < 0.16 {
-            let p = smoothstep01(flex_u / 0.16);
-            (0.0, 0.0, 0.14 * p, 0.16 * p, 0.0, 0.0, 0.0)
-        } else if flex_u < 0.56 {
-            let p = smoothstep01((flex_u - 0.16) / 0.40);
-            let arc = (p * PI).sin();
-            (
-                0.34 * arc,
-                TAU * p,
-                0.14 * (1.0 - p),
-                lerp(0.16, -0.34, p),
-                1.28 * arc,
-                0.38 * arc,
-                -0.46 * arc,
-            )
-        } else if flex_u < 0.80 {
-            let p = smoothstep01((flex_u - 0.56) / 0.24);
-            let impact = (p * PI).sin();
-            (
-                0.0,
-                TAU,
-                0.10 * impact,
-                0.12 * impact,
-                0.0,
-                0.0,
-                0.0,
-            )
+            if flex_u < 0.16 {
+                let p = smoothstep01(flex_u / 0.16);
+                (0.0, 0.0, 0.14 * p, 0.16 * p, 0.0, 0.0, 0.0)
+            } else if flex_u < 0.56 {
+                let p = smoothstep01((flex_u - 0.16) / 0.40);
+                let arc = (p * PI).sin();
+                (
+                    0.34 * arc,
+                    TAU * p,
+                    0.14 * (1.0 - p),
+                    lerp(0.16, -0.34, p),
+                    1.28 * arc,
+                    0.38 * arc,
+                    -0.46 * arc,
+                )
+            } else if flex_u < 0.80 {
+                let p = smoothstep01((flex_u - 0.56) / 0.24);
+                let impact = (p * PI).sin();
+                (0.0, TAU, 0.10 * impact, 0.12 * impact, 0.0, 0.0, 0.0)
+            } else {
+                let p = smoothstep01((flex_u - 0.80) / 0.20);
+                (0.0, TAU, 0.0, lerp(0.04, 0.0, p), 0.0, 0.0, 0.0)
+            }
         } else {
-            let p = smoothstep01((flex_u - 0.80) / 0.20);
-            (0.0, TAU, 0.0, lerp(0.04, 0.0, p), 0.0, 0.0, 0.0)
-        }
-    } else {
-        (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0)
-    };
+            (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0)
+        };
 
     let dizzy_spin = if dizzy_u > 0.0 {
         TAU * 2.0 * smoothstep01(dizzy_u)
@@ -737,11 +726,7 @@ fn evaluate_kaiyo_pose(t: f32, flex_u: f32, dizzy_u: f32, orbit_yaw: f32) -> Pos
     let toe_tap = (beat * 0.5).sin().max(0.0).powf(1.4);
     PoseRig {
         root_yaw: orbit_yaw + kick_spin + dizzy_spin,
-        pelvis_pos: vec3(
-            sway * 0.045,
-            0.86 + bounce * 0.045 + kick_up - crouch,
-            0.0,
-        ),
+        pelvis_pos: vec3(sway * 0.045, 0.86 + bounce * 0.045 + kick_up - crouch, 0.0),
         pelvis_rot: vec3(lean_back * 0.4, sway * 0.12, -sway * 0.06),
         chest_rot: vec3(
             0.05 + bounce * 0.05 + lean_back * 0.85,
@@ -1630,7 +1615,10 @@ mod tests {
         assert_eq!(indices.len() % 3, 0, "{name}: non-triangle indices");
         assert_eq!(vertices.len() % 8, 0, "{name}: stride must be 8 floats");
         let vert_count = vertices.len() / 8;
-        assert!(vertices.iter().all(|v| v.is_finite()), "{name}: non-finite vertex");
+        assert!(
+            vertices.iter().all(|v| v.is_finite()),
+            "{name}: non-finite vertex"
+        );
         for &idx in indices {
             assert!((idx as usize) < vert_count, "{name}: index out of bounds");
         }
