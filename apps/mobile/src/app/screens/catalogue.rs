@@ -158,7 +158,8 @@ pub(in crate::app) fn tapped_card_index(
         for button_path in [&card.open, &card.save] {
             if !button_path.is_empty() {
                 let button_rect = app.ui.widget(cx, button_path).area().rect(cx);
-                if button_rect.contains(release.abs_start) || button_rect.contains(release.abs_end) {
+                if button_rect.contains(release.abs_start) || button_rect.contains(release.abs_end)
+                {
                     continue 'cards;
                 }
             }
@@ -456,7 +457,11 @@ impl App {
         let price_text = format!("{} {}", product.currency, product.price);
         self.ui.label(cx, &card.price).set_text(cx, &price_text);
         let meta_text = if show_badges {
-            format!("{} · {}", product.category.name, stock_summary(product.stock))
+            format!(
+                "{} · {}",
+                product.category.name,
+                stock_summary(product.stock)
+            )
         } else {
             product.category.name.clone()
         };

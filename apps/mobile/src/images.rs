@@ -535,6 +535,8 @@ mod tests {
         let hit = loader.cached_bytes(url).expect("memory cache hit expected");
         assert_eq!(&*hit, &[10_u8, 20, 30]);
         assert!(rx.try_recv().is_err());
-        assert!(loader.cached_bytes("http://images.example.test/bad.png").is_none());
+        assert!(loader
+            .cached_bytes("http://images.example.test/bad.png")
+            .is_none());
     }
 }
