@@ -5,6 +5,8 @@ script_mod! {
     use mod.prelude.widgets.*
     use mod.widgets.KicksStage
     use mod.widgets.KicksSpotlight
+    use mod.widgets.ProductStage
+    use mod.widgets.ProductThumbRing
     use mod.widgets.LiveMascot
     use mod.widgets.KicksMascot3d
 
@@ -1664,28 +1666,54 @@ script_mod! {
                             }
                             product_image_frame := View{
                                 width: Fill
-                                height: 460
-                                align: Align{x: 0.5 y: 0.5}
-                                padding: Inset{left: 6 right: 6 top: 6 bottom: 6}
-                                show_bg: true
-                                draw_bg.color: theme_image_surface
-                                draw_bg.border_radius: 7.5
-                                product_page_image := Image{
+                                height: 472
+                                new_batch: true
+                                flow: Overlay
+                                product_stage_bg := ProductStage{}
+                                View{
                                     width: Fill
                                     height: Fill
-                                    fit: ImageFit.Smallest
-                                    downscale_to_drawn_size: true
+                                    flow: Down
+                                    padding: Inset{left: 10 right: 10 top: 10 bottom: 16}
+                                    spacing: 8
+                                    View{
+                                        width: Fill
+                                        height: 22
+                                        flow: Right
+                                        align: Align{y: 0.5}
+                                        padding: Inset{left: 4 right: 4}
+                                        product_gallery_badge := BodyLabel{text: "01 / 01 · STUDIO" width: Fit draw_text.color: theme_paper draw_text.text_style.font_size: 10}
+                                        Filler{}
+                                        product_edition_badge := BodyLabel{text: "CURATED PIECE" width: Fit draw_text.color: theme_signal draw_text.text_style.font_size: 10}
+                                    }
+                                    RoundedView{
+                                        width: Fill
+                                        height: Fill
+                                        align: Align{x: 0.5 y: 0.5}
+                                        padding: Inset{left: 8 right: 8 top: 8 bottom: 8}
+                                        show_bg: true
+                                        draw_bg +: {
+                                            color: theme_kicks_studio
+                                            border_radius: 12.0
+                                        }
+                                        product_page_image := Image{
+                                            width: Fill
+                                            height: Fill
+                                            fit: ImageFit.Smallest
+                                            downscale_to_drawn_size: true
+                                        }
+                                    }
                                 }
                             }
                             View{
                                 width: Fill
-                                height: 78
+                                height: 82
                                 flow: Right
                                 spacing: 8
-                                product_thumb_frame_0 := View{width: 62 height: 78 align: Align{x: 0.5 y: 0.5} padding: Inset{left: 2 right: 2 top: 2 bottom: 2} show_bg: true draw_bg.color: theme_image_surface draw_bg.border_radius: 4.0 product_thumb_0 := Image{width: Fill height: Fill fit: ImageFit.Smallest downscale_to_drawn_size: true}}
-                                product_thumb_frame_1 := View{width: 62 height: 78 align: Align{x: 0.5 y: 0.5} padding: Inset{left: 2 right: 2 top: 2 bottom: 2} show_bg: true draw_bg.color: theme_image_surface draw_bg.border_radius: 4.0 product_thumb_1 := Image{width: Fill height: Fill fit: ImageFit.Smallest downscale_to_drawn_size: true}}
-                                product_thumb_frame_2 := View{width: 62 height: 78 align: Align{x: 0.5 y: 0.5} padding: Inset{left: 2 right: 2 top: 2 bottom: 2} show_bg: true draw_bg.color: theme_image_surface draw_bg.border_radius: 4.0 product_thumb_2 := Image{width: Fill height: Fill fit: ImageFit.Smallest downscale_to_drawn_size: true}}
-                                product_thumb_frame_3 := View{width: 62 height: 78 align: Align{x: 0.5 y: 0.5} padding: Inset{left: 2 right: 2 top: 2 bottom: 2} show_bg: true draw_bg.color: theme_image_surface draw_bg.border_radius: 4.0 product_thumb_3 := Image{width: Fill height: Fill fit: ImageFit.Smallest downscale_to_drawn_size: true}}
+                                product_thumb_frame_0 := View{width: 66 height: 82 flow: Overlay product_thumb_ring_0 := ProductThumbRing{} RoundedView{width: Fill height: Fill margin: Inset{left: 3 right: 3 top: 3 bottom: 3} align: Align{x: 0.5 y: 0.5} padding: Inset{left: 2 right: 2 top: 2 bottom: 2} show_bg: true draw_bg.color: theme_kicks_studio draw_bg.border_radius: 5.5 product_thumb_0 := Image{width: Fill height: Fill fit: ImageFit.Smallest downscale_to_drawn_size: true}}}
+                                product_thumb_frame_1 := View{width: 66 height: 82 flow: Overlay product_thumb_ring_1 := ProductThumbRing{} RoundedView{width: Fill height: Fill margin: Inset{left: 3 right: 3 top: 3 bottom: 3} align: Align{x: 0.5 y: 0.5} padding: Inset{left: 2 right: 2 top: 2 bottom: 2} show_bg: true draw_bg.color: theme_kicks_studio draw_bg.border_radius: 5.5 product_thumb_1 := Image{width: Fill height: Fill fit: ImageFit.Smallest downscale_to_drawn_size: true}}}
+                                product_thumb_frame_2 := View{width: 66 height: 82 flow: Overlay product_thumb_ring_2 := ProductThumbRing{} RoundedView{width: Fill height: Fill margin: Inset{left: 3 right: 3 top: 3 bottom: 3} align: Align{x: 0.5 y: 0.5} padding: Inset{left: 2 right: 2 top: 2 bottom: 2} show_bg: true draw_bg.color: theme_kicks_studio draw_bg.border_radius: 5.5 product_thumb_2 := Image{width: Fill height: Fill fit: ImageFit.Smallest downscale_to_drawn_size: true}}}
+                                product_thumb_frame_3 := View{width: 66 height: 82 flow: Overlay product_thumb_ring_3 := ProductThumbRing{} RoundedView{width: Fill height: Fill margin: Inset{left: 3 right: 3 top: 3 bottom: 3} align: Align{x: 0.5 y: 0.5} padding: Inset{left: 2 right: 2 top: 2 bottom: 2} show_bg: true draw_bg.color: theme_kicks_studio draw_bg.border_radius: 5.5 product_thumb_3 := Image{width: Fill height: Fill fit: ImageFit.Smallest downscale_to_drawn_size: true}}}
                             }
                             product_image_indicator := BodyLabel{
                                 text: "IMAGE 1 / 1 · SWIPE TO EXPLORE"
@@ -1720,6 +1748,48 @@ script_mod! {
                                 }
                                 product_save_button := GlassActionButton{text: "SAVE" width: 76 height: 42 draw_bg.border_radius: 21.0}
                                 product_share_button := GlassActionButton{text: "SHARE" width: 76 height: 42 draw_bg.border_radius: 21.0}
+                            }
+                            product_spec_strip := View{
+                                width: Fill
+                                height: 54
+                                flow: Right
+                                spacing: 8
+                                GlassCardView{
+                                    width: Fill
+                                    height: 54
+                                    flow: Down
+                                    spacing: 2
+                                    padding: Inset{left: 10 right: 10 top: 8 bottom: 8}
+                                    draw_bg.color: theme_glass_well
+                                    draw_bg.border_color: theme_glass_border_soft
+                                    draw_bg.border_radius: 8.0
+                                    BodyLabel{text: "EDITION" draw_text.color: theme_steel draw_text.text_style.font_size: 8.5}
+                                    product_spec_edition := BodyLabel{text: "STUDIO RUN" draw_text.color: theme_paper draw_text.text_style.font_size: 10.5}
+                                }
+                                GlassCardView{
+                                    width: Fill
+                                    height: 54
+                                    flow: Down
+                                    spacing: 2
+                                    padding: Inset{left: 10 right: 10 top: 8 bottom: 8}
+                                    draw_bg.color: theme_glass_well
+                                    draw_bg.border_color: theme_glass_border_soft
+                                    draw_bg.border_radius: 8.0
+                                    BodyLabel{text: "STATUS" draw_text.color: theme_steel draw_text.text_style.font_size: 8.5}
+                                    product_spec_dispatch := BodyLabel{text: "LIVE STOCK" draw_text.color: theme_kicks_mint draw_text.text_style.font_size: 10.5}
+                                }
+                                GlassCardView{
+                                    width: Fill
+                                    height: 54
+                                    flow: Down
+                                    spacing: 2
+                                    padding: Inset{left: 10 right: 10 top: 8 bottom: 8}
+                                    draw_bg.color: theme_glass_well
+                                    draw_bg.border_color: theme_glass_border_soft
+                                    draw_bg.border_radius: 8.0
+                                    BodyLabel{text: "VERIFY" draw_text.color: theme_steel draw_text.text_style.font_size: 8.5}
+                                    product_spec_verify := BodyLabel{text: "FSOCIETY AUTH" draw_text.color: theme_paper draw_text.text_style.font_size: 10.5}
+                                }
                             }
                             product_description_label := BodyLabel{
                                 text: ""

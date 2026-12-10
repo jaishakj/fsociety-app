@@ -152,6 +152,8 @@ pub struct App {
     #[rust]
     product_quantity: u32,
     #[rust]
+    product_cop_until: Option<f64>,
+    #[rust]
     account_user: Option<fsociety_api::User>,
     #[rust]
     account_profile_ready: bool,
@@ -960,6 +962,19 @@ impl AppMain for App {
                 self.hero_decrypt_started = None;
             }
 
+            if let Some(until) = self.product_cop_until {
+                if matches!(&self.route, Some(routes::Route::Product(_))) {
+                    if Cx::monotonic_now() < until {
+                        animation_active = true;
+                    } else {
+                        self.product_cop_until = None;
+                        self.render_product(cx);
+                    }
+                } else {
+                    self.product_cop_until = None;
+                }
+            }
+
             self.next_frame = if animation_active {
                 cx.new_next_frame()
             } else {
@@ -982,9 +997,13 @@ impl AppMain for App {
                 if let Some(index) = self.product_thumbnail_tap(cx, &release) {
                     self.product_image_index = index;
                     self.load_product_gallery(cx);
+                    let stage = self.ui.widget(cx, ids!(product_stage_bg));
+                    crate::kicks_fx::trigger_product_stage_flash(cx, &stage);
                 } else if let Some(index) = self.product_gallery_swipe(cx, &release) {
                     self.product_image_index = index;
                     self.load_product_gallery(cx);
+                    let stage = self.ui.widget(cx, ids!(product_stage_bg));
+                    crate::kicks_fx::trigger_product_stage_flash(cx, &stage);
                 }
             }
             if release.is_tap_in(self.ui.widget(cx, ids!(app_wordmark)).area().rect(cx)) {

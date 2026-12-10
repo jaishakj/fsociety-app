@@ -19,7 +19,7 @@
    - Makepad natively ships `PageFlip` (`active_page`, `lazy_init`), `ImageBlend` (`image_a`, `image_b`), and `Animator` `Loop` timelines without requiring FBO window blur passes.
 
 ### Pending Overnight Tracks for Next Scheduled Runs
-- **Pass 2:** Inspect `Project-Robius/robrix`, `moxin-org/Moxin-Studio`, and `Project-Robius-China/makepad-component` shader & `PortalList` files via Context7/web search for production mobile responsive & card elevation patterns.
-- **Pass 3:** Design the multi-layer 2.5D/3D zone-rigged `LiveMascot` shader + higher-res parted/foreground sneaker layers for Kaiyo, HOPE, and Reality.
-- **Pass 4:** Prototype `product_screen` interactive gallery (`PageFlip` + hotspot specs + `crates/fx` Hold-to-Add fill track).
+- **Pass 2 (Completed):** Researched Makepad 2.0 `ImageBlend` / `PageFlip`, `DrawQuad` Splash shader invariants (`clamp(vec3, vec3, vec3)`, `#[repr(C)]` field ordering), and GOAT/Nike SNKRS PDP inspection & drop mechanics. Implemented interactive GOAT/SNKRS `ProductStage` + `ProductThumbRing` GPU shaders in `apps/mobile/src/kicks_fx.rs`, wired `crates/fx::TouchTilt` into live product stage spotlight parallax, added active thumbnail ring highlighting, segmented gallery angle progress bar, dual Footwear Vault (Volt/Mint/Violet) vs. Editorial Apparel (Crimson Signal) studio palettes, 3-tile product spec strip (`EDITION` / `STATUS` / `VERIFY`), and `"ADDED ✓"` confirmation shockwave + timed CTA feedback in `product.rs` / `ui.rs` / `app.rs` / `nav.rs`.
+- **Pass 3:** Audit `PortalList` virtualization (`set_item_range` + `next_visible_item` + `list.item`) to replace static `catalogue_row_1..32` / `shoes_row_1..16` slots in `apps/mobile/src/ui.rs` and reduce startup widget count.
+- **Pass 4:** Bundle open-source Display & Mono `.ttf` typography in `apps/mobile/resources/` via `crate_resource("self:resources/...")` + `draw_text.text_style.font_family` once verified against Makepad `rev 506ec051` font loader.
 - **Pass 5:** Draft concrete diffs or interactive Figma prototypes in `cmw5YTcIIYT3poewDAyDXt` with `get_screenshot` visual inspection before applying to Rust.

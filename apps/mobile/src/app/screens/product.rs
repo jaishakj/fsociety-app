@@ -9,6 +9,19 @@ use makepad_widgets::*;
 use makepad_widgets::{LabelWidgetRefExt, ViewWidgetRefExt};
 
 impl App {
+    pub(in crate::app) fn is_footwear_product(product: &fsociety_api::Product) -> bool {
+        let slug = product.category.slug.to_ascii_lowercase();
+        let name = product.category.name.to_ascii_lowercase();
+        slug.contains("foot")
+            || slug.contains("shoe")
+            || slug.contains("kick")
+            || slug.contains("sneaker")
+            || name.contains("foot")
+            || name.contains("shoe")
+            || name.contains("kick")
+            || name.contains("sneaker")
+    }
+
     pub(in crate::app) fn product_gallery_swipe(
         &self,
         cx: &mut Cx,
@@ -73,6 +86,7 @@ impl App {
         let available_sizes =
             product_sizes_for_category(&product.category.slug, &product.category.name);
         let needs_size = !available_sizes.is_empty();
+        let is_footwear = Self::is_footwear_product(&product);
         if self
             .selected_product_size
             .as_ref()
@@ -86,6 +100,38 @@ impl App {
         self.ui
             .label(cx, ids!(product_category_label))
             .set_text(cx, &product.category.name.to_uppercase());
+        let edition_badge = if is_footwear {
+            "KICKS VAULT"
+        } else {
+            "CURATED PIECE"
+        };
+        let spec_edition = if is_footwear {
+            "KICKS VAULT"
+        } else {
+            "STUDIO RUN"
+        };
+        let spec_dispatch = match available_stock {
+            0 => "ARCHIVED",
+            1..=3 => "LOW STOCK",
+            _ => "READY TO SHIP",
+        };
+        let spec_verify = if is_footwear {
+            "VAULT VERIFIED"
+        } else {
+            "FSOCIETY AUTH"
+        };
+        self.ui
+            .label(cx, ids!(product_edition_badge))
+            .set_text(cx, edition_badge);
+        self.ui
+            .label(cx, ids!(product_spec_edition))
+            .set_text(cx, spec_edition);
+        self.ui
+            .label(cx, ids!(product_spec_dispatch))
+            .set_text(cx, spec_dispatch);
+        self.ui
+            .label(cx, ids!(product_spec_verify))
+            .set_text(cx, spec_verify);
         self.ui
             .label(cx, ids!(product_name_label))
             .set_text(cx, &product.name);
@@ -128,14 +174,33 @@ impl App {
         self.ui
             .widget(cx, ids!(product_sticky_add_button))
             .set_disabled(cx, available_stock == 0);
-        let add_label = if needs_size && self.selected_product_size.is_none() {
+        let cop_active = self
+            .product_cop_until
+            .is_some_and(|until| Cx::monotonic_now() < until);
+        let add_label = if cop_active {
+            "ADDED ✓"
+        } else if needs_size && self.selected_product_size.is_none() {
             "CHOOSE SIZE"
         } else {
             "ADD TO BAG"
         };
+        let cop_label = if cop_active { "ADDED ✓" } else { "ADD TO BAG" };
+        self.ui
+            .widget(cx, ids!(product_add_to_bag_button))
+            .set_text(cx, cop_label);
         self.ui
             .widget(cx, ids!(product_sticky_add_button))
             .set_text(cx, add_label);
+        let product_stage = self.ui.widget(cx, ids!(product_stage_bg));
+        crate::kicks_fx::set_product_stage_state(
+            cx,
+            &product_stage,
+            matches!(&self.route, Some(routes::Route::Product(_))),
+            is_footwear,
+            self.product_image_index,
+            product.images.len().clamp(1, 4),
+            self.persistent_state.settings.reduced_motion,
+        );
         self.ui
             .widget(cx, ids!(product_view_bag_button))
             .set_disabled(cx, false);
@@ -174,7 +239,11 @@ impl App {
             self.ui.button(cx, id).set_open(cx, selected);
         }
         let size_status = if !needs_size {
-            "No size selection is needed for this item.".to_owned()
+            if is_footwear {
+                "Archive edition · single-run vault pair.".to_owned()
+            } else {
+                "No size selection is needed for this item.".to_owned()
+            }
         } else if let Some(size) = self.selected_product_size.as_ref() {
             format!(
                 "{} selected · availability tracked by the store.",
@@ -189,25 +258,42 @@ impl App {
     }
 
     pub(in crate::app) fn load_product_gallery(&mut self, cx: &mut Cx) {
-        let Some(product) = self.current_product.as_ref() else {
+        let Some(product) = self.current_product.clone() else {
             return;
         };
+        let is_footwear = Self::is_footwear_product(&product);
         let image_urls: Vec<_> = product
             .images
             .iter()
             .map(|image| image.url.clone())
             .collect();
         let has_images = !image_urls.is_empty();
+        let total_angles = image_urls.len().clamp(1, 4);
+        let current_angle = self
+            .product_image_index
+            .saturating_add(1)
+            .min(image_urls.len().max(1));
         let selected_image = image_urls.get(self.product_image_index).cloned();
+        let gallery_badge = format!("{current_angle:02} / {:02} · STUDIO", image_urls.len().max(1));
+        self.ui
+            .label(cx, ids!(product_gallery_badge))
+            .set_text(cx, &gallery_badge);
         self.ui.label(cx, ids!(product_image_indicator)).set_text(
             cx,
             &format!(
-                "IMAGE {} / {}  ·  SWIPE TO EXPLORE",
-                self.product_image_index
-                    .saturating_add(1)
-                    .min(image_urls.len().max(1)),
+                "IMAGE {current_angle} / {}  ·  SWIPE TO EXPLORE",
                 image_urls.len().max(1)
             ),
+        );
+        let product_stage = self.ui.widget(cx, ids!(product_stage_bg));
+        crate::kicks_fx::set_product_stage_state(
+            cx,
+            &product_stage,
+            matches!(&self.route, Some(routes::Route::Product(_))),
+            is_footwear,
+            self.product_image_index.min(total_angles.saturating_sub(1)),
+            total_angles,
+            self.persistent_state.settings.reduced_motion,
         );
         self.ui
             .view(cx, ids!(product_image_frame))
@@ -223,6 +309,12 @@ impl App {
             ids!(product_thumb_frame_2),
             ids!(product_thumb_frame_3),
         ];
+        let ring_ids = [
+            ids!(product_thumb_ring_0),
+            ids!(product_thumb_ring_1),
+            ids!(product_thumb_ring_2),
+            ids!(product_thumb_ring_3),
+        ];
         let thumb_ids = [
             ids!(product_thumb_0),
             ids!(product_thumb_1),
@@ -235,6 +327,13 @@ impl App {
                 continue;
             };
             self.ui.view(cx, frame_ids[index]).set_visible(cx, true);
+            let ring = self.ui.widget(cx, ring_ids[index]);
+            crate::kicks_fx::set_product_thumb_active(
+                cx,
+                &ring,
+                index == self.product_image_index,
+                is_footwear,
+            );
             self.queue_image(cx, thumb_ids[index], url);
         }
         if let Some(url) = selected_image {
@@ -393,9 +492,14 @@ impl App {
         }
         self.persistent_state.cart = cart;
         self.persist_state();
+        self.product_cop_until = Some(Cx::monotonic_now() + 1.35);
+        self.next_frame = cx.new_next_frame();
+        let product_stage = self.ui.widget(cx, ids!(product_stage_bg));
+        crate::kicks_fx::trigger_product_stage_cop(cx, &product_stage);
         self.ui
             .label(cx, ids!(product_action_status))
             .set_text(cx, "Added to your bag.");
+        self.render_product(cx);
         self.render_bag(cx);
         true
     }

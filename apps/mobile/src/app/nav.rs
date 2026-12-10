@@ -310,6 +310,7 @@ impl App {
             .widget(cx, ids!(catalogue_content))
             .set_scroll_pos(cx, scroll_position);
         self.next_frame = NextFrame::default();
+        self.product_cop_until = None;
         self.hero_decrypt_started = None;
         self.hero_decrypt_pending = !self.persistent_state.settings.reduced_motion
             && matches!(&route, routes::Route::Home | routes::Route::Shop);
@@ -353,6 +354,18 @@ impl App {
             matches!(&route, routes::Route::Shoes),
             reduced_motion,
         );
+        if !matches!(&route, routes::Route::Product(_)) {
+            let product_stage = self.ui.widget(cx, ids!(product_stage_bg));
+            crate::kicks_fx::set_product_stage_state(
+                cx,
+                &product_stage,
+                false,
+                false,
+                0,
+                1,
+                reduced_motion,
+            );
+        }
         self.route = Some(route.clone());
         let active_tab = self.navigation.active_tab();
         let active_color = theme_vec4(fsociety_theme::GLASS_EDGE_LIGHT);

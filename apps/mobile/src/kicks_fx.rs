@@ -1,3 +1,5 @@
+use fsociety_fx::TouchTilt;
+use makepad_widgets::makepad_platform::event::TouchState;
 use makepad_widgets::*;
 
 script_mod! {
@@ -155,6 +157,142 @@ script_mod! {
 
     mod.widgets.KicksSpotlightBase = #(KicksSpotlightWidget::register_widget(vm))
     mod.widgets.KicksSpotlight = set_type_default() do mod.widgets.KicksSpotlightBase{
+        width: Fill
+        height: Fill
+    }
+
+    set_type_default() do #(DrawProductStage::script_shader(vm)){
+        ..mod.draw.DrawQuad
+        time: 0.0
+        motion_scale: 1.0
+        touch_uv: vec2(0.5, 0.45)
+        tilt: vec2(0.0, 0.0)
+        flash: 0.0
+        cop_pulse: 0.0
+        is_footwear: 0.0
+        angle_index: 0.0
+        angle_count: 1.0
+        volt_color: vec4(0.72, 1.0, 0.10, 1.0)
+        signal_color: vec4(1.0, 0.18, 0.26, 1.0)
+        mint_color: vec4(0.17, 0.90, 0.66, 1.0)
+        violet_color: vec4(0.55, 0.36, 0.96, 1.0)
+        base_color: vec4(0.055, 0.062, 0.082, 1.0)
+
+        pixel: fn() {
+            let sdf = Sdf2d.viewport(self.pos * self.rect_size)
+            let w = max(self.rect_size.x, 1.0)
+            let h = max(self.rect_size.y, 1.0)
+            let r = min(16.0, min(w, h) * 0.12)
+            sdf.box_all(1.0, 1.0, max(w - 2.0, 1.0), max(h - 2.0, 1.0), r, r, r, r)
+
+            let uv = self.pos
+            let t = self.time * self.motion_scale
+            let aspect = w / h
+            let accent = mix(self.signal_color.xyz, self.volt_color.xyz, self.is_footwear)
+            let secondary = mix(vec3(0.46, 0.12, 0.20), self.violet_color.xyz, self.is_footwear)
+
+            // Studio spotlight tracks touch tilt for 2.5D depth inspection.
+            let light_center = clamp(
+                self.touch_uv + vec2(self.tilt.x * 0.16, -self.tilt.y * 0.16),
+                vec2(0.12, 0.12),
+                vec2(0.88, 0.88)
+            )
+            let spot_d = length((uv - light_center) * vec2(aspect, 1.0))
+            let spot_glow = (1.0 - smoothstep(0.0, 0.82, spot_d)) * 0.22
+            let lower_aura = (1.0 - smoothstep(0.0, 0.80, length(uv - vec2(0.5, 0.92)))) * 0.20
+
+            var col = self.base_color.xyz
+                + accent * spot_glow
+                + secondary * lower_aura
+
+            // Perspective studio grid along lower bezel when inspecting footwear.
+            if self.is_footwear > 0.5 && uv.y > 0.80 {
+                let fy = max((uv.y - 0.78) * 3.8, 0.08)
+                let gx = (uv.x - 0.5 + self.tilt.x * 0.08) / fy
+                let gz = 1.0 / fy - t * 0.35
+                let grid_x = 1.0 - smoothstep(0.0, 0.045, abs(fract(gx * 2.0) - 0.5))
+                let grid_z = 1.0 - smoothstep(0.0, 0.055, abs(fract(gz * 0.75) - 0.5))
+                let floor_fade = smoothstep(0.80, 0.94, uv.y) * (1.0 - smoothstep(0.96, 1.0, uv.y))
+                let grid_glow = clamp(grid_x + grid_z, 0.0, 1.0) * floor_fade * 0.30
+                col = col + mix(self.volt_color.xyz, self.mint_color.xyz, 0.45) * grid_glow
+            }
+
+            // Diagonal shutter sweep when cycling gallery angles.
+            if self.flash > 0.005 {
+                let sweep_pos = (1.0 - self.flash) * 1.6 - 0.3
+                let diag = uv.x * 0.7 + uv.y * 0.3
+                let beam = (1.0 - smoothstep(0.0, 0.16, abs(diag - sweep_pos))) * self.flash
+                col = col + mix(vec3(0.95, 0.98, 1.0), accent, 0.45) * (beam * 0.55)
+            }
+
+            // Expanding celebration halo when adding the piece to the bag.
+            if self.cop_pulse > 0.005 {
+                let cp = vec2((uv.x - 0.5) * aspect, uv.y - 0.5)
+                let wave_r = (1.0 - self.cop_pulse) * 0.85 + 0.08
+                let ring_d = abs(length(cp) - wave_r)
+                let ring = (1.0 - smoothstep(0.0, 0.055, ring_d)) * self.cop_pulse
+                col = col + accent * (ring * 0.95)
+            }
+
+            // Segmented SNKRS-style gallery angle progress pills along bottom bezel.
+            if self.angle_count > 1.5 && uv.y > 0.956 && uv.y < 0.986 && uv.x > 0.20 && uv.x < 0.80 {
+                let bar_u = (uv.x - 0.20) / 0.60
+                let seg_pos = bar_u * self.angle_count
+                let seg_idx = floor(seg_pos)
+                let seg_f = fract(seg_pos)
+                let pill_x = smoothstep(0.08, 0.15, seg_f) * (1.0 - smoothstep(0.85, 0.92, seg_f))
+                let pill_y = 1.0 - smoothstep(0.0, 0.011, abs(uv.y - 0.971))
+                let is_curr = 1.0 - min(abs(seg_idx - self.angle_index), 1.0)
+                let pill_col = mix(vec3(0.32, 0.35, 0.42), accent, is_curr)
+                let pill_alpha = pill_x * pill_y * mix(0.45, 0.96, is_curr)
+                col = mix(col, pill_col, pill_alpha)
+            }
+
+            // Subtle Liquid Glass top dome + directional accent rim.
+            let dome = (1.0 - smoothstep(0.0, 0.28, uv.y)) * 0.06
+            col = col + vec3(dome, dome, dome)
+            let rim_mix = clamp(uv.x * 0.6 + uv.y * 0.4, 0.0, 1.0)
+            let rim_col = mix(accent, vec3(0.92, 0.94, 0.98), rim_mix * 0.55)
+            let final_col = clamp(col, vec3(0.0, 0.0, 0.0), vec3(1.0, 1.0, 1.0))
+            sdf.fill_keep(vec4(final_col, 0.97))
+            sdf.stroke(vec4(rim_col, 0.34 + self.flash * 0.36 + self.cop_pulse * 0.44), 1.2)
+            return sdf.result
+        }
+    }
+
+    set_type_default() do #(DrawProductThumbRing::script_shader(vm)){
+        ..mod.draw.DrawQuad
+        active: 0.0
+        is_footwear: 0.0
+        volt_color: vec4(0.72, 1.0, 0.10, 1.0)
+        signal_color: vec4(1.0, 0.18, 0.26, 1.0)
+        idle_color: vec4(0.16, 0.18, 0.22, 1.0)
+
+        pixel: fn() {
+            let sdf = Sdf2d.viewport(self.pos * self.rect_size)
+            let w = max(self.rect_size.x, 1.0)
+            let h = max(self.rect_size.y, 1.0)
+            let r = min(8.0, min(w, h) * 0.2)
+            sdf.box_all(1.0, 1.0, max(w - 2.0, 1.0), max(h - 2.0, 1.0), r, r, r, r)
+            let accent = mix(self.signal_color.xyz, self.volt_color.xyz, self.is_footwear)
+            let fill_col = mix(self.idle_color.xyz, accent * 0.24, self.active)
+            let stroke_col = mix(vec3(0.28, 0.30, 0.36), accent, self.active)
+            let stroke_a = mix(0.45, 0.98, self.active)
+            let stroke_w = mix(0.9, 2.0, self.active)
+            sdf.fill_keep(vec4(fill_col, 0.95))
+            sdf.stroke(vec4(stroke_col, stroke_a), stroke_w)
+            return sdf.result
+        }
+    }
+
+    mod.widgets.ProductStageBase = #(ProductStageWidget::register_widget(vm))
+    mod.widgets.ProductStage = set_type_default() do mod.widgets.ProductStageBase{
+        width: Fill
+        height: Fill
+    }
+
+    mod.widgets.ProductThumbRingBase = #(ProductThumbRingWidget::register_widget(vm))
+    mod.widgets.ProductThumbRing = set_type_default() do mod.widgets.ProductThumbRingBase{
         width: Fill
         height: Fill
     }
@@ -376,6 +514,304 @@ impl Widget for KicksSpotlightWidget {
     }
 }
 
+#[derive(Script, ScriptHook)]
+#[repr(C)]
+pub struct DrawProductStage {
+    #[deref]
+    draw_super: DrawQuad,
+    #[live]
+    time: f32,
+    #[live]
+    motion_scale: f32,
+    #[live]
+    touch_uv: Vec2f,
+    #[live]
+    tilt: Vec2f,
+    #[live]
+    flash: f32,
+    #[live]
+    cop_pulse: f32,
+    #[live]
+    is_footwear: f32,
+    #[live]
+    angle_index: f32,
+    #[live]
+    angle_count: f32,
+    #[live]
+    volt_color: Vec4f,
+    #[live]
+    signal_color: Vec4f,
+    #[live]
+    mint_color: Vec4f,
+    #[live]
+    violet_color: Vec4f,
+    #[live]
+    base_color: Vec4f,
+}
+
+#[derive(Script, ScriptHook)]
+#[repr(C)]
+pub struct DrawProductThumbRing {
+    #[deref]
+    draw_super: DrawQuad,
+    #[live]
+    active: f32,
+    #[live]
+    is_footwear: f32,
+    #[live]
+    volt_color: Vec4f,
+    #[live]
+    signal_color: Vec4f,
+    #[live]
+    idle_color: Vec4f,
+}
+
+#[derive(Script, ScriptHook, Widget)]
+pub struct ProductStageWidget {
+    #[uid]
+    uid: WidgetUid,
+    #[walk]
+    walk: Walk,
+    #[layout]
+    layout: Layout,
+    #[redraw]
+    #[live]
+    draw_bg: DrawProductStage,
+    #[rust]
+    next_frame: NextFrame,
+    #[rust]
+    area: Area,
+    #[rust]
+    active: bool,
+    #[rust]
+    reduced_motion: bool,
+    #[rust]
+    is_footwear: bool,
+    #[rust]
+    angle_index: usize,
+    #[rust]
+    angle_count: usize,
+    #[rust(vec2(0.5, 0.45))]
+    touch_uv: Vec2f,
+    #[rust(vec2(0.5, 0.45))]
+    target_touch_uv: Vec2f,
+    #[rust]
+    tilt: Vec2f,
+    #[rust]
+    target_tilt: Vec2f,
+    #[rust]
+    flash: f32,
+    #[rust]
+    cop_pulse: f32,
+    #[rust]
+    last_time: Option<f64>,
+}
+
+impl ProductStageWidget {
+    fn sync_uniforms(&mut self) {
+        self.draw_bg.motion_scale = if self.reduced_motion { 0.0 } else { 1.0 };
+        self.draw_bg.is_footwear = if self.is_footwear { 1.0 } else { 0.0 };
+        self.draw_bg.angle_index = self.angle_index as f32;
+        self.draw_bg.angle_count = self.angle_count.max(1) as f32;
+        self.draw_bg.touch_uv = self.touch_uv;
+        self.draw_bg.tilt = self.tilt;
+        self.draw_bg.flash = self.flash;
+        self.draw_bg.cop_pulse = self.cop_pulse;
+    }
+
+    fn set_state(
+        &mut self,
+        cx: &mut Cx,
+        active: bool,
+        is_footwear: bool,
+        angle_index: usize,
+        angle_count: usize,
+        reduced_motion: bool,
+    ) {
+        self.reduced_motion = reduced_motion;
+        self.is_footwear = is_footwear;
+        self.angle_index = angle_index;
+        self.angle_count = angle_count.max(1);
+        if self.active != active {
+            self.active = active;
+            self.last_time = None;
+            if !active {
+                self.target_touch_uv = vec2(0.5, 0.45);
+                self.target_tilt = vec2(0.0, 0.0);
+                self.flash = 0.0;
+                self.cop_pulse = 0.0;
+                self.next_frame = NextFrame::default();
+            } else if !reduced_motion {
+                self.next_frame = cx.new_next_frame();
+            }
+        }
+        self.sync_uniforms();
+        self.area.redraw(cx);
+    }
+
+    fn trigger_flash(&mut self, cx: &mut Cx) {
+        self.flash = 1.0;
+        self.sync_uniforms();
+        if self.active && self.next_frame.0 == 0 {
+            self.next_frame = cx.new_next_frame();
+        }
+        self.area.redraw(cx);
+    }
+
+    fn trigger_cop(&mut self, cx: &mut Cx) {
+        self.cop_pulse = 1.0;
+        self.flash = 0.75;
+        self.sync_uniforms();
+        if self.active && self.next_frame.0 == 0 {
+            self.next_frame = cx.new_next_frame();
+        }
+        self.area.redraw(cx);
+    }
+
+    fn update_pointer(&mut self, cx: &mut Cx, abs: DVec2) {
+        if !self.area.is_valid(cx) {
+            return;
+        }
+        let rect = self.area.clipped_rect(cx);
+        if rect.size.x <= 4.0 || rect.size.y <= 4.0 || !rect.contains(abs) {
+            return;
+        }
+        let u = ((abs.x - rect.pos.x) / rect.size.x).clamp(0.0, 1.0) as f32;
+        let v = ((abs.y - rect.pos.y) / rect.size.y).clamp(0.0, 1.0) as f32;
+        self.target_touch_uv = vec2(u, v);
+        let tilt = TouchTilt::from_normalized_touch(u * 2.0 - 1.0, v * 2.0 - 1.0);
+        self.target_tilt = vec2(tilt.rotate_y_degrees / 6.0, tilt.rotate_x_degrees / 6.0);
+        if self.active && !self.reduced_motion && self.next_frame.0 == 0 {
+            self.next_frame = cx.new_next_frame();
+        }
+    }
+
+    fn release_pointer(&mut self) {
+        self.target_touch_uv = vec2(0.5, 0.45);
+        self.target_tilt = vec2(0.0, 0.0);
+    }
+}
+
+impl Widget for ProductStageWidget {
+    fn handle_event(&mut self, cx: &mut Cx, event: &Event, _scope: &mut Scope) {
+        match event {
+            Event::TouchUpdate(e) => {
+                for touch in &e.touches {
+                    match touch.state {
+                        TouchState::Start | TouchState::Move => self.update_pointer(cx, touch.abs),
+                        TouchState::Stop | TouchState::Cancel => self.release_pointer(),
+                        TouchState::Stable => {}
+                    }
+                }
+            }
+            Event::MouseDown(e) if e.button.is_primary() => self.update_pointer(cx, e.abs),
+            Event::MouseMove(e) => self.update_pointer(cx, e.abs),
+            Event::MouseUp(e) if e.button.is_primary() => self.release_pointer(),
+            _ => {}
+        }
+
+        if let Some(next) = self.next_frame.is_event(event) {
+            let visible = self.area.is_valid(cx) && {
+                let rect = self.area.clipped_rect(cx);
+                rect.size.x > 4.0 && rect.size.y > 4.0
+            };
+            let has_fx = self.flash > 0.005 || self.cop_pulse > 0.005;
+            if self.active && visible && (!self.reduced_motion || has_fx) {
+                let dt = self
+                    .last_time
+                    .map(|prev| (next.time - prev).clamp(0.0, 0.05) as f32)
+                    .unwrap_or(1.0 / 60.0);
+                self.last_time = Some(next.time);
+                let lerp_k = (dt * 10.0).clamp(0.0, 1.0);
+                self.touch_uv = vec2(
+                    self.touch_uv.x + (self.target_touch_uv.x - self.touch_uv.x) * lerp_k,
+                    self.touch_uv.y + (self.target_touch_uv.y - self.touch_uv.y) * lerp_k,
+                );
+                self.tilt = vec2(
+                    self.tilt.x + (self.target_tilt.x - self.tilt.x) * lerp_k,
+                    self.tilt.y + (self.target_tilt.y - self.tilt.y) * lerp_k,
+                );
+                if self.flash > 0.0 {
+                    self.flash = decay_pulse(self.flash, dt * 1.35);
+                }
+                if self.cop_pulse > 0.0 {
+                    self.cop_pulse = decay_pulse(self.cop_pulse, dt * 0.85);
+                }
+                self.draw_bg.time = next.time as f32;
+                self.sync_uniforms();
+                self.area.redraw(cx);
+                self.next_frame = cx.new_next_frame();
+            } else {
+                self.last_time = None;
+                self.next_frame = NextFrame::default();
+            }
+        }
+        if self.active
+            && !self.reduced_motion
+            && matches!(event, Event::Scroll(_))
+            && self.next_frame.0 == 0
+        {
+            self.next_frame = cx.new_next_frame();
+        }
+    }
+
+    fn draw_walk(&mut self, cx: &mut Cx2d, _scope: &mut Scope, walk: Walk) -> DrawStep {
+        cx.begin_turtle(walk, self.layout);
+        let rect = cx.turtle().rect();
+        self.sync_uniforms();
+        self.draw_bg.draw_abs(cx, rect);
+        cx.end_turtle_with_area(&mut self.area);
+        if self.active && !self.reduced_motion && self.next_frame.0 == 0 {
+            self.next_frame = cx.new_next_frame();
+        }
+        DrawStep::done()
+    }
+}
+
+#[derive(Script, ScriptHook, Widget)]
+pub struct ProductThumbRingWidget {
+    #[uid]
+    uid: WidgetUid,
+    #[walk]
+    walk: Walk,
+    #[layout]
+    layout: Layout,
+    #[redraw]
+    #[live]
+    draw_bg: DrawProductThumbRing,
+    #[rust]
+    area: Area,
+    #[rust]
+    active: bool,
+    #[rust]
+    is_footwear: bool,
+}
+
+impl ProductThumbRingWidget {
+    fn set_state(&mut self, cx: &mut Cx, active: bool, is_footwear: bool) {
+        if self.active == active && self.is_footwear == is_footwear {
+            return;
+        }
+        self.active = active;
+        self.is_footwear = is_footwear;
+        self.draw_bg.active = if active { 1.0 } else { 0.0 };
+        self.draw_bg.is_footwear = if is_footwear { 1.0 } else { 0.0 };
+        self.area.redraw(cx);
+    }
+}
+
+impl Widget for ProductThumbRingWidget {
+    fn draw_walk(&mut self, cx: &mut Cx2d, _scope: &mut Scope, walk: Walk) -> DrawStep {
+        cx.begin_turtle(walk, self.layout);
+        let rect = cx.turtle().rect();
+        self.draw_bg.active = if self.active { 1.0 } else { 0.0 };
+        self.draw_bg.is_footwear = if self.is_footwear { 1.0 } else { 0.0 };
+        self.draw_bg.draw_abs(cx, rect);
+        cx.end_turtle_with_area(&mut self.area);
+        DrawStep::done()
+    }
+}
+
 pub(crate) fn set_kicks_stage_active(
     cx: &mut Cx,
     widget: &WidgetRef,
@@ -404,6 +840,50 @@ pub(crate) fn set_kicks_spotlight_active(
     }
 }
 
+pub(crate) fn set_product_stage_state(
+    cx: &mut Cx,
+    widget: &WidgetRef,
+    active: bool,
+    is_footwear: bool,
+    angle_index: usize,
+    angle_count: usize,
+    reduced_motion: bool,
+) {
+    if let Some(mut stage) = widget.borrow_mut::<ProductStageWidget>() {
+        stage.set_state(
+            cx,
+            active,
+            is_footwear,
+            angle_index,
+            angle_count,
+            reduced_motion,
+        );
+    }
+}
+
+pub(crate) fn trigger_product_stage_flash(cx: &mut Cx, widget: &WidgetRef) {
+    if let Some(mut stage) = widget.borrow_mut::<ProductStageWidget>() {
+        stage.trigger_flash(cx);
+    }
+}
+
+pub(crate) fn trigger_product_stage_cop(cx: &mut Cx, widget: &WidgetRef) {
+    if let Some(mut stage) = widget.borrow_mut::<ProductStageWidget>() {
+        stage.trigger_cop(cx);
+    }
+}
+
+pub(crate) fn set_product_thumb_active(
+    cx: &mut Cx,
+    widget: &WidgetRef,
+    active: bool,
+    is_footwear: bool,
+) {
+    if let Some(mut ring) = widget.borrow_mut::<ProductThumbRingWidget>() {
+        ring.set_state(cx, active, is_footwear);
+    }
+}
+
 pub(crate) fn decay_pulse(pulse: f32, dt: f32) -> f32 {
     (pulse - dt.max(0.0) * 1.8).clamp(0.0, 1.0)
 }
@@ -411,11 +891,19 @@ pub(crate) fn decay_pulse(pulse: f32, dt: f32) -> f32 {
 #[cfg(test)]
 mod tests {
     use super::decay_pulse;
+    use fsociety_fx::TouchTilt;
 
     #[test]
     fn shockwave_pulse_decays_cleanly_to_zero() {
         let mid = decay_pulse(1.0, 0.25);
         assert!(mid > 0.0 && mid < 1.0);
         assert_eq!(decay_pulse(mid, 1.0), 0.0);
+    }
+
+    #[test]
+    fn product_stage_touch_tilt_bounds_stay_normalized() {
+        let tilt = TouchTilt::from_normalized_touch(2.0, -2.0);
+        assert!((tilt.rotate_y_degrees / 6.0 - 1.0).abs() < 1e-6);
+        assert!((tilt.rotate_x_degrees / 6.0 - 1.0).abs() < 1e-6);
     }
 }
