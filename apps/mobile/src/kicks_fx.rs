@@ -413,6 +413,65 @@ script_mod! {
         height: 8
         volt_mode: 0.0
     }
+
+    set_type_default() do #(DrawUrgencyBadge::script_shader(vm)){
+        ..mod.draw.DrawQuad
+        time: 0.0
+        tone: 0.0
+        motion_scale: 1.0
+        signal_color: vec4(1.0, 0.18, 0.26, 1.0)
+        amber_color: vec4(0.96, 0.56, 0.24, 1.0)
+        volt_color: vec4(0.72, 1.0, 0.10, 1.0)
+        mint_color: vec4(0.17, 0.90, 0.66, 1.0)
+        base_color: vec4(0.085, 0.095, 0.125, 1.0)
+
+        pixel: fn() {
+            let sdf = Sdf2d.viewport(self.pos * self.rect_size)
+            let w = max(self.rect_size.x, 1.0)
+            let h = max(self.rect_size.y, 1.0)
+            let r = min(h * 0.5, 11.0)
+            sdf.box_all(0.5, 0.5, max(w - 1.0, 1.0), max(h - 1.0, 1.0), r, r, r, r)
+
+            let is_hot = 1.0 - smoothstep(0.1, 0.5, abs(self.tone - 1.0))
+            let is_dead = 1.0 - smoothstep(0.1, 0.5, abs(self.tone - 2.0))
+            let is_volt = 1.0 - smoothstep(0.1, 0.5, abs(self.tone - 3.0))
+            let hot_mix = mix(self.signal_color.xyz, self.amber_color.xyz, 0.32)
+            let base_accent = mix(self.mint_color.xyz, hot_mix, is_hot)
+            let accent = mix(base_accent, self.volt_color.xyz, is_volt)
+            let dot_col = mix(accent, vec3(0.42, 0.44, 0.50), is_dead)
+
+            let pulse = 0.5 + 0.5 * sin(self.time * 4.4 * self.motion_scale)
+            let sweep_x = fract(self.time * 0.48 * self.motion_scale) * 1.5 - 0.25
+            let shimmer = (1.0 - smoothstep(0.0, 0.18, abs(self.pos.x - sweep_x)))
+                * (is_hot * 0.24 + is_volt * 0.14)
+                * self.motion_scale
+
+            let dp = self.pos * self.rect_size - vec2(9.0, h * 0.5)
+            let dot_r = length(dp)
+            let dot_core = 1.0 - smoothstep(2.0, 3.0, dot_r)
+            let halo_r = 3.2 + pulse * 2.4 * clamp(is_hot + is_volt * 0.7, 0.0, 1.0)
+            let dot_halo = (1.0 - smoothstep(1.8, halo_r, dot_r))
+                * (0.26 + pulse * 0.36)
+                * (1.0 - is_dead)
+
+            let tint_amt = is_hot * 0.18 + is_volt * 0.10
+            var col = mix(self.base_color.xyz, accent, tint_amt) + accent * (shimmer + dot_halo)
+            col = mix(col, dot_col, dot_core)
+            let final_col = clamp(col, vec3(0.0, 0.0, 0.0), vec3(1.0, 1.0, 1.0))
+
+            sdf.fill_keep(vec4(final_col, mix(0.92, 0.72, is_dead)))
+            let stroke_a = mix(0.28, 0.76 + pulse * 0.18, clamp(is_hot + is_volt * 0.55, 0.0, 1.0))
+                * (1.0 - is_dead * 0.5)
+            sdf.stroke(vec4(dot_col, stroke_a), 0.9)
+            return sdf.result
+        }
+    }
+
+    mod.widgets.UrgencyBadgeBase = #(UrgencyBadgeWidget::register_widget(vm))
+    mod.widgets.UrgencyBadge = set_type_default() do mod.widgets.UrgencyBadgeBase{
+        width: Fill
+        height: 22
+    }
 }
 
 #[derive(Script, ScriptHook)]
@@ -1332,6 +1391,141 @@ pub(crate) fn set_vault_progress(
     }
 }
 
+#[derive(Script, ScriptHook)]
+#[repr(C)]
+pub struct DrawUrgencyBadge {
+    #[deref]
+    draw_super: DrawQuad,
+    #[live]
+    time: f32,
+    #[live]
+    tone: f32,
+    #[live]
+    motion_scale: f32,
+    #[live]
+    signal_color: Vec4f,
+    #[live]
+    amber_color: Vec4f,
+    #[live]
+    volt_color: Vec4f,
+    #[live]
+    mint_color: Vec4f,
+    #[live]
+    base_color: Vec4f,
+}
+
+#[derive(Script, ScriptHook, Widget)]
+pub struct UrgencyBadgeWidget {
+    #[uid]
+    uid: WidgetUid,
+    #[walk]
+    walk: Walk,
+    #[layout]
+    layout: Layout,
+    #[redraw]
+    #[live]
+    draw_bg: DrawUrgencyBadge,
+    #[rust]
+    next_frame: NextFrame,
+    #[rust]
+    area: Area,
+    #[rust]
+    active: bool,
+    #[rust]
+    reduced_motion: bool,
+    #[rust]
+    tone: f32,
+}
+
+impl UrgencyBadgeWidget {
+    fn wants_animation(&self) -> bool {
+        self.active
+            && !self.reduced_motion
+            && ((self.tone - 1.0).abs() < 0.05 || (self.tone - 3.0).abs() < 0.05)
+    }
+
+    fn sync_uniforms(&mut self) {
+        self.draw_bg.tone = self.tone;
+        self.draw_bg.motion_scale = if self.reduced_motion { 0.0 } else { 1.0 };
+    }
+
+    pub fn set_state(&mut self, cx: &mut Cx, tone: f32, active: bool, reduced_motion: bool) {
+        let changed = self.active != active
+            || self.reduced_motion != reduced_motion
+            || (self.tone - tone).abs() > 0.05;
+        self.tone = tone;
+        self.active = active;
+        self.reduced_motion = reduced_motion;
+        if !self.wants_animation() {
+            self.next_frame = NextFrame::default();
+        } else if self.next_frame.0 == 0 {
+            self.next_frame = cx.new_next_frame();
+        }
+        self.sync_uniforms();
+        if changed {
+            self.area.redraw(cx);
+        }
+    }
+}
+
+impl Widget for UrgencyBadgeWidget {
+    fn handle_event(&mut self, cx: &mut Cx, event: &Event, _scope: &mut Scope) {
+        if let Some(next) = self.next_frame.is_event(event) {
+            let visible = self.area.is_valid(cx) && {
+                let rect = self.area.clipped_rect(cx);
+                rect.size.x > 4.0 && rect.size.y > 2.0
+            };
+            if self.wants_animation() && visible {
+                self.draw_bg.time = next.time as f32;
+                self.sync_uniforms();
+                self.area.redraw(cx);
+                self.next_frame = cx.new_next_frame();
+            } else {
+                self.next_frame = NextFrame::default();
+            }
+        }
+        if self.wants_animation() && matches!(event, Event::Scroll(_)) && self.next_frame.0 == 0 {
+            self.next_frame = cx.new_next_frame();
+        }
+    }
+
+    fn draw_walk(&mut self, cx: &mut Cx2d, _scope: &mut Scope, walk: Walk) -> DrawStep {
+        cx.begin_turtle(walk, self.layout);
+        let rect = cx.turtle().rect();
+        self.sync_uniforms();
+        self.draw_bg.draw_abs(cx, rect);
+        cx.end_turtle_with_area(&mut self.area);
+        if self.wants_animation() && self.next_frame.0 == 0 {
+            self.next_frame = cx.new_next_frame();
+        }
+        DrawStep::done()
+    }
+}
+
+pub(crate) fn urgency_tone_for_stock(stock: u32, is_kicks: bool, show_badges: bool) -> f32 {
+    if !show_badges {
+        return if is_kicks { 3.0 } else { 0.0 };
+    }
+    match stock {
+        0 => 2.0,
+        1..=3 => 1.0,
+        _ if is_kicks => 3.0,
+        _ => 0.0,
+    }
+}
+
+pub(crate) fn set_urgency_badge(
+    cx: &mut Cx,
+    widget: &WidgetRef,
+    tone: f32,
+    active: bool,
+    reduced_motion: bool,
+) {
+    if let Some(mut badge) = widget.borrow_mut::<UrgencyBadgeWidget>() {
+        badge.set_state(cx, tone, active, reduced_motion);
+    }
+}
+
 pub(crate) fn clamp_progress(progress: f32) -> f32 {
     progress.clamp(0.0, 1.0)
 }
@@ -1342,7 +1536,7 @@ pub(crate) fn decay_pulse(pulse: f32, dt: f32) -> f32 {
 
 #[cfg(test)]
 mod tests {
-    use super::{clamp_progress, decay_pulse};
+    use super::{clamp_progress, decay_pulse, urgency_tone_for_stock};
     use fsociety_fx::TouchTilt;
 
     #[test]
@@ -1364,5 +1558,16 @@ mod tests {
         assert_eq!(clamp_progress(-0.4), 0.0);
         assert_eq!(clamp_progress(0.65), 0.65);
         assert_eq!(clamp_progress(1.8), 1.0);
+    }
+
+    #[test]
+    fn urgency_tone_maps_stock_and_vault_states() {
+        assert_eq!(urgency_tone_for_stock(0, false, true), 2.0);
+        assert_eq!(urgency_tone_for_stock(2, false, true), 1.0);
+        assert_eq!(urgency_tone_for_stock(2, true, true), 1.0);
+        assert_eq!(urgency_tone_for_stock(8, false, true), 0.0);
+        assert_eq!(urgency_tone_for_stock(8, true, true), 3.0);
+        assert_eq!(urgency_tone_for_stock(1, false, false), 0.0);
+        assert_eq!(urgency_tone_for_stock(1, true, false), 3.0);
     }
 }

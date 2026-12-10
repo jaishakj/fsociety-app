@@ -299,6 +299,23 @@ impl App {
             return;
         }
         self.loaded_image_urls.remove(image_id);
+        if let Some(bytes) = self
+            .image_loader
+            .as_ref()
+            .and_then(|loader| loader.cached_bytes(url))
+        {
+            self.image_targets.remove(image_id);
+            if self
+                .ui
+                .image(cx, image_id)
+                .load_image_from_data_async(cx, Path::new(url), bytes)
+                .is_ok()
+            {
+                self.loaded_image_urls
+                    .insert(image_id.to_vec(), url.to_owned());
+                return;
+            }
+        }
         self.image_targets.insert(image_id.to_vec(), url.to_owned());
         if self
             .image_loader
@@ -338,6 +355,7 @@ impl App {
                             )
                             .is_ok()
                         {
+                            self.image_targets.remove(&image_id);
                             self.loaded_image_urls.insert(image_id, result.url.clone());
                         }
                     }

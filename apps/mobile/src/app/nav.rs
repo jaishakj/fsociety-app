@@ -172,6 +172,26 @@ impl App {
             false,
             self.persistent_state.settings.reduced_motion,
         );
+        let featured_badge = self.ui.widget(cx, ids!(featured_stock_badge));
+        crate::kicks_fx::set_urgency_badge(
+            cx,
+            &featured_badge,
+            0.0,
+            false,
+            self.persistent_state.settings.reduced_motion,
+        );
+        if !matches!(&route, routes::Route::Home) {
+            self.deactivate_card_badges(cx, super::screens::catalogue::home_dress_card_paths());
+        }
+        if !matches!(&route, routes::Route::Shop) {
+            self.deactivate_card_badges(cx, super::screens::catalogue::catalogue_card_paths());
+        }
+        if !matches!(&route, routes::Route::Product(_)) {
+            self.deactivate_card_badges(
+                cx,
+                super::screens::catalogue::related_product_card_paths(),
+            );
+        }
         self.ui
             .widget(cx, ids!(product_status))
             .set_visible(cx, matches!(&route, routes::Route::Shop));
@@ -200,6 +220,18 @@ impl App {
         self.ui
             .view(cx, ids!(shoes_screen))
             .set_visible(cx, is_shoes);
+        if !is_shoes {
+            let lead_badge = self.ui.widget(cx, ids!(shoes_lead_badge));
+            crate::kicks_fx::set_urgency_badge(
+                cx,
+                &lead_badge,
+                0.0,
+                false,
+                self.persistent_state.settings.reduced_motion,
+            );
+            self.deactivate_card_badges(cx, super::screens::shoes::shoes_drop_card_paths());
+            self.deactivate_card_badges(cx, super::screens::shoes::shoes_card_paths());
+        }
         self.ui
             .view(cx, ids!(kicks_mascot_art))
             .set_visible(cx, is_shoes && mascots_enabled);

@@ -9,6 +9,7 @@ script_mod! {
     use mod.widgets.ProductThumbRing
     use mod.widgets.EditorialStage
     use mod.widgets.VaultProgressBar
+    use mod.widgets.UrgencyBadge
     use mod.widgets.LiveMascot
     use mod.widgets.KicksMascot3d
 
@@ -374,8 +375,27 @@ script_mod! {
         }
         catalogue_name := DisplayLabel{text: "" height: 40 draw_text.color: theme_paper draw_text.text_style.font_size: 12}
         catalogue_price := DisplayLabel{text: "" height: 20 draw_text.color: theme_signal_price draw_text.text_style.font_size: 14}
-        catalogue_meta := MonoLabel{text: "" height: 28 draw_text.color: theme_steel draw_text.text_style.font_size: 9.5}
-        catalogue_open := GlassActionButton{text: "VIEW DETAILS" width: Fill height: 36 draw_bg.border_radius: 9.0}
+        View{
+            width: Fill
+            height: 24
+            flow: Overlay
+            catalogue_badge := UrgencyBadge{width: Fill height: Fill}
+            View{
+                width: Fill
+                height: Fill
+                padding: Inset{left: 15 right: 7}
+                align: Align{y: 0.5}
+                catalogue_meta := MonoLabel{text: "" draw_text.color: theme_paper draw_text.text_style.font_size: 8.8}
+            }
+        }
+        View{
+            width: Fill
+            height: 36
+            flow: Right
+            spacing: 6
+            catalogue_open := GlassActionButton{text: "VIEW" width: Fill height: 36 draw_bg.border_radius: 9.0}
+            catalogue_save := ChipButton{text: "SAVE" width: 58 height: 36 draw_bg.border_radius: 9.0 draw_text.text_style.font_size: 10.5}
+        }
     }
 
     let KicksGlassPanel = RoundedView{
@@ -580,7 +600,19 @@ script_mod! {
             align: Align{y: 0.5}
             drop_price := DisplayFitLabel{text: "" width: Fit draw_text.color: theme_kicks_volt draw_text.text_style.font_size: 14}
             Filler{}
-            drop_stock := MonoFitLabel{text: "" width: Fit draw_text.color: theme_kicks_mint draw_text.text_style.font_size: 9.5}
+            View{
+                width: 96
+                height: 20
+                flow: Overlay
+                drop_badge := UrgencyBadge{width: Fill height: Fill}
+                View{
+                    width: Fill
+                    height: Fill
+                    padding: Inset{left: 14 right: 6}
+                    align: Align{x: 0.5 y: 0.5}
+                    drop_stock := MonoFitLabel{text: "" width: Fit draw_text.color: theme_kicks_mint draw_text.text_style.font_size: 9.0}
+                }
+            }
         }
     }
 
@@ -650,7 +682,19 @@ script_mod! {
             align: Align{y: 0.5}
             kicks_price := DisplayFitLabel{text: "" width: Fit draw_text.color: theme_kicks_volt draw_text.text_style.font_size: 14}
             Filler{}
-            kicks_meta := MonoFitLabel{text: "" width: Fit draw_text.color: theme_kicks_mint draw_text.text_style.font_size: 9.5}
+            View{
+                width: 88
+                height: 20
+                flow: Overlay
+                kicks_badge := UrgencyBadge{width: Fill height: Fill}
+                View{
+                    width: Fill
+                    height: Fill
+                    padding: Inset{left: 14 right: 5}
+                    align: Align{x: 0.5 y: 0.5}
+                    kicks_meta := MonoFitLabel{text: "" width: Fit draw_text.color: theme_kicks_mint draw_text.text_style.font_size: 8.6}
+                }
+            }
         }
     }
 
@@ -1191,7 +1235,19 @@ script_mod! {
                                         align: Align{y: 0.5}
                                         MonoFitLabel{text: "FLAGSHIP DROP" width: Fit draw_text.color: theme_signal draw_text.text_style.font_size: 10}
                                         Filler{}
-                                        featured_product_stock := MonoFitLabel{text: "IN STOCK" width: Fit draw_text.color: theme_kicks_mint draw_text.text_style.font_size: 10}
+                                        View{
+                                            width: 112
+                                            height: 22
+                                            flow: Overlay
+                                            featured_stock_badge := UrgencyBadge{width: Fill height: Fill}
+                                            View{
+                                                width: Fill
+                                                height: Fill
+                                                padding: Inset{left: 15 right: 8}
+                                                align: Align{x: 0.5 y: 0.5}
+                                                featured_product_stock := MonoFitLabel{text: "IN STOCK" width: Fit draw_text.color: theme_paper draw_text.text_style.font_size: 9.5}
+                                            }
+                                        }
                                     }
                                     RoundedView{
                                         width: Fill
@@ -1693,7 +1749,19 @@ script_mod! {
                                         align: Align{y: 0.5}
                                         MonoFitLabel{text: "FLAGSHIP SPOTLIGHT" width: Fit draw_text.color: theme_kicks_volt draw_text.text_style.font_size: 10}
                                         Filler{}
-                                        shoes_lead_stock := MonoFitLabel{text: "IN STOCK" width: Fit draw_text.color: theme_kicks_mint draw_text.text_style.font_size: 10}
+                                        View{
+                                            width: 112
+                                            height: 22
+                                            flow: Overlay
+                                            shoes_lead_badge := UrgencyBadge{width: Fill height: Fill}
+                                            View{
+                                                width: Fill
+                                                height: Fill
+                                                padding: Inset{left: 15 right: 8}
+                                                align: Align{x: 0.5 y: 0.5}
+                                                shoes_lead_stock := MonoFitLabel{text: "IN STOCK" width: Fit draw_text.color: theme_kicks_mint draw_text.text_style.font_size: 9.5}
+                                            }
+                                        }
                                     }
                                     RoundedView{
                                         width: Fill

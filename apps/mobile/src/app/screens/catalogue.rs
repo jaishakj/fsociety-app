@@ -65,7 +65,9 @@ pub(in crate::app) struct ProductCardPaths {
     pub name: Vec<LiveId>,
     pub price: Vec<LiveId>,
     pub meta: Vec<LiveId>,
+    pub badge: Vec<LiveId>,
     pub open: Vec<LiveId>,
+    pub save: Vec<LiveId>,
 }
 
 fn live_id(name: &str) -> LiveId {
@@ -88,10 +90,13 @@ pub(in crate::app) fn build_card_paths(prefix: &str, count: usize) -> Vec<Produc
         "catalogue_name",
         "catalogue_price",
         "catalogue_meta",
+        "catalogue_badge",
         "catalogue_open",
+        "catalogue_save",
     )
 }
 
+#[allow(clippy::too_many_arguments)]
 pub(in crate::app) fn build_named_card_paths(
     prefix: &str,
     count: usize,
@@ -99,7 +104,9 @@ pub(in crate::app) fn build_named_card_paths(
     name: &str,
     price: &str,
     meta: &str,
+    badge: &str,
     open: &str,
+    save: &str,
 ) -> Vec<ProductCardPaths> {
     (0..count)
         .map(|index| {
@@ -110,10 +117,20 @@ pub(in crate::app) fn build_named_card_paths(
                 name: child_path(&parent, name),
                 price: child_path(&parent, price),
                 meta: child_path(&parent, meta),
+                badge: if badge.is_empty() {
+                    Vec::new()
+                } else {
+                    child_path(&parent, badge)
+                },
                 open: if open.is_empty() {
                     Vec::new()
                 } else {
                     child_path(&parent, open)
+                },
+                save: if save.is_empty() {
+                    Vec::new()
+                } else {
+                    child_path(&parent, save)
                 },
             }
         })
@@ -135,13 +152,15 @@ pub(in crate::app) fn tapped_card_index(
     count: usize,
     release: &PointerRelease,
 ) -> Option<usize> {
-    for (index, card) in cards.iter().take(count).enumerate() {
+    'cards: for (index, card) in cards.iter().take(count).enumerate() {
         // The child button has its own action in handle_actions. Let that route
         // the tap so the whole-card hit cannot push the same product twice.
-        if !card.open.is_empty() {
-            let open_rect = app.ui.widget(cx, &card.open).area().rect(cx);
-            if open_rect.contains(release.abs_start) || open_rect.contains(release.abs_end) {
-                continue;
+        for button_path in [&card.open, &card.save] {
+            if !button_path.is_empty() {
+                let button_rect = app.ui.widget(cx, button_path).area().rect(cx);
+                if button_rect.contains(release.abs_start) || button_rect.contains(release.abs_end) {
+                    continue 'cards;
+                }
             }
         }
         if release.is_tap_in(app.ui.widget(cx, &card.card).area().rect(cx)) {
@@ -414,39 +433,70 @@ impl App {
         }
     }
 
-    pub(in crate::app) fn render_catalogue_products(&mut self, cx: &mut Cx) {
-        let cards = catalogue_card_paths();
-        for (index, card) in cards.iter().enumerate() {
-            let product = self.catalogue_items.get(index);
-            self.ui
-                .widget(cx, &card.card)
-                .set_visible(cx, product.is_some());
-            let Some(product) = product else {
-                continue;
-            };
-            self.ui.label(cx, &card.name).set_text(cx, &product.name);
-            let show_badges = self.persistent_state.settings.show_stock_badges;
-            let meta_text = if show_badges {
-                format!(
-                    "{}  ·  {}",
-                    product.category.name,
-                    stock_summary(product.stock)
-                )
-            } else {
-                product.category.name.clone()
-            };
-            self.ui
-                .label(cx, &card.price)
-                .set_text(cx, &format!("{} {}", product.currency, product.price));
-            self.ui.label(cx, &card.meta).set_text(cx, &meta_text);
-            let image_url = product
-                .images
-                .iter()
-                .min_by_key(|image| image.position)
-                .map(|image| image.url.clone());
-            if let Some(image_url) = image_url {
-                self.queue_image(cx, &card.image, &image_url);
+    pub(in crate::app) fn render_catalogue_card_slot(
+        &mut self,
+        cx: &mut Cx,
+        card: &ProductCardPaths,
+        product: Option<&fsociety_api::Product>,
+        route_visible: bool,
+    ) {
+        self.ui
+            .widget(cx, &card.card)
+            .set_visible(cx, product.is_some());
+        let reduced_motion = self.persistent_state.settings.reduced_motion;
+        let show_badges = self.persistent_state.settings.show_stock_badges;
+        let Some(product) = product else {
+            if !card.badge.is_empty() {
+                let badge = self.ui.widget(cx, &card.badge);
+                crate::kicks_fx::set_urgency_badge(cx, &badge, 0.0, false, reduced_motion);
             }
+            return;
+        };
+        self.ui.label(cx, &card.name).set_text(cx, &product.name);
+        let price_text = format!("{} {}", product.currency, product.price);
+        self.ui.label(cx, &card.price).set_text(cx, &price_text);
+        let meta_text = if show_badges {
+            format!("{} · {}", product.category.name, stock_summary(product.stock))
+        } else {
+            product.category.name.clone()
+        };
+        self.ui.label(cx, &card.meta).set_text(cx, &meta_text);
+        if !card.badge.is_empty() {
+            let badge = self.ui.widget(cx, &card.badge);
+            let tone = crate::kicks_fx::urgency_tone_for_stock(product.stock, false, show_badges);
+            crate::kicks_fx::set_urgency_badge(cx, &badge, tone, route_visible, reduced_motion);
+        }
+        if !card.save.is_empty() {
+            let is_saved = self.persistent_state.wishlist.has(&product.id);
+            let save_label = if is_saved { "SAVED" } else { "SAVE" };
+            self.ui.widget(cx, &card.save).set_text(cx, save_label);
+            self.ui.button(cx, &card.save).set_open(cx, is_saved);
+        }
+        let image_url = product
+            .images
+            .iter()
+            .min_by_key(|image| image.position)
+            .map(|image| image.url.clone());
+        if let Some(image_url) = image_url {
+            self.queue_image(cx, &card.image, &image_url);
+        }
+    }
+
+    pub(in crate::app) fn deactivate_card_badges(&self, cx: &mut Cx, cards: &[ProductCardPaths]) {
+        let reduced_motion = self.persistent_state.settings.reduced_motion;
+        for card in cards {
+            if !card.badge.is_empty() {
+                let badge = self.ui.widget(cx, &card.badge);
+                crate::kicks_fx::set_urgency_badge(cx, &badge, 0.0, false, reduced_motion);
+            }
+        }
+    }
+
+    pub(in crate::app) fn render_catalogue_products(&mut self, cx: &mut Cx) {
+        let is_shop = matches!(&self.route, Some(routes::Route::Shop));
+        let products = self.catalogue_items.clone();
+        for (index, card) in catalogue_card_paths().iter().enumerate() {
+            self.render_catalogue_card_slot(cx, card, products.get(index), is_shop);
         }
         for (row_index, row) in catalogue_row_paths().iter().enumerate() {
             let start = row_index * 2;
@@ -454,9 +504,8 @@ impl App {
                 .view(cx, row)
                 .set_visible(cx, start < self.catalogue_items.len());
         }
-        let show_initial_skeleton = self.catalogue_items.is_empty()
-            && self.catalogue_loading_page.is_some()
-            && matches!(&self.route, Some(routes::Route::Shop));
+        let show_initial_skeleton =
+            self.catalogue_items.is_empty() && self.catalogue_loading_page.is_some() && is_shop;
         self.ui
             .view(cx, ids!(shop_loading_skeleton))
             .set_visible(cx, show_initial_skeleton);
@@ -483,7 +532,15 @@ impl App {
             visible,
             self.persistent_state.settings.reduced_motion,
         );
+        let stock_badge = self.ui.widget(cx, ids!(featured_stock_badge));
         let Some(product) = product else {
+            crate::kicks_fx::set_urgency_badge(
+                cx,
+                &stock_badge,
+                0.0,
+                false,
+                self.persistent_state.settings.reduced_motion,
+            );
             return;
         };
         self.ui
@@ -497,11 +554,20 @@ impl App {
         self.ui
             .label(cx, ids!(featured_product_price))
             .set_text(cx, &price);
-        let stock_text = if self.persistent_state.settings.show_stock_badges {
+        let show_badges = self.persistent_state.settings.show_stock_badges;
+        let stock_text = if show_badges {
             stock_summary(product.stock)
         } else {
             "FEATURED".to_owned()
         };
+        let tone = crate::kicks_fx::urgency_tone_for_stock(product.stock, false, show_badges);
+        crate::kicks_fx::set_urgency_badge(
+            cx,
+            &stock_badge,
+            tone,
+            visible,
+            self.persistent_state.settings.reduced_motion,
+        );
         self.ui
             .label(cx, ids!(featured_product_stock))
             .set_text(cx, &stock_text);
@@ -516,36 +582,10 @@ impl App {
     }
 
     pub(in crate::app) fn render_home_dress_products(&mut self, cx: &mut Cx) {
+        let is_home = matches!(&self.route, Some(routes::Route::Home));
+        let items = self.home_dress_items.clone();
         for (index, card) in home_dress_card_paths().iter().enumerate() {
-            let product = self.home_dress_items.get(index);
-            self.ui
-                .widget(cx, &card.card)
-                .set_visible(cx, product.is_some());
-            let Some(product) = product else {
-                continue;
-            };
-            self.ui.label(cx, &card.name).set_text(cx, &product.name);
-            self.ui
-                .label(cx, &card.price)
-                .set_text(cx, &format!("{} {}", product.currency, product.price));
-            let meta_text = if self.persistent_state.settings.show_stock_badges {
-                format!(
-                    "{}  ·  {}",
-                    product.category.name,
-                    stock_summary(product.stock)
-                )
-            } else {
-                product.category.name.clone()
-            };
-            self.ui.label(cx, &card.meta).set_text(cx, &meta_text);
-            let image_url = product
-                .images
-                .iter()
-                .min_by_key(|image| image.position)
-                .map(|image| image.url.clone());
-            if let Some(image_url) = image_url {
-                self.queue_image(cx, &card.image, &image_url);
-            }
+            self.render_catalogue_card_slot(cx, card, items.get(index), is_home);
         }
         self.ui.label(cx, ids!(home_dress_status)).set_text(
             cx,

@@ -439,39 +439,11 @@ impl App {
         }
         self.related_products = unique_candidates.into_iter().take(2).collect();
 
-        let show_badges = self.persistent_state.settings.show_stock_badges;
+        let is_product = matches!(&self.route, Some(routes::Route::Product(_)));
+        let related = self.related_products.clone();
         let cards = crate::app::screens::catalogue::related_product_card_paths();
         for (index, card) in cards.iter().enumerate() {
-            let product = self.related_products.get(index);
-            self.ui
-                .widget(cx, &card.card)
-                .set_visible(cx, product.is_some());
-            let Some(product) = product else {
-                continue;
-            };
-            self.ui.label(cx, &card.name).set_text(cx, &product.name);
-            let meta_text = if show_badges {
-                let stock = match product.stock {
-                    0 => "SOLD OUT".to_owned(),
-                    1..=3 => format!("ONLY {} LEFT", product.stock),
-                    _ => "IN STOCK".to_owned(),
-                };
-                format!("{}  ·  {stock}", product.category.name)
-            } else {
-                product.category.name.clone()
-            };
-            self.ui
-                .label(cx, &card.price)
-                .set_text(cx, &format!("{} {}", product.currency, product.price));
-            self.ui.label(cx, &card.meta).set_text(cx, &meta_text);
-            let image_url = product
-                .images
-                .iter()
-                .min_by_key(|image| image.position)
-                .map(|image| image.url.clone());
-            if let Some(image_url) = image_url {
-                self.queue_image(cx, &card.image, &image_url);
-            }
+            self.render_catalogue_card_slot(cx, card, related.get(index), is_product);
         }
         self.ui
             .view(cx, ids!(related_products_section))

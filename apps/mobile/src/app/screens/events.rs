@@ -293,6 +293,35 @@ impl MatchEvent for App {
             .and_then(|(index, _)| self.related_products.get(index))
             .map(|product| routes::Route::Product(product.slug.clone()));
 
+        let toggled_card_wishlist = super::catalogue::catalogue_card_paths()
+            .iter()
+            .enumerate()
+            .find(|(_, card)| {
+                !card.save.is_empty() && self.ui.button(cx, &card.save).clicked(actions)
+            })
+            .and_then(|(index, _)| self.catalogue_items.get(index).cloned())
+            .or_else(|| {
+                super::catalogue::home_dress_card_paths()
+                    .iter()
+                    .enumerate()
+                    .find(|(_, card)| {
+                        !card.save.is_empty() && self.ui.button(cx, &card.save).clicked(actions)
+                    })
+                    .and_then(|(index, _)| self.home_dress_items.get(index).cloned())
+            })
+            .or_else(|| {
+                super::catalogue::related_product_card_paths()
+                    .iter()
+                    .enumerate()
+                    .find(|(_, card)| {
+                        !card.save.is_empty() && self.ui.button(cx, &card.save).clicked(actions)
+                    })
+                    .and_then(|(index, _)| self.related_products.get(index).cloned())
+            });
+        if let Some(product) = toggled_card_wishlist {
+            self.toggle_product_wishlist(cx, &product);
+        }
+
         if self.ui.button(cx, ids!(search_button)).clicked(actions) {
             let next_open = !self.search_open;
             self.set_search_panel_open(cx, next_open);
@@ -474,25 +503,8 @@ impl MatchEvent for App {
             .button(cx, ids!(product_save_button))
             .clicked(actions)
         {
-            if let Some(product) = self.current_product.as_ref() {
-                let item = fsociety_store::WishlistItem {
-                    id: product.id.clone(),
-                    slug: product.slug.clone(),
-                    name: product.name.clone(),
-                    price: product.price.to_string(),
-                    currency: product.currency.clone(),
-                    image: product
-                        .images
-                        .iter()
-                        .min_by_key(|image| image.position)
-                        .map(|image| image.url.clone()),
-                    category_slug: product.category.slug.clone(),
-                    category_name: product.category.name.clone(),
-                };
-                self.persistent_state.wishlist.toggle(item);
-                self.persist_state();
-                self.render_wishlist(cx);
-                self.render_product(cx);
+            if let Some(product) = self.current_product.clone() {
+                self.toggle_product_wishlist(cx, &product);
             }
         }
         if self
@@ -869,6 +881,32 @@ impl App {
         self.set_search_panel_open(cx, false);
         if had_query {
             self.request_catalogue_page(cx, 1);
+        }
+    }
+
+    fn toggle_product_wishlist(&mut self, cx: &mut Cx, product: &fsociety_api::Product) {
+        let item = fsociety_store::WishlistItem {
+            id: product.id.clone(),
+            slug: product.slug.clone(),
+            name: product.name.clone(),
+            price: product.price.to_string(),
+            currency: product.currency.clone(),
+            image: product
+                .images
+                .iter()
+                .min_by_key(|image| image.position)
+                .map(|image| image.url.clone()),
+            category_slug: product.category.slug.clone(),
+            category_name: product.category.name.clone(),
+        };
+        self.persistent_state.wishlist.toggle(item);
+        self.persist_state();
+        self.render_wishlist(cx);
+        match &self.route {
+            Some(routes::Route::Home) => self.render_home_dress_products(cx),
+            Some(routes::Route::Shop) => self.render_catalogue_products(cx),
+            Some(routes::Route::Product(_)) => self.render_product(cx),
+            _ => {}
         }
     }
 }
