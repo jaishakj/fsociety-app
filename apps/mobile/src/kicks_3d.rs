@@ -3,7 +3,7 @@ use makepad_gltf::{decode_mesh_primitive, load_gltf_from_bytes, LoadedGltf};
 use makepad_widgets::image_cache::ImageBuffer;
 use makepad_widgets::makepad_platform::event::TouchState;
 use makepad_widgets::*;
-use std::f32::consts::{PI, TAU};
+use std::f32::consts::TAU;
 
 const MOUSE_POINTER_ID: u64 = u64::MAX;
 const ORBIT_SENSITIVITY: f32 = 0.0135;
