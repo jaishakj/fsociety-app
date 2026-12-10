@@ -8,6 +8,7 @@ script_mod! {
     use mod.widgets.ProductStage
     use mod.widgets.ProductThumbRing
     use mod.widgets.EditorialStage
+    use mod.widgets.VaultProgressBar
     use mod.widgets.LiveMascot
     use mod.widgets.KicksMascot3d
 
@@ -1970,8 +1971,8 @@ script_mod! {
                                     draw_bg.color: theme_glass_well
                                     draw_bg.border_color: theme_glass_border_soft
                                     draw_bg.border_radius: 8.0
-                                    BodyLabel{text: "EDITION" draw_text.color: theme_steel draw_text.text_style.font_size: 8.5}
-                                    product_spec_edition := BodyLabel{text: "STUDIO RUN" draw_text.color: theme_paper draw_text.text_style.font_size: 10.5}
+                                    MonoLabel{text: "EDITION" draw_text.color: theme_steel draw_text.text_style.font_size: 8.5}
+                                    product_spec_edition := MonoLabel{text: "STUDIO RUN" draw_text.color: theme_paper draw_text.text_style.font_size: 10}
                                 }
                                 GlassCardView{
                                     width: Fill
@@ -1982,8 +1983,8 @@ script_mod! {
                                     draw_bg.color: theme_glass_well
                                     draw_bg.border_color: theme_glass_border_soft
                                     draw_bg.border_radius: 8.0
-                                    BodyLabel{text: "STATUS" draw_text.color: theme_steel draw_text.text_style.font_size: 8.5}
-                                    product_spec_dispatch := BodyLabel{text: "LIVE STOCK" draw_text.color: theme_kicks_mint draw_text.text_style.font_size: 10.5}
+                                    MonoLabel{text: "STATUS" draw_text.color: theme_steel draw_text.text_style.font_size: 8.5}
+                                    product_spec_dispatch := MonoLabel{text: "LIVE STOCK" draw_text.color: theme_kicks_mint draw_text.text_style.font_size: 10}
                                 }
                                 GlassCardView{
                                     width: Fill
@@ -1994,8 +1995,8 @@ script_mod! {
                                     draw_bg.color: theme_glass_well
                                     draw_bg.border_color: theme_glass_border_soft
                                     draw_bg.border_radius: 8.0
-                                    BodyLabel{text: "VERIFY" draw_text.color: theme_steel draw_text.text_style.font_size: 8.5}
-                                    product_spec_verify := BodyLabel{text: "FSOCIETY AUTH" draw_text.color: theme_paper draw_text.text_style.font_size: 10.5}
+                                    MonoLabel{text: "VERIFY" draw_text.color: theme_steel draw_text.text_style.font_size: 8.5}
+                                    product_spec_verify := MonoLabel{text: "FSOCIETY AUTH" draw_text.color: theme_paper draw_text.text_style.font_size: 10}
                                 }
                             }
                             product_description_label := BodyLabel{
@@ -2077,8 +2078,8 @@ script_mod! {
                             padding: Inset{top: 24 bottom: 28 left: 18 right: 18}
                             draw_bg.color: theme_glass_surface
                             draw_bg.border_radius: 11.0
-                            BodyLabel{text: "BAG / CHECKOUT" draw_text.color: theme_signal draw_text.text_style.font_size: 11}
-                            bag_heading := BodyLabel{text: "Your bag is ready when you are." draw_text.color: theme_paper draw_text.text_style.font_size: 24}
+                            MonoLabel{text: "BAG / CHECKOUT" draw_text.color: theme_signal draw_text.text_style.font_size: 10.5}
+                            bag_heading := DisplayLabel{text: "Your bag is ready when you are." draw_text.color: theme_paper draw_text.text_style.font_size: 24}
                             bag_intro := BodyLabel{
                                 text: "Your bag uses current catalogue prices. Checkout and payment are not available in the app yet."
                                 draw_text.color: theme_steel
@@ -2100,7 +2101,7 @@ script_mod! {
                                     draw_bg.color: theme_glass_well
                                     draw_bg.border_color: theme_glass_border_soft
                                     draw_bg.border_radius: 10.0
-                                    bag_item_image_0 := Image{width: 62 height: 84 fit: ImageFit.Smallest downscale_to_drawn_size: true}
+                                    RoundedView{width: 66 height: 86 align: Align{x: 0.5 y: 0.5} padding: Inset{left: 3 right: 3 top: 3 bottom: 3} show_bg: true draw_bg.color: theme_image_surface draw_bg.border_radius: 7.0 bag_item_image_0 := Image{width: Fill height: Fill fit: ImageFit.Smallest downscale_to_drawn_size: true}}
                                     View{
                                         width: Fill
                                         height: Fit
@@ -2139,7 +2140,7 @@ script_mod! {
                                     draw_bg.color: theme_glass_well
                                     draw_bg.border_color: theme_glass_border_soft
                                     draw_bg.border_radius: 10.0
-                                    bag_item_image_1 := Image{width: 62 height: 84 fit: ImageFit.Smallest downscale_to_drawn_size: true}
+                                    RoundedView{width: 66 height: 86 align: Align{x: 0.5 y: 0.5} padding: Inset{left: 3 right: 3 top: 3 bottom: 3} show_bg: true draw_bg.color: theme_image_surface draw_bg.border_radius: 7.0 bag_item_image_1 := Image{width: Fill height: Fill fit: ImageFit.Smallest downscale_to_drawn_size: true}}
                                     View{
                                         width: Fill
                                         height: Fit
@@ -2178,7 +2179,7 @@ script_mod! {
                                     draw_bg.color: theme_glass_well
                                     draw_bg.border_color: theme_glass_border_soft
                                     draw_bg.border_radius: 10.0
-                                    bag_item_image_2 := Image{width: 62 height: 84 fit: ImageFit.Smallest downscale_to_drawn_size: true}
+                                    RoundedView{width: 66 height: 86 align: Align{x: 0.5 y: 0.5} padding: Inset{left: 3 right: 3 top: 3 bottom: 3} show_bg: true draw_bg.color: theme_image_surface draw_bg.border_radius: 7.0 bag_item_image_2 := Image{width: Fill height: Fill fit: ImageFit.Smallest downscale_to_drawn_size: true}}
                                     View{
                                         width: Fill
                                         height: Fit
@@ -2217,7 +2218,7 @@ script_mod! {
                                     draw_bg.color: theme_glass_well
                                     draw_bg.border_color: theme_glass_border_soft
                                     draw_bg.border_radius: 10.0
-                                    bag_item_image_3 := Image{width: 62 height: 84 fit: ImageFit.Smallest downscale_to_drawn_size: true}
+                                    RoundedView{width: 66 height: 86 align: Align{x: 0.5 y: 0.5} padding: Inset{left: 3 right: 3 top: 3 bottom: 3} show_bg: true draw_bg.color: theme_image_surface draw_bg.border_radius: 7.0 bag_item_image_3 := Image{width: Fill height: Fill fit: ImageFit.Smallest downscale_to_drawn_size: true}}
                                     View{
                                         width: Fill
                                         height: Fit
@@ -2256,7 +2257,7 @@ script_mod! {
                                     draw_bg.color: theme_glass_well
                                     draw_bg.border_color: theme_glass_border_soft
                                     draw_bg.border_radius: 10.0
-                                    bag_item_image_4 := Image{width: 62 height: 84 fit: ImageFit.Smallest downscale_to_drawn_size: true}
+                                    RoundedView{width: 66 height: 86 align: Align{x: 0.5 y: 0.5} padding: Inset{left: 3 right: 3 top: 3 bottom: 3} show_bg: true draw_bg.color: theme_image_surface draw_bg.border_radius: 7.0 bag_item_image_4 := Image{width: Fill height: Fill fit: ImageFit.Smallest downscale_to_drawn_size: true}}
                                     View{
                                         width: Fill
                                         height: Fit
@@ -2295,7 +2296,7 @@ script_mod! {
                                     draw_bg.color: theme_glass_well
                                     draw_bg.border_color: theme_glass_border_soft
                                     draw_bg.border_radius: 10.0
-                                    bag_item_image_5 := Image{width: 62 height: 84 fit: ImageFit.Smallest downscale_to_drawn_size: true}
+                                    RoundedView{width: 66 height: 86 align: Align{x: 0.5 y: 0.5} padding: Inset{left: 3 right: 3 top: 3 bottom: 3} show_bg: true draw_bg.color: theme_image_surface draw_bg.border_radius: 7.0 bag_item_image_5 := Image{width: Fill height: Fill fit: ImageFit.Smallest downscale_to_drawn_size: true}}
                                     View{
                                         width: Fill
                                         height: Fit
@@ -2334,7 +2335,7 @@ script_mod! {
                                     draw_bg.color: theme_glass_well
                                     draw_bg.border_color: theme_glass_border_soft
                                     draw_bg.border_radius: 10.0
-                                    bag_item_image_6 := Image{width: 62 height: 84 fit: ImageFit.Smallest downscale_to_drawn_size: true}
+                                    RoundedView{width: 66 height: 86 align: Align{x: 0.5 y: 0.5} padding: Inset{left: 3 right: 3 top: 3 bottom: 3} show_bg: true draw_bg.color: theme_image_surface draw_bg.border_radius: 7.0 bag_item_image_6 := Image{width: Fill height: Fill fit: ImageFit.Smallest downscale_to_drawn_size: true}}
                                     View{
                                         width: Fill
                                         height: Fit
@@ -2373,7 +2374,7 @@ script_mod! {
                                     draw_bg.color: theme_glass_well
                                     draw_bg.border_color: theme_glass_border_soft
                                     draw_bg.border_radius: 10.0
-                                    bag_item_image_7 := Image{width: 62 height: 84 fit: ImageFit.Smallest downscale_to_drawn_size: true}
+                                    RoundedView{width: 66 height: 86 align: Align{x: 0.5 y: 0.5} padding: Inset{left: 3 right: 3 top: 3 bottom: 3} show_bg: true draw_bg.color: theme_image_surface draw_bg.border_radius: 7.0 bag_item_image_7 := Image{width: Fill height: Fill fit: ImageFit.Smallest downscale_to_drawn_size: true}}
                                     View{
                                         width: Fill
                                         height: Fit
@@ -2403,8 +2404,9 @@ script_mod! {
                                     }
                                 }
                             }
+                            bag_readiness_bar := VaultProgressBar{height: 8}
                             bag_shipping_hint := BodyLabel{text: "" draw_text.color: theme_steel draw_text.text_style.font_size: 12}
-                            bag_subtotal_label := BodyLabel{text: "" draw_text.color: theme_signal_price draw_text.text_style.font_size: 20}
+                            bag_subtotal_label := DisplayLabel{text: "" draw_text.color: theme_signal_price draw_text.text_style.font_size: 20}
                             bag_status := BodyLabel{text: "" draw_text.color: theme_steel draw_text.text_style.font_size: 12}
                             View{
                                 width: Fill
@@ -2424,8 +2426,8 @@ script_mod! {
                             padding: Inset{top: 24 bottom: 28 left: 16 right: 16}
                             draw_bg.color: theme_glass_surface
                             draw_bg.border_radius: 11.0
-                            BodyLabel{text: "SAVED / WISHLIST" draw_text.color: theme_signal draw_text.text_style.font_size: 11}
-                            wishlist_heading := BodyLabel{text: "Your saved pieces." draw_text.color: theme_paper draw_text.text_style.font_size: 24}
+                            MonoLabel{text: "SAVED / WISHLIST" draw_text.color: theme_signal draw_text.text_style.font_size: 10.5}
+                            wishlist_heading := DisplayLabel{text: "Your saved pieces." draw_text.color: theme_paper draw_text.text_style.font_size: 24}
                             wishlist_intro := BodyLabel{
                                 text: "Tap Open on any saved piece to view sizes and details, or tap X to remove it."
                                 draw_text.color: theme_steel
@@ -2447,7 +2449,7 @@ script_mod! {
                                     draw_bg.color: theme_glass_well
                                     draw_bg.border_color: theme_glass_border_soft
                                     draw_bg.border_radius: 8.0
-                                    wishlist_item_image_0 := Image{width: 58 height: 76 fit: ImageFit.Smallest downscale_to_drawn_size: true}
+                                    RoundedView{width: 62 height: 80 align: Align{x: 0.5 y: 0.5} padding: Inset{left: 3 right: 3 top: 3 bottom: 3} show_bg: true draw_bg.color: theme_image_surface draw_bg.border_radius: 7.0 wishlist_item_image_0 := Image{width: Fill height: Fill fit: ImageFit.Smallest downscale_to_drawn_size: true}}
                                     wishlist_item_details_0 := BodyLabel{text: "" width: Fill draw_text.color: theme_paper draw_text.text_style.font_size: 12}
                                     wishlist_item_open_0 := GlassActionButton{text: "OPEN" width: 58 height: 34 padding: Inset{left: 8 right: 8} draw_bg.border_radius: 17.0 draw_text.text_style.font_size: 11.0}
                                     wishlist_item_remove_0 := CloseIconButton{}
@@ -2462,7 +2464,7 @@ script_mod! {
                                     draw_bg.color: theme_glass_well
                                     draw_bg.border_color: theme_glass_border_soft
                                     draw_bg.border_radius: 8.0
-                                    wishlist_item_image_1 := Image{width: 58 height: 76 fit: ImageFit.Smallest downscale_to_drawn_size: true}
+                                    RoundedView{width: 62 height: 80 align: Align{x: 0.5 y: 0.5} padding: Inset{left: 3 right: 3 top: 3 bottom: 3} show_bg: true draw_bg.color: theme_image_surface draw_bg.border_radius: 7.0 wishlist_item_image_1 := Image{width: Fill height: Fill fit: ImageFit.Smallest downscale_to_drawn_size: true}}
                                     wishlist_item_details_1 := BodyLabel{text: "" width: Fill draw_text.color: theme_paper draw_text.text_style.font_size: 12}
                                     wishlist_item_open_1 := GlassActionButton{text: "OPEN" width: 58 height: 34 padding: Inset{left: 8 right: 8} draw_bg.border_radius: 17.0 draw_text.text_style.font_size: 11.0}
                                     wishlist_item_remove_1 := CloseIconButton{}
@@ -2477,7 +2479,7 @@ script_mod! {
                                     draw_bg.color: theme_glass_well
                                     draw_bg.border_color: theme_glass_border_soft
                                     draw_bg.border_radius: 8.0
-                                    wishlist_item_image_2 := Image{width: 58 height: 76 fit: ImageFit.Smallest downscale_to_drawn_size: true}
+                                    RoundedView{width: 62 height: 80 align: Align{x: 0.5 y: 0.5} padding: Inset{left: 3 right: 3 top: 3 bottom: 3} show_bg: true draw_bg.color: theme_image_surface draw_bg.border_radius: 7.0 wishlist_item_image_2 := Image{width: Fill height: Fill fit: ImageFit.Smallest downscale_to_drawn_size: true}}
                                     wishlist_item_details_2 := BodyLabel{text: "" width: Fill draw_text.color: theme_paper draw_text.text_style.font_size: 12}
                                     wishlist_item_open_2 := GlassActionButton{text: "OPEN" width: 58 height: 34 padding: Inset{left: 8 right: 8} draw_bg.border_radius: 17.0 draw_text.text_style.font_size: 11.0}
                                     wishlist_item_remove_2 := CloseIconButton{}
@@ -2492,7 +2494,7 @@ script_mod! {
                                     draw_bg.color: theme_glass_well
                                     draw_bg.border_color: theme_glass_border_soft
                                     draw_bg.border_radius: 8.0
-                                    wishlist_item_image_3 := Image{width: 58 height: 76 fit: ImageFit.Smallest downscale_to_drawn_size: true}
+                                    RoundedView{width: 62 height: 80 align: Align{x: 0.5 y: 0.5} padding: Inset{left: 3 right: 3 top: 3 bottom: 3} show_bg: true draw_bg.color: theme_image_surface draw_bg.border_radius: 7.0 wishlist_item_image_3 := Image{width: Fill height: Fill fit: ImageFit.Smallest downscale_to_drawn_size: true}}
                                     wishlist_item_details_3 := BodyLabel{text: "" width: Fill draw_text.color: theme_paper draw_text.text_style.font_size: 12}
                                     wishlist_item_open_3 := GlassActionButton{text: "OPEN" width: 58 height: 34 padding: Inset{left: 8 right: 8} draw_bg.border_radius: 17.0 draw_text.text_style.font_size: 11.0}
                                     wishlist_item_remove_3 := CloseIconButton{}
@@ -2507,7 +2509,7 @@ script_mod! {
                                     draw_bg.color: theme_glass_well
                                     draw_bg.border_color: theme_glass_border_soft
                                     draw_bg.border_radius: 8.0
-                                    wishlist_item_image_4 := Image{width: 58 height: 76 fit: ImageFit.Smallest downscale_to_drawn_size: true}
+                                    RoundedView{width: 62 height: 80 align: Align{x: 0.5 y: 0.5} padding: Inset{left: 3 right: 3 top: 3 bottom: 3} show_bg: true draw_bg.color: theme_image_surface draw_bg.border_radius: 7.0 wishlist_item_image_4 := Image{width: Fill height: Fill fit: ImageFit.Smallest downscale_to_drawn_size: true}}
                                     wishlist_item_details_4 := BodyLabel{text: "" width: Fill draw_text.color: theme_paper draw_text.text_style.font_size: 12}
                                     wishlist_item_open_4 := GlassActionButton{text: "OPEN" width: 58 height: 34 padding: Inset{left: 8 right: 8} draw_bg.border_radius: 17.0 draw_text.text_style.font_size: 11.0}
                                     wishlist_item_remove_4 := CloseIconButton{}
@@ -2522,7 +2524,7 @@ script_mod! {
                                     draw_bg.color: theme_glass_well
                                     draw_bg.border_color: theme_glass_border_soft
                                     draw_bg.border_radius: 8.0
-                                    wishlist_item_image_5 := Image{width: 58 height: 76 fit: ImageFit.Smallest downscale_to_drawn_size: true}
+                                    RoundedView{width: 62 height: 80 align: Align{x: 0.5 y: 0.5} padding: Inset{left: 3 right: 3 top: 3 bottom: 3} show_bg: true draw_bg.color: theme_image_surface draw_bg.border_radius: 7.0 wishlist_item_image_5 := Image{width: Fill height: Fill fit: ImageFit.Smallest downscale_to_drawn_size: true}}
                                     wishlist_item_details_5 := BodyLabel{text: "" width: Fill draw_text.color: theme_paper draw_text.text_style.font_size: 12}
                                     wishlist_item_open_5 := GlassActionButton{text: "OPEN" width: 58 height: 34 padding: Inset{left: 8 right: 8} draw_bg.border_radius: 17.0 draw_text.text_style.font_size: 11.0}
                                     wishlist_item_remove_5 := CloseIconButton{}
@@ -2537,7 +2539,7 @@ script_mod! {
                                     draw_bg.color: theme_glass_well
                                     draw_bg.border_color: theme_glass_border_soft
                                     draw_bg.border_radius: 8.0
-                                    wishlist_item_image_6 := Image{width: 58 height: 76 fit: ImageFit.Smallest downscale_to_drawn_size: true}
+                                    RoundedView{width: 62 height: 80 align: Align{x: 0.5 y: 0.5} padding: Inset{left: 3 right: 3 top: 3 bottom: 3} show_bg: true draw_bg.color: theme_image_surface draw_bg.border_radius: 7.0 wishlist_item_image_6 := Image{width: Fill height: Fill fit: ImageFit.Smallest downscale_to_drawn_size: true}}
                                     wishlist_item_details_6 := BodyLabel{text: "" width: Fill draw_text.color: theme_paper draw_text.text_style.font_size: 12}
                                     wishlist_item_open_6 := GlassActionButton{text: "OPEN" width: 58 height: 34 padding: Inset{left: 8 right: 8} draw_bg.border_radius: 17.0 draw_text.text_style.font_size: 11.0}
                                     wishlist_item_remove_6 := CloseIconButton{}
@@ -2552,7 +2554,7 @@ script_mod! {
                                     draw_bg.color: theme_glass_well
                                     draw_bg.border_color: theme_glass_border_soft
                                     draw_bg.border_radius: 8.0
-                                    wishlist_item_image_7 := Image{width: 58 height: 76 fit: ImageFit.Smallest downscale_to_drawn_size: true}
+                                    RoundedView{width: 62 height: 80 align: Align{x: 0.5 y: 0.5} padding: Inset{left: 3 right: 3 top: 3 bottom: 3} show_bg: true draw_bg.color: theme_image_surface draw_bg.border_radius: 7.0 wishlist_item_image_7 := Image{width: Fill height: Fill fit: ImageFit.Smallest downscale_to_drawn_size: true}}
                                     wishlist_item_details_7 := BodyLabel{text: "" width: Fill draw_text.color: theme_paper draw_text.text_style.font_size: 12}
                                     wishlist_item_open_7 := GlassActionButton{text: "OPEN" width: 58 height: 34 padding: Inset{left: 8 right: 8} draw_bg.border_radius: 17.0 draw_text.text_style.font_size: 11.0}
                                     wishlist_item_remove_7 := CloseIconButton{}
@@ -2567,7 +2569,7 @@ script_mod! {
                                     draw_bg.color: theme_glass_well
                                     draw_bg.border_color: theme_glass_border_soft
                                     draw_bg.border_radius: 8.0
-                                    wishlist_item_image_8 := Image{width: 58 height: 76 fit: ImageFit.Smallest downscale_to_drawn_size: true}
+                                    RoundedView{width: 62 height: 80 align: Align{x: 0.5 y: 0.5} padding: Inset{left: 3 right: 3 top: 3 bottom: 3} show_bg: true draw_bg.color: theme_image_surface draw_bg.border_radius: 7.0 wishlist_item_image_8 := Image{width: Fill height: Fill fit: ImageFit.Smallest downscale_to_drawn_size: true}}
                                     wishlist_item_details_8 := BodyLabel{text: "" width: Fill draw_text.color: theme_paper draw_text.text_style.font_size: 12}
                                     wishlist_item_open_8 := GlassActionButton{text: "OPEN" width: 58 height: 34 padding: Inset{left: 8 right: 8} draw_bg.border_radius: 17.0 draw_text.text_style.font_size: 11.0}
                                     wishlist_item_remove_8 := CloseIconButton{}
@@ -2582,7 +2584,7 @@ script_mod! {
                                     draw_bg.color: theme_glass_well
                                     draw_bg.border_color: theme_glass_border_soft
                                     draw_bg.border_radius: 8.0
-                                    wishlist_item_image_9 := Image{width: 58 height: 76 fit: ImageFit.Smallest downscale_to_drawn_size: true}
+                                    RoundedView{width: 62 height: 80 align: Align{x: 0.5 y: 0.5} padding: Inset{left: 3 right: 3 top: 3 bottom: 3} show_bg: true draw_bg.color: theme_image_surface draw_bg.border_radius: 7.0 wishlist_item_image_9 := Image{width: Fill height: Fill fit: ImageFit.Smallest downscale_to_drawn_size: true}}
                                     wishlist_item_details_9 := BodyLabel{text: "" width: Fill draw_text.color: theme_paper draw_text.text_style.font_size: 12}
                                     wishlist_item_open_9 := GlassActionButton{text: "OPEN" width: 58 height: 34 padding: Inset{left: 8 right: 8} draw_bg.border_radius: 17.0 draw_text.text_style.font_size: 11.0}
                                     wishlist_item_remove_9 := CloseIconButton{}
@@ -2597,7 +2599,7 @@ script_mod! {
                                     draw_bg.color: theme_glass_well
                                     draw_bg.border_color: theme_glass_border_soft
                                     draw_bg.border_radius: 8.0
-                                    wishlist_item_image_10 := Image{width: 58 height: 76 fit: ImageFit.Smallest downscale_to_drawn_size: true}
+                                    RoundedView{width: 62 height: 80 align: Align{x: 0.5 y: 0.5} padding: Inset{left: 3 right: 3 top: 3 bottom: 3} show_bg: true draw_bg.color: theme_image_surface draw_bg.border_radius: 7.0 wishlist_item_image_10 := Image{width: Fill height: Fill fit: ImageFit.Smallest downscale_to_drawn_size: true}}
                                     wishlist_item_details_10 := BodyLabel{text: "" width: Fill draw_text.color: theme_paper draw_text.text_style.font_size: 12}
                                     wishlist_item_open_10 := GlassActionButton{text: "OPEN" width: 58 height: 34 padding: Inset{left: 8 right: 8} draw_bg.border_radius: 17.0 draw_text.text_style.font_size: 11.0}
                                     wishlist_item_remove_10 := CloseIconButton{}
@@ -2612,7 +2614,7 @@ script_mod! {
                                     draw_bg.color: theme_glass_well
                                     draw_bg.border_color: theme_glass_border_soft
                                     draw_bg.border_radius: 8.0
-                                    wishlist_item_image_11 := Image{width: 58 height: 76 fit: ImageFit.Smallest downscale_to_drawn_size: true}
+                                    RoundedView{width: 62 height: 80 align: Align{x: 0.5 y: 0.5} padding: Inset{left: 3 right: 3 top: 3 bottom: 3} show_bg: true draw_bg.color: theme_image_surface draw_bg.border_radius: 7.0 wishlist_item_image_11 := Image{width: Fill height: Fill fit: ImageFit.Smallest downscale_to_drawn_size: true}}
                                     wishlist_item_details_11 := BodyLabel{text: "" width: Fill draw_text.color: theme_paper draw_text.text_style.font_size: 12}
                                     wishlist_item_open_11 := GlassActionButton{text: "OPEN" width: 58 height: 34 padding: Inset{left: 8 right: 8} draw_bg.border_radius: 17.0 draw_text.text_style.font_size: 11.0}
                                     wishlist_item_remove_11 := CloseIconButton{}
@@ -2631,8 +2633,8 @@ script_mod! {
                             padding: Inset{top: 24 bottom: 28 left: 18 right: 18}
                             draw_bg.color: theme_glass_surface
                             draw_bg.border_radius: 11.0
-                            BodyLabel{text: "PAYMENT / SECURE CHECKOUT" draw_text.color: theme_signal draw_text.text_style.font_size: 11}
-                            payment_heading := BodyLabel{
+                            MonoLabel{text: "PAYMENT / SECURE CHECKOUT" draw_text.color: theme_signal draw_text.text_style.font_size: 10.5}
+                            payment_heading := DisplayLabel{
                                 text: "Payment isn't ready yet."
                                 width: Fill
                                 draw_text.color: theme_paper
@@ -2653,8 +2655,8 @@ script_mod! {
                                 draw_bg.color: theme_glass_well
                                 draw_bg.border_color: theme_glass_border_soft
                                 draw_bg.border_radius: 8.0
-                                BodyLabel{text: "SAVED BAG SUBTOTAL · NOT A PAYMENT TOTAL" width: Fill draw_text.color: theme_steel draw_text.text_style.font_size: 10}
-                                payment_subtotal := BodyLabel{text: "" width: Fill draw_text.color: theme_signal_price draw_text.text_style.font_size: 24}
+                                MonoLabel{text: "SAVED BAG SUBTOTAL · NOT A PAYMENT TOTAL" width: Fill draw_text.color: theme_steel draw_text.text_style.font_size: 9.5}
+                                payment_subtotal := DisplayLabel{text: "" width: Fill draw_text.color: theme_signal_price draw_text.text_style.font_size: 24}
                                 payment_item_count := BodyLabel{text: "" width: Fill draw_text.color: theme_steel draw_text.text_style.font_size: 12}
                             }
                             BodyLabel{
@@ -2686,8 +2688,8 @@ script_mod! {
                                     height: Fit
                                     flow: Down
                                     spacing: 4
-                                    BodyLabel{text: "ACCOUNT / YOUR SPACE" draw_text.color: theme_signal draw_text.text_style.font_size: 11}
-                                    BodyLabel{text: "Your FSOCIETY." draw_text.color: theme_paper draw_text.text_style.font_size: 28}
+                                    MonoLabel{text: "ACCOUNT / YOUR SPACE" draw_text.color: theme_signal draw_text.text_style.font_size: 10.5}
+                                    DisplayLabel{text: "Your FSOCIETY." draw_text.color: theme_paper draw_text.text_style.font_size: 28}
                                 }
                                 account_settings_button := GlassActionButton{
                                     width: Fit
@@ -2725,9 +2727,10 @@ script_mod! {
                                 draw_bg.color: theme_glass_well
                                 draw_bg.border_color: theme_glass_border_soft
                                 draw_bg.border_radius: 8.0
-                                BodyLabel{text: "COLLECTOR MILESTONES" draw_text.color: theme_signal draw_text.text_style.font_size: 10}
-                                account_milestone_title := BodyLabel{text: "First Look Tier · 0 pts" width: Fill draw_text.color: theme_paper draw_text.text_style.font_size: 16}
+                                MonoLabel{text: "COLLECTOR MILESTONES" draw_text.color: theme_signal draw_text.text_style.font_size: 10}
+                                account_milestone_title := DisplayLabel{text: "First Look Tier · 0 pts" width: Fill draw_text.color: theme_paper draw_text.text_style.font_size: 16}
                                 account_milestone_detail := BodyLabel{text: "0 explored · 0 saved · 0 in bag" width: Fill draw_text.color: theme_steel draw_text.text_style.font_size: 12}
+                                account_milestone_progress := VaultProgressBar{height: 8 volt_mode: 1.0}
                             }
                             BodyLabel{text: "Sign in to keep your profile close on every device." draw_text.color: theme_steel draw_text.text_style.font_size: 14}
                             account_auth_panel := View{
@@ -2795,8 +2798,8 @@ script_mod! {
                             padding: Inset{top: 24 bottom: 28 left: 16 right: 16}
                             draw_bg.color: theme_glass_surface
                             draw_bg.border_radius: 11.0
-                            BodyLabel{text: "SYSTEM / PREFERENCES" draw_text.color: theme_signal draw_text.text_style.font_size: 11}
-                            BodyLabel{text: "Settings" draw_text.color: theme_paper draw_text.text_style.font_size: 28}
+                            MonoLabel{text: "SYSTEM / PREFERENCES" draw_text.color: theme_signal draw_text.text_style.font_size: 10.5}
+                            DisplayLabel{text: "Settings" draw_text.color: theme_paper draw_text.text_style.font_size: 28}
                             BodyLabel{
                                 text: "Customize shopping defaults, motion, mascots, glass style, storage cache, and legal details."
                                 draw_text.color: theme_steel
@@ -2898,8 +2901,8 @@ script_mod! {
                             padding: Inset{top: 24 bottom: 28 left: 18 right: 18}
                             draw_bg.color: theme_glass_surface
                             draw_bg.border_radius: 11.0
-                            legal_eyebrow := BodyLabel{text: "LEGAL / POLICY" draw_text.color: theme_signal draw_text.text_style.font_size: 11}
-                            legal_heading := BodyLabel{text: "Privacy Policy" draw_text.color: theme_paper draw_text.text_style.font_size: 26}
+                            legal_eyebrow := MonoLabel{text: "LEGAL / POLICY" draw_text.color: theme_signal draw_text.text_style.font_size: 10.5}
+                            legal_heading := DisplayLabel{text: "Privacy Policy" draw_text.color: theme_paper draw_text.text_style.font_size: 26}
                             legal_body := BodyLabel{text: "" draw_text.color: theme_steel draw_text.text_style.font_size: 13}
                             legal_back_button := GlassActionButton{text: "BACK TO SETTINGS" width: Fill height: 48 draw_bg.border_radius: 24.0}
                         }

@@ -365,6 +365,54 @@ script_mod! {
         width: Fill
         height: Fill
     }
+
+    set_type_default() do #(DrawVaultProgressBar::script_shader(vm)){
+        ..mod.draw.DrawQuad
+        time: 0.0
+        progress: 0.0
+        motion_scale: 1.0
+        volt_mode: 0.0
+        signal_color: vec4(1.0, 0.18, 0.26, 1.0)
+        amber_color: vec4(0.96, 0.56, 0.24, 1.0)
+        volt_color: vec4(0.72, 1.0, 0.10, 1.0)
+        mint_color: vec4(0.17, 0.90, 0.66, 1.0)
+        track_color: vec4(0.08, 0.09, 0.12, 1.0)
+
+        pixel: fn() {
+            let sdf = Sdf2d.viewport(self.pos * self.rect_size)
+            let w = max(self.rect_size.x, 1.0)
+            let h = max(self.rect_size.y, 1.0)
+            let r = min(h * 0.5, 4.0)
+            sdf.box_all(0.5, 0.5, max(w - 1.0, 1.0), max(h - 1.0, 1.0), r, r, r, r)
+
+            let uv = self.pos
+            let p = clamp(self.progress, 0.0, 1.0)
+            let fill_mask = 1.0 - smoothstep(max(p - 0.015, 0.0), min(p + 0.015, 1.0), uv.x)
+            let has_fill = smoothstep(0.0, 0.02, p)
+
+            let start_c = mix(self.signal_color.xyz, self.volt_color.xyz, self.volt_mode)
+            let end_c = mix(self.amber_color.xyz, self.mint_color.xyz, self.volt_mode)
+            let grad_c = mix(start_c, end_c, clamp(uv.x / max(p, 0.05), 0.0, 1.0))
+
+            let shimmer_x = fract(self.time * 0.42 * self.motion_scale) * 1.4 - 0.2
+            let shimmer = (1.0 - smoothstep(0.0, 0.14, abs(uv.x - shimmer_x))) * 0.32 * self.motion_scale
+            let tip_glow = (1.0 - smoothstep(0.0, 0.055, abs(uv.x - p))) * 0.52 * has_fill
+
+            let fill_col = grad_c + vec3(shimmer, shimmer, shimmer) + end_c * tip_glow
+            let bar_col = mix(self.track_color.xyz, fill_col, fill_mask * has_fill)
+            let final_col = clamp(bar_col, vec3(0.0, 0.0, 0.0), vec3(1.0, 1.0, 1.0))
+            sdf.fill_keep(vec4(final_col, 0.96))
+            sdf.stroke(vec4(mix(vec3(0.28, 0.30, 0.36), end_c, has_fill * 0.45), 0.42), 0.8)
+            return sdf.result
+        }
+    }
+
+    mod.widgets.VaultProgressBarBase = #(VaultProgressBarWidget::register_widget(vm))
+    mod.widgets.VaultProgressBar = set_type_default() do mod.widgets.VaultProgressBarBase{
+        width: Fill
+        height: 8
+        volt_mode: 0.0
+    }
 }
 
 #[derive(Script, ScriptHook)]
@@ -1055,6 +1103,134 @@ impl Widget for EditorialStageWidget {
     }
 }
 
+#[derive(Script, ScriptHook)]
+#[repr(C)]
+pub struct DrawVaultProgressBar {
+    #[deref]
+    draw_super: DrawQuad,
+    #[live]
+    time: f32,
+    #[live]
+    progress: f32,
+    #[live]
+    motion_scale: f32,
+    #[live]
+    volt_mode: f32,
+    #[live]
+    signal_color: Vec4f,
+    #[live]
+    amber_color: Vec4f,
+    #[live]
+    volt_color: Vec4f,
+    #[live]
+    mint_color: Vec4f,
+    #[live]
+    track_color: Vec4f,
+}
+
+#[derive(Script, ScriptHook, Widget)]
+pub struct VaultProgressBarWidget {
+    #[uid]
+    uid: WidgetUid,
+    #[walk]
+    walk: Walk,
+    #[layout]
+    layout: Layout,
+    #[live(0.0)]
+    volt_mode: f32,
+    #[redraw]
+    #[live]
+    draw_bg: DrawVaultProgressBar,
+    #[rust]
+    next_frame: NextFrame,
+    #[rust]
+    area: Area,
+    #[rust]
+    active: bool,
+    #[rust]
+    reduced_motion: bool,
+    #[rust]
+    progress: f32,
+    #[rust]
+    target_progress: f32,
+    #[rust]
+    last_time: Option<f64>,
+}
+
+impl VaultProgressBarWidget {
+    fn sync_uniforms(&mut self) {
+        self.draw_bg.motion_scale = if self.reduced_motion { 0.0 } else { 1.0 };
+        self.draw_bg.progress = self.progress;
+        self.draw_bg.volt_mode = self.volt_mode;
+    }
+
+    pub fn set_progress(&mut self, cx: &mut Cx, progress: f32, active: bool, reduced_motion: bool) {
+        self.reduced_motion = reduced_motion;
+        self.target_progress = clamp_progress(progress);
+        if reduced_motion {
+            self.progress = self.target_progress;
+        }
+        let changed = self.active != active || (self.progress - self.target_progress).abs() > 0.002;
+        self.active = active;
+        if !active {
+            self.last_time = None;
+            self.next_frame = NextFrame::default();
+        } else if !reduced_motion && self.next_frame.0 == 0 {
+            self.next_frame = cx.new_next_frame();
+        }
+        self.sync_uniforms();
+        if changed || reduced_motion {
+            self.area.redraw(cx);
+        }
+    }
+}
+
+impl Widget for VaultProgressBarWidget {
+    fn handle_event(&mut self, cx: &mut Cx, event: &Event, _scope: &mut Scope) {
+        if let Some(next) = self.next_frame.is_event(event) {
+            let visible = self.area.is_valid(cx) && {
+                let rect = self.area.clipped_rect(cx);
+                rect.size.x > 4.0 && rect.size.y > 2.0
+            };
+            if self.active && visible && !self.reduced_motion {
+                let dt = self
+                    .last_time
+                    .map(|prev| (next.time - prev).clamp(0.0, 0.05) as f32)
+                    .unwrap_or(1.0 / 60.0);
+                self.last_time = Some(next.time);
+                let lerp_k = (dt * 8.0).clamp(0.0, 1.0);
+                self.progress += (self.target_progress - self.progress) * lerp_k;
+                self.draw_bg.time = next.time as f32;
+                self.sync_uniforms();
+                self.area.redraw(cx);
+                self.next_frame = cx.new_next_frame();
+            } else {
+                self.last_time = None;
+                self.next_frame = NextFrame::default();
+            }
+        }
+        if self.active
+            && !self.reduced_motion
+            && matches!(event, Event::Scroll(_))
+            && self.next_frame.0 == 0
+        {
+            self.next_frame = cx.new_next_frame();
+        }
+    }
+
+    fn draw_walk(&mut self, cx: &mut Cx2d, _scope: &mut Scope, walk: Walk) -> DrawStep {
+        cx.begin_turtle(walk, self.layout);
+        let rect = cx.turtle().rect();
+        self.sync_uniforms();
+        self.draw_bg.draw_abs(cx, rect);
+        cx.end_turtle_with_area(&mut self.area);
+        if self.active && !self.reduced_motion && self.next_frame.0 == 0 {
+            self.next_frame = cx.new_next_frame();
+        }
+        DrawStep::done()
+    }
+}
+
 pub(crate) fn set_kicks_stage_active(
     cx: &mut Cx,
     widget: &WidgetRef,
@@ -1144,13 +1320,29 @@ pub(crate) fn trigger_editorial_stage_pulse(cx: &mut Cx, widget: &WidgetRef) {
     }
 }
 
+pub(crate) fn set_vault_progress(
+    cx: &mut Cx,
+    widget: &WidgetRef,
+    progress: f32,
+    active: bool,
+    reduced_motion: bool,
+) {
+    if let Some(mut bar) = widget.borrow_mut::<VaultProgressBarWidget>() {
+        bar.set_progress(cx, progress, active, reduced_motion);
+    }
+}
+
+pub(crate) fn clamp_progress(progress: f32) -> f32 {
+    progress.clamp(0.0, 1.0)
+}
+
 pub(crate) fn decay_pulse(pulse: f32, dt: f32) -> f32 {
     (pulse - dt.max(0.0) * 1.8).clamp(0.0, 1.0)
 }
 
 #[cfg(test)]
 mod tests {
-    use super::decay_pulse;
+    use super::{clamp_progress, decay_pulse};
     use fsociety_fx::TouchTilt;
 
     #[test]
@@ -1165,5 +1357,12 @@ mod tests {
         let tilt = TouchTilt::from_normalized_touch(2.0, -2.0);
         assert!((tilt.rotate_y_degrees / 6.0 - 1.0).abs() < 1e-6);
         assert!((tilt.rotate_x_degrees / 6.0 - 1.0).abs() < 1e-6);
+    }
+
+    #[test]
+    fn vault_progress_clamps_to_unit_interval() {
+        assert_eq!(clamp_progress(-0.4), 0.0);
+        assert_eq!(clamp_progress(0.65), 0.65);
+        assert_eq!(clamp_progress(1.8), 1.0);
     }
 }

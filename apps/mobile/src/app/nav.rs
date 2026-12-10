@@ -375,6 +375,20 @@ impl App {
             matches!(&route, routes::Route::Shoes),
             reduced_motion,
         );
+        if !matches!(&route, routes::Route::Checkout) {
+            let bag_bar = self.ui.widget(cx, ids!(bag_readiness_bar));
+            crate::kicks_fx::set_vault_progress(cx, &bag_bar, 0.0, false, reduced_motion);
+        }
+        if !matches!(
+            &route,
+            routes::Route::Account
+                | routes::Route::SignIn
+                | routes::Route::SignUp
+                | routes::Route::AccountSetup
+        ) {
+            let milestone_bar = self.ui.widget(cx, ids!(account_milestone_progress));
+            crate::kicks_fx::set_vault_progress(cx, &milestone_bar, 0.0, false, reduced_motion);
+        }
         if !matches!(&route, routes::Route::Product(_)) {
             let product_stage = self.ui.widget(cx, ids!(product_stage_bg));
             crate::kicks_fx::set_product_stage_state(
@@ -388,6 +402,7 @@ impl App {
             );
         }
         self.route = Some(route.clone());
+        self.render_account_milestones(cx);
         let active_tab = self.navigation.active_tab();
         let active_color = theme_vec4(fsociety_theme::GLASS_EDGE_LIGHT);
         let kicks_active_color = theme_vec4(fsociety_theme::KICKS_VOLT);
@@ -667,6 +682,30 @@ impl App {
         self.ui
             .label(cx, ids!(account_milestone_detail))
             .set_text(cx, &detail);
+        let progress = if tier == "Archivist" {
+            1.0
+        } else if next_target > 0 {
+            (score as f32 / next_target as f32).clamp(0.0, 1.0)
+        } else {
+            0.0
+        };
+        let on_account = matches!(
+            &self.route,
+            Some(
+                routes::Route::Account
+                    | routes::Route::SignIn
+                    | routes::Route::SignUp
+                    | routes::Route::AccountSetup
+            )
+        );
+        let bar = self.ui.widget(cx, ids!(account_milestone_progress));
+        crate::kicks_fx::set_vault_progress(
+            cx,
+            &bar,
+            progress,
+            on_account,
+            self.persistent_state.settings.reduced_motion,
+        );
     }
 
     pub(in crate::app) fn find_cached_product(

@@ -43,6 +43,7 @@ def main() -> int:
             "ProductStage",
             "ProductThumbRing",
             "EditorialStage",
+            "VaultProgressBar",
             "LiveMascot",
             "KicksMascot3d",
         )
