@@ -696,11 +696,15 @@ impl MatchEvent for App {
         if self.ui.button(cx, ids!(boop_button)).clicked(actions) {
             let mascot = self.ui.widget(cx, ids!(hero_mascot_image));
             if let Some((count, dizzy)) = crate::mascot::trigger_boop(cx, &mascot) {
+                let stage = self.ui.widget(cx, ids!(home_editorial_stage));
+                crate::kicks_fx::trigger_editorial_stage_pulse(cx, &stage);
                 self.update_hero_mascot_status(cx, count, dizzy);
             }
         } else if let Some((count, dizzy)) =
             crate::mascot::booped_action(&self.ui.widget(cx, ids!(hero_mascot_image)), actions)
         {
+            let stage = self.ui.widget(cx, ids!(home_editorial_stage));
+            crate::kicks_fx::trigger_editorial_stage_pulse(cx, &stage);
             self.update_hero_mascot_status(cx, count, dizzy);
         }
 
@@ -711,11 +715,15 @@ impl MatchEvent for App {
         {
             let mascot = self.ui.widget(cx, ids!(reality_mascot_image));
             if let Some((count, dizzy)) = crate::mascot::trigger_boop(cx, &mascot) {
+                let stage = self.ui.widget(cx, ids!(reality_editorial_stage));
+                crate::kicks_fx::trigger_editorial_stage_pulse(cx, &stage);
                 self.update_reality_mascot_status(cx, count, dizzy);
             }
         } else if let Some((count, dizzy)) =
             crate::mascot::booped_action(&self.ui.widget(cx, ids!(reality_mascot_image)), actions)
         {
+            let stage = self.ui.widget(cx, ids!(reality_editorial_stage));
+            crate::kicks_fx::trigger_editorial_stage_pulse(cx, &stage);
             self.update_reality_mascot_status(cx, count, dizzy);
         }
 

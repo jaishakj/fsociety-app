@@ -7,6 +7,7 @@ script_mod! {
     use mod.widgets.KicksSpotlight
     use mod.widgets.ProductStage
     use mod.widgets.ProductThumbRing
+    use mod.widgets.EditorialStage
     use mod.widgets.LiveMascot
     use mod.widgets.KicksMascot3d
 
@@ -295,8 +296,33 @@ script_mod! {
         padding: Inset{left: 7 right: 7 top: 7 bottom: 8}
         draw_bg +: {
             color: theme_card_surface
-            border_size: 0.0
-            border_radius: 8.0
+            border_color: theme_glass_border_soft
+            border_size: 0.75
+            border_radius: 10.0
+            pixel: fn() {
+                let sdf = Sdf2d.viewport(self.pos * self.rect_size)
+                let inset = self.border_size
+                let max_r = min(self.rect_size.x - inset * 2.0, self.rect_size.y - inset * 2.0) * 0.5
+                let r = min(self.border_radius, max(max_r, 1.0))
+                sdf.box_all(
+                    inset
+                    inset
+                    max(self.rect_size.x - inset * 2.0, 1.0)
+                    max(self.rect_size.y - inset * 2.0, 1.0)
+                    r
+                    r
+                    r
+                    r
+                )
+                let uv = self.pos
+                let top_dome = (1.0 - smoothstep(0.0, 0.36, uv.y)) * 0.045
+                var col = self.color.rgb + vec3(top_dome, top_dome, top_dome + 0.006)
+                let clamped = clamp(col, vec3(0.0, 0.0, 0.0), vec3(1.0, 1.0, 1.0))
+                sdf.fill_keep(vec4(clamped, self.color.a))
+                let rim = mix(vec3(1.0, 0.24, 0.34), self.border_color.rgb, clamp(uv.y * 1.4, 0.0, 1.0))
+                sdf.stroke(vec4(rim, self.border_color.a * 1.15), self.border_size)
+                return sdf.result
+            }
         }
         RoundedView{
             width: Fill
@@ -825,46 +851,70 @@ script_mod! {
                                 draw_text.color: theme_steel
                                 draw_text.text_style.font_size: 15
                             }
-                        home_mascot_screen := GlassCardView{
+                        home_mascot_screen := View{
                             width: Fill
                             height: Fit
                             new_batch: true
                             flow: Down
                             spacing: 10
-                            padding: Inset{top: 18 bottom: 18 left: 16 right: 16}
-                            draw_bg.color: theme_glass_surface
-                            draw_bg.border_radius: 11.0
-                            BodyLabel{
-                                text: "MEET THE FSOCIETY MASCOT"
-                                draw_text.color: theme_signal
-                                draw_text.text_style.font_size: 10
-                            }
                             View{
                                 width: Fill
-                                height: 280
-                                align: Align{x: 0.5 y: 0.5}
-                                hero_mascot_image := LiveMascot{
-                                    width: 280
-                                    height: 280
-                                    directions_src: crate_resource("self:resources/hope-directions.webp")
-                                    reactions_src: crate_resource("self:resources/hope-reactions.webp")
-                                    accent: vec4(1.0, 0.25, 0.36, 1.0)
+                                height: 306
+                                new_batch: true
+                                flow: Overlay
+                                home_editorial_stage := EditorialStage{}
+                                View{
+                                    width: Fill
+                                    height: Fill
+                                    flow: Down
+                                    padding: Inset{top: 12 left: 16 right: 16 bottom: 6}
+                                    View{
+                                        width: Fill
+                                        height: Fit
+                                        flow: Right
+                                        align: Align{y: 0.5}
+                                        BodyLabel{text: "● HOPE · COMPANION" width: Fit draw_text.color: theme_signal draw_text.text_style.font_size: 10}
+                                        Filler{}
+                                        BodyLabel{text: "LIVE 2.5D RIG" width: Fit draw_text.color: theme_steel draw_text.text_style.font_size: 10}
+                                    }
+                                    Filler{}
+                                }
+                                View{
+                                    width: Fill
+                                    height: Fill
+                                    align: Align{x: 0.5 y: 1.0}
+                                    padding: Inset{bottom: 6}
+                                    hero_mascot_image := LiveMascot{
+                                        width: 276
+                                        height: 276
+                                        directions_src: crate_resource("self:resources/hope-directions.webp")
+                                        reactions_src: crate_resource("self:resources/hope-reactions.webp")
+                                        accent: vec4(1.0, 0.25, 0.36, 1.0)
+                                    }
                                 }
                             }
-                            BodyLabel{
-                                text: "HOPE / Tap to say hello"
-                                draw_text.color: theme_paper
-                                draw_text.text_style.font_size: 16
-                            }
-                            mascot_status := BodyLabel{
-                                text: "A little love goes a long way."
-                                draw_text.color: theme_steel
-                                draw_text.text_style.font_size: 12
-                            }
-                            boop_button := GhostButton{
-                                text: "BOOP HOPE"
-                                width: Fill
-                                height: 48
+                            KicksNameplate{
+                                draw_bg.color: theme_glass_surface
+                                View{
+                                    width: Fill
+                                    height: Fit
+                                    flow: Down
+                                    spacing: 2
+                                    BodyLabel{text: "HOPE · STUDIO MASCOT" width: Fit draw_text.color: theme_signal draw_text.text_style.font_size: 9.5}
+                                    mascot_status := BodyLabel{
+                                        text: "A little love goes a long way."
+                                        width: Fill
+                                        draw_text.color: theme_paper
+                                        draw_text.text_style.font_size: 12
+                                    }
+                                }
+                                boop_button := GhostButton{
+                                    text: "BOOP ♥"
+                                    width: Fit
+                                    height: 38
+                                    padding: Inset{left: 16 right: 16}
+                                    draw_bg.border_radius: 19.0
+                                }
                             }
                         }
 
@@ -1009,25 +1059,71 @@ script_mod! {
                             }
                             featured_product_showcase := View{
                                 width: Fill
-                                height: Fit
-                                flow: Down
-                                spacing: 10
+                                height: 416
+                                new_batch: true
+                                flow: Overlay
+                                featured_spotlight_bg := EditorialStage{
+                                    accent_color: vec4(1.0, 0.18, 0.26, 1.0)
+                                    secondary_color: vec4(0.40, 0.14, 0.26, 1.0)
+                                }
                                 View{
                                     width: Fill
-                                    height: 420
-                                    align: Align{x: 0.5 y: 0.5}
-                                    padding: Inset{left: 6 right: 6 top: 6 bottom: 6}
-                                    show_bg: true
-                                    draw_bg.color: theme_image_surface
-                                    draw_bg.border_radius: 7.5
-                                    featured_product_image := Image{
+                                    height: Fill
+                                    flow: Down
+                                    spacing: 10
+                                    padding: Inset{left: 14 right: 14 top: 14 bottom: 14}
+                                    View{
                                         width: Fill
-                                        height: Fill
-                                        fit: ImageFit.Smallest
-                                        downscale_to_drawn_size: true
+                                        height: Fit
+                                        flow: Right
+                                        align: Align{y: 0.5}
+                                        BodyLabel{text: "FLAGSHIP DROP" width: Fit draw_text.color: theme_signal draw_text.text_style.font_size: 10}
+                                        Filler{}
+                                        featured_product_stock := BodyLabel{text: "IN STOCK" width: Fit draw_text.color: theme_kicks_mint draw_text.text_style.font_size: 10}
                                     }
+                                    RoundedView{
+                                        width: Fill
+                                        height: 256
+                                        align: Align{x: 0.5 y: 0.5}
+                                        padding: Inset{left: 8 right: 8 top: 8 bottom: 8}
+                                        show_bg: true
+                                        draw_bg +: {
+                                            color: theme_image_surface
+                                            border_radius: 12.0
+                                        }
+                                        featured_product_image := Image{
+                                            width: Fill
+                                            height: Fill
+                                            fit: ImageFit.Smallest
+                                            downscale_to_drawn_size: true
+                                        }
+                                    }
+                                    View{
+                                        width: Fill
+                                        height: Fit
+                                        flow: Right
+                                        spacing: 12
+                                        align: Align{y: 0.5}
+                                        View{
+                                            width: Fill
+                                            height: Fit
+                                            flow: Down
+                                            spacing: 2
+                                            featured_product_name := BodyLabel{text: "Featured Piece" draw_text.color: theme_paper draw_text.text_style.font_size: 15.5}
+                                            featured_product_sub := BodyLabel{text: "FSOCIETY EDITION" draw_text.color: theme_steel draw_text.text_style.font_size: 10.5}
+                                        }
+                                        View{
+                                            width: Fit
+                                            height: Fit
+                                            flow: Down
+                                            align: Align{x: 1.0}
+                                            spacing: 2
+                                            featured_product_price := BodyLabel{text: "" width: Fit draw_text.color: theme_signal_price draw_text.text_style.font_size: 16}
+                                            BodyLabel{text: "INSPECT →" width: Fit draw_text.color: theme_steel draw_text.text_style.font_size: 9.5}
+                                        }
+                                    }
+                                    featured_open_button := GlassActionButton{text: "VIEW THIS PIECE" width: Fill height: 42 draw_bg.border_radius: 21.0}
                                 }
-                                featured_open_button := GlassActionButton{text: "VIEW THIS PIECE" width: Fill height: 46}
                             }
                             home_dress_edit := View{
                                 width: Fill
@@ -2718,15 +2814,24 @@ script_mod! {
                             }
                             reality_mascot_art := View{
                                 width: Fill
-                                height: 290
+                                height: 296
                                 new_batch: true
-                                align: Align{x: 0.5 y: 0.5}
-                                reality_mascot_image := LiveMascot{
-                                    width: 290
-                                    height: 290
-                                    directions_src: crate_resource("self:resources/reality-directions.webp")
-                                    reactions_src: crate_resource("self:resources/reality-reactions.webp")
-                                    accent: vec4(0.95, 0.42, 0.62, 1.0)
+                                flow: Overlay
+                                reality_editorial_stage := EditorialStage{
+                                    accent_color: vec4(0.95, 0.42, 0.62, 1.0)
+                                    secondary_color: vec4(0.28, 0.72, 0.98, 1.0)
+                                }
+                                View{
+                                    width: Fill
+                                    height: Fill
+                                    align: Align{x: 0.5 y: 0.5}
+                                    reality_mascot_image := LiveMascot{
+                                        width: 280
+                                        height: 280
+                                        directions_src: crate_resource("self:resources/reality-directions.webp")
+                                        reactions_src: crate_resource("self:resources/reality-reactions.webp")
+                                        accent: vec4(0.95, 0.42, 0.62, 1.0)
+                                    }
                                 }
                             }
 

@@ -457,18 +457,7 @@ impl App {
                     self.home_dress_loaded = true;
                     self.featured_slug = featured.as_ref().map(|product| product.slug.clone());
                     self.featured_product = featured.clone();
-                    self.ui
-                        .view(cx, ids!(featured_product_showcase))
-                        .set_visible(cx, featured.is_some());
-                    if let Some(image_url) = featured.as_ref().and_then(|product| {
-                        product
-                            .images
-                            .iter()
-                            .min_by_key(|image| image.position)
-                            .map(|image| image.url.as_str())
-                    }) {
-                        self.queue_image(cx, ids!(featured_product_image), image_url);
-                    }
+                    self.render_featured_product(cx, featured.as_ref());
                     self.render_home_dress_products(cx);
                 }
                 data::DataEvent::Products {

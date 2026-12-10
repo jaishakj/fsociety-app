@@ -259,6 +259,23 @@ impl App {
                     }
                 }
             }
+            if let Some(slug) = self.featured_slug.as_ref() {
+                let open_rect = self
+                    .ui
+                    .widget(cx, ids!(featured_open_button))
+                    .area()
+                    .rect(cx);
+                let over_button =
+                    open_rect.contains(release.abs_start) || open_rect.contains(release.abs_end);
+                let showcase_rect = self
+                    .ui
+                    .view(cx, ids!(featured_product_showcase))
+                    .area()
+                    .rect(cx);
+                if !over_button && release.is_tap_in(showcase_rect) {
+                    return Some(routes::Route::Product(slug.clone()));
+                }
+            }
             if let Some(index) = tapped_card_index(
                 self,
                 cx,
@@ -446,6 +463,55 @@ impl App {
         for skeleton_id in [ids!(shop_skeleton_0), ids!(shop_skeleton_1)] {
             let skeleton = self.ui.widget(cx, skeleton_id);
             crate::ui::set_fireflies_active(cx, &skeleton, show_initial_skeleton);
+        }
+    }
+
+    pub(in crate::app) fn render_featured_product(
+        &mut self,
+        cx: &mut Cx,
+        product: Option<&fsociety_api::Product>,
+    ) {
+        let is_home = matches!(&self.route, Some(routes::Route::Home));
+        let visible = is_home && product.is_some();
+        self.ui
+            .view(cx, ids!(featured_product_showcase))
+            .set_visible(cx, visible);
+        let stage = self.ui.widget(cx, ids!(featured_spotlight_bg));
+        crate::kicks_fx::set_editorial_stage_active(
+            cx,
+            &stage,
+            visible,
+            self.persistent_state.settings.reduced_motion,
+        );
+        let Some(product) = product else {
+            return;
+        };
+        self.ui
+            .label(cx, ids!(featured_product_name))
+            .set_text(cx, &product.name);
+        let sub = format!("{} · Flagship Edition", product.category.name);
+        self.ui
+            .label(cx, ids!(featured_product_sub))
+            .set_text(cx, &sub);
+        let price = format!("{} {}", product.currency, product.price);
+        self.ui
+            .label(cx, ids!(featured_product_price))
+            .set_text(cx, &price);
+        let stock_text = if self.persistent_state.settings.show_stock_badges {
+            stock_summary(product.stock)
+        } else {
+            "FEATURED".to_owned()
+        };
+        self.ui
+            .label(cx, ids!(featured_product_stock))
+            .set_text(cx, &stock_text);
+        if let Some(image_url) = product
+            .images
+            .iter()
+            .min_by_key(|image| image.position)
+            .map(|image| image.url.clone())
+        {
+            self.queue_image(cx, ids!(featured_product_image), &image_url);
         }
     }
 

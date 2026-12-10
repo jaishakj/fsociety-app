@@ -165,6 +165,13 @@ impl App {
         self.ui
             .view(cx, ids!(featured_product_showcase))
             .set_visible(cx, false);
+        let featured_stage = self.ui.widget(cx, ids!(featured_spotlight_bg));
+        crate::kicks_fx::set_editorial_stage_active(
+            cx,
+            &featured_stage,
+            false,
+            self.persistent_state.settings.reduced_motion,
+        );
         self.ui
             .widget(cx, ids!(product_status))
             .set_visible(cx, matches!(&route, routes::Route::Shop));
@@ -340,6 +347,20 @@ impl App {
             mascots_enabled && matches!(&route, routes::Route::Shoes),
         );
         let reduced_motion = self.persistent_state.settings.reduced_motion;
+        let home_stage = self.ui.widget(cx, ids!(home_editorial_stage));
+        crate::kicks_fx::set_editorial_stage_active(
+            cx,
+            &home_stage,
+            mascots_enabled && matches!(&route, routes::Route::Home),
+            reduced_motion,
+        );
+        let reality_stage = self.ui.widget(cx, ids!(reality_editorial_stage));
+        crate::kicks_fx::set_editorial_stage_active(
+            cx,
+            &reality_stage,
+            mascots_enabled && matches!(&route, routes::Route::Reality | routes::Route::Topics),
+            reduced_motion,
+        );
         let kicks_stage = self.ui.widget(cx, ids!(kicks_stage_bg));
         crate::kicks_fx::set_kicks_stage_active(
             cx,
@@ -448,19 +469,7 @@ impl App {
                     self.featured_slug = featured_product
                         .as_ref()
                         .map(|product| product.slug.clone());
-                    self.ui
-                        .view(cx, ids!(featured_product_showcase))
-                        .set_visible(cx, featured_product.is_some());
-                    let featured_image = featured_product.and_then(|product| {
-                        product
-                            .images
-                            .into_iter()
-                            .min_by_key(|image| image.position)
-                            .map(|image| image.url)
-                    });
-                    if let Some(image_url) = featured_image {
-                        self.queue_image(cx, ids!(featured_product_image), &image_url);
-                    }
+                    self.render_featured_product(cx, featured_product.as_ref());
                     self.render_home_dress_products(cx);
                 } else {
                     self.render_home_dress_products(cx);

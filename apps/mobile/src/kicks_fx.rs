@@ -296,6 +296,75 @@ script_mod! {
         width: Fill
         height: Fill
     }
+
+    set_type_default() do #(DrawEditorialStage::script_shader(vm)){
+        ..mod.draw.DrawQuad
+        time: 0.0
+        pulse: 0.0
+        motion_scale: 1.0
+        touch_uv: vec2(0.5, 0.45)
+        accent_color: vec4(1.0, 0.18, 0.26, 1.0)
+        secondary_color: vec4(0.96, 0.56, 0.24, 1.0)
+        base_color: vec4(0.055, 0.058, 0.075, 1.0)
+
+        pixel: fn() {
+            let sdf = Sdf2d.viewport(self.pos * self.rect_size)
+            let w = max(self.rect_size.x, 1.0)
+            let h = max(self.rect_size.y, 1.0)
+            let r = min(16.0, min(w, h) * 0.12)
+            sdf.box_all(1.0, 1.0, max(w - 2.0, 1.0), max(h - 2.0, 1.0), r, r, r, r)
+
+            let uv = self.pos
+            let t = self.time * self.motion_scale
+            let aspect = w / h
+            let p = vec2((uv.x - 0.5) * aspect, uv.y - 0.5)
+
+            let spot_d = length((uv - self.touch_uv) * vec2(aspect, 1.0))
+            let spot_glow = (1.0 - smoothstep(0.0, 0.85, spot_d)) * (0.24 + self.pulse * 0.16)
+            let bot_aura = (1.0 - smoothstep(0.0, 0.82, length(uv - vec2(0.18, 0.90)))) * 0.20
+
+            var col = self.base_color.xyz
+                + self.accent_color.xyz * spot_glow
+                + self.secondary_color.xyz * bot_aura
+
+            // Subtle drifting studio ribbon waves behind the companion or flagship plate.
+            let wave1 = sin(p.x * 2.1 + t * 1.1) * 0.14 + (p.x * -0.14) + 0.03
+            let ribbon1 = 1.0 - smoothstep(0.012, 0.095, abs(p.y - wave1))
+            let wave2 = cos(p.x * 1.8 - t * 0.85) * 0.15 + (p.x * 0.12) - 0.04
+            let ribbon2 = 1.0 - smoothstep(0.012, 0.105, abs(p.y - wave2))
+            col = col + self.accent_color.xyz * (ribbon1 * (0.18 + self.pulse * 0.28))
+            col = col + self.secondary_color.xyz * (ribbon2 * (0.14 + self.pulse * 0.18))
+
+            // Grounded studio stage ring near the lower deck.
+            let ring_d = length((uv - vec2(0.5, 0.88)) / vec2(0.32, 0.056))
+            let ring_a = smoothstep(1.12, 0.92, ring_d) * smoothstep(0.68, 0.88, ring_d)
+            col = col + self.accent_color.xyz * (ring_a * (0.22 + self.pulse * 0.42))
+
+            // Expanding boop / tap shockwave ring.
+            if self.pulse > 0.005 {
+                let cp = vec2((uv.x - 0.5) * aspect, uv.y - 0.52)
+                let wave_r = (1.0 - self.pulse) * 0.82 + 0.06
+                let shock_d = abs(length(cp) - wave_r)
+                let shock = (1.0 - smoothstep(0.0, 0.06, shock_d)) * self.pulse
+                col = col + mix(self.accent_color.xyz, self.secondary_color.xyz, 0.35) * (shock * 0.88)
+            }
+
+            let dome = (1.0 - smoothstep(0.0, 0.34, uv.y)) * 0.065
+            col = col + vec3(dome, dome, dome)
+            let rim_mix = clamp(uv.x * 0.6 + uv.y * 0.4, 0.0, 1.0)
+            let rim_col = mix(self.accent_color.xyz, vec3(0.94, 0.95, 0.98), rim_mix * 0.62)
+            let final_col = clamp(col, vec3(0.0, 0.0, 0.0), vec3(1.0, 1.0, 1.0))
+            sdf.fill_keep(vec4(final_col, 0.97))
+            sdf.stroke(vec4(rim_col, 0.32 + self.pulse * 0.42), 1.15)
+            return sdf.result
+        }
+    }
+
+    mod.widgets.EditorialStageBase = #(EditorialStageWidget::register_widget(vm))
+    mod.widgets.EditorialStage = set_type_default() do mod.widgets.EditorialStageBase{
+        width: Fill
+        height: Fill
+    }
 }
 
 #[derive(Script, ScriptHook)]
@@ -812,6 +881,180 @@ impl Widget for ProductThumbRingWidget {
     }
 }
 
+#[derive(Script, ScriptHook)]
+#[repr(C)]
+pub struct DrawEditorialStage {
+    #[deref]
+    draw_super: DrawQuad,
+    #[live]
+    time: f32,
+    #[live]
+    pulse: f32,
+    #[live]
+    motion_scale: f32,
+    #[live]
+    touch_uv: Vec2f,
+    #[live]
+    accent_color: Vec4f,
+    #[live]
+    secondary_color: Vec4f,
+    #[live]
+    base_color: Vec4f,
+}
+
+#[derive(Script, ScriptHook, Widget)]
+pub struct EditorialStageWidget {
+    #[uid]
+    uid: WidgetUid,
+    #[walk]
+    walk: Walk,
+    #[layout]
+    layout: Layout,
+    #[redraw]
+    #[live]
+    draw_bg: DrawEditorialStage,
+    #[rust]
+    next_frame: NextFrame,
+    #[rust]
+    area: Area,
+    #[rust]
+    active: bool,
+    #[rust]
+    reduced_motion: bool,
+    #[rust(vec2(0.5, 0.45))]
+    touch_uv: Vec2f,
+    #[rust(vec2(0.5, 0.45))]
+    target_touch_uv: Vec2f,
+    #[rust]
+    pulse: f32,
+    #[rust]
+    last_time: Option<f64>,
+}
+
+impl EditorialStageWidget {
+    fn sync_uniforms(&mut self) {
+        self.draw_bg.motion_scale = if self.reduced_motion { 0.0 } else { 1.0 };
+        self.draw_bg.touch_uv = self.touch_uv;
+        self.draw_bg.pulse = self.pulse;
+    }
+
+    pub fn set_active(&mut self, cx: &mut Cx, active: bool, reduced_motion: bool) {
+        self.reduced_motion = reduced_motion;
+        if self.active == active {
+            self.sync_uniforms();
+            return;
+        }
+        self.active = active;
+        self.last_time = None;
+        if !active {
+            self.pulse = 0.0;
+            self.target_touch_uv = vec2(0.5, 0.45);
+            self.next_frame = NextFrame::default();
+        } else if !reduced_motion {
+            self.next_frame = cx.new_next_frame();
+        }
+        self.sync_uniforms();
+        self.area.redraw(cx);
+    }
+
+    pub fn trigger_pulse(&mut self, cx: &mut Cx) {
+        self.pulse = 1.0;
+        self.sync_uniforms();
+        if self.active && self.next_frame.0 == 0 {
+            self.next_frame = cx.new_next_frame();
+        }
+        self.area.redraw(cx);
+    }
+
+    fn update_pointer(&mut self, cx: &mut Cx, abs: DVec2) {
+        if !self.area.is_valid(cx) {
+            return;
+        }
+        let rect = self.area.clipped_rect(cx);
+        if rect.size.x <= 4.0 || rect.size.y <= 4.0 || !rect.contains(abs) {
+            return;
+        }
+        let u = ((abs.x - rect.pos.x) / rect.size.x).clamp(0.0, 1.0) as f32;
+        let v = ((abs.y - rect.pos.y) / rect.size.y).clamp(0.0, 1.0) as f32;
+        self.target_touch_uv = vec2(u, v);
+        if self.active && !self.reduced_motion && self.next_frame.0 == 0 {
+            self.next_frame = cx.new_next_frame();
+        }
+    }
+}
+
+impl Widget for EditorialStageWidget {
+    fn handle_event(&mut self, cx: &mut Cx, event: &Event, _scope: &mut Scope) {
+        match event {
+            Event::TouchUpdate(e) => {
+                for touch in &e.touches {
+                    match touch.state {
+                        TouchState::Start | TouchState::Move => self.update_pointer(cx, touch.abs),
+                        TouchState::Stop | TouchState::Cancel => {
+                            self.target_touch_uv = vec2(0.5, 0.45);
+                        }
+                        TouchState::Stable => {}
+                    }
+                }
+            }
+            Event::MouseDown(e) if e.button.is_primary() => self.update_pointer(cx, e.abs),
+            Event::MouseMove(e) => self.update_pointer(cx, e.abs),
+            Event::MouseUp(e) if e.button.is_primary() => {
+                self.target_touch_uv = vec2(0.5, 0.45);
+            }
+            _ => {}
+        }
+
+        if let Some(next) = self.next_frame.is_event(event) {
+            let visible = self.area.is_valid(cx) && {
+                let rect = self.area.clipped_rect(cx);
+                rect.size.x > 4.0 && rect.size.y > 4.0
+            };
+            if self.active && visible && (!self.reduced_motion || self.pulse > 0.005) {
+                let dt = self
+                    .last_time
+                    .map(|prev| (next.time - prev).clamp(0.0, 0.05) as f32)
+                    .unwrap_or(1.0 / 60.0);
+                self.last_time = Some(next.time);
+                let lerp_k = (dt * 9.0).clamp(0.0, 1.0);
+                self.touch_uv = vec2(
+                    self.touch_uv.x + (self.target_touch_uv.x - self.touch_uv.x) * lerp_k,
+                    self.touch_uv.y + (self.target_touch_uv.y - self.touch_uv.y) * lerp_k,
+                );
+                if self.pulse > 0.0 {
+                    self.pulse = decay_pulse(self.pulse, dt * 1.1);
+                }
+                self.draw_bg.time = next.time as f32;
+                self.sync_uniforms();
+                self.area.redraw(cx);
+                self.next_frame = cx.new_next_frame();
+            } else {
+                self.last_time = None;
+                self.next_frame = NextFrame::default();
+            }
+        }
+        if self.active
+            && !self.reduced_motion
+            && matches!(event, Event::Scroll(_))
+            && self.next_frame.0 == 0
+        {
+            self.next_frame = cx.new_next_frame();
+        }
+    }
+
+    fn draw_walk(&mut self, cx: &mut Cx2d, _scope: &mut Scope, walk: Walk) -> DrawStep {
+        cx.begin_turtle(walk, self.layout);
+        let rect = cx.turtle().rect();
+        self.sync_uniforms();
+        self.draw_bg.draw_abs(cx, rect);
+        cx.end_turtle_with_area(&mut self.area);
+        if self.active && !self.reduced_motion && self.next_frame.0 == 0 {
+            self.next_frame = cx.new_next_frame();
+        }
+        DrawStep::done()
+    }
+}
+
 pub(crate) fn set_kicks_stage_active(
     cx: &mut Cx,
     widget: &WidgetRef,
@@ -881,6 +1124,23 @@ pub(crate) fn set_product_thumb_active(
 ) {
     if let Some(mut ring) = widget.borrow_mut::<ProductThumbRingWidget>() {
         ring.set_state(cx, active, is_footwear);
+    }
+}
+
+pub(crate) fn set_editorial_stage_active(
+    cx: &mut Cx,
+    widget: &WidgetRef,
+    active: bool,
+    reduced_motion: bool,
+) {
+    if let Some(mut stage) = widget.borrow_mut::<EditorialStageWidget>() {
+        stage.set_active(cx, active, reduced_motion);
+    }
+}
+
+pub(crate) fn trigger_editorial_stage_pulse(cx: &mut Cx, widget: &WidgetRef) {
+    if let Some(mut stage) = widget.borrow_mut::<EditorialStageWidget>() {
+        stage.trigger_pulse(cx);
     }
 }
 
