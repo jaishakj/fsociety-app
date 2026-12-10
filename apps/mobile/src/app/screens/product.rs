@@ -184,7 +184,11 @@ impl App {
         } else {
             "ADD TO BAG"
         };
-        let cop_label = if cop_active { "ADDED ✓" } else { "ADD TO BAG" };
+        let cop_label = if cop_active {
+            "ADDED ✓"
+        } else {
+            "ADD TO BAG"
+        };
         self.ui
             .widget(cx, ids!(product_add_to_bag_button))
             .set_text(cx, cop_label);
@@ -274,7 +278,10 @@ impl App {
             .saturating_add(1)
             .min(image_urls.len().max(1));
         let selected_image = image_urls.get(self.product_image_index).cloned();
-        let gallery_badge = format!("{current_angle:02} / {:02} · STUDIO", image_urls.len().max(1));
+        let gallery_badge = format!(
+            "{current_angle:02} / {:02} · STUDIO",
+            image_urls.len().max(1)
+        );
         self.ui
             .label(cx, ids!(product_gallery_badge))
             .set_text(cx, &gallery_badge);
