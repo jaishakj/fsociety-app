@@ -112,11 +112,8 @@ script_mod! {
         height: 294
         accent: vec4(0.78, 1.0, 0.18, 1.0)
         draw_mesh: mod.draw.DrawMascot3dMesh{}
+        blit: mod.draw.DrawMascot3dBlit{}
     }
-}
-
-pub fn script_mod(vm: &mut ScriptVm) {
-    self::script_mod(vm);
 }
 
 #[derive(Script, ScriptHook, Debug)]
@@ -283,6 +280,7 @@ pub struct KicksMascot3dWidget {
     accent: Vec4f,
     #[live]
     draw_mesh: DrawMascot3dMesh,
+    #[redraw]
     #[live]
     blit: DrawMascot3dBlit,
 
@@ -557,7 +555,7 @@ impl Widget for KicksMascot3dWidget {
             blit,
             ..
         } = self;
-        if let Some(gpu) = gpu.as_ref() {
+        if let Some(gpu) = gpu.as_mut() {
             gpu.pass.set_size(cx.cx.cx, pass_size);
             gpu.pass.clear_color_textures(cx.cx.cx);
             gpu.pass.set_color_texture(
