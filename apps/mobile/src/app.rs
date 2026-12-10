@@ -154,6 +154,10 @@ pub struct App {
     #[rust]
     product_cop_until: Option<f64>,
     #[rust]
+    product_fit_open: bool,
+    #[rust]
+    product_auth_open: bool,
+    #[rust]
     account_user: Option<fsociety_api::User>,
     #[rust]
     account_profile_ready: bool,
@@ -617,6 +621,8 @@ impl App {
                         self.selected_product_size = self.default_size_for_product(&product);
                         self.product_image_index = 0;
                         self.product_quantity = 1;
+                        self.product_fit_open = false;
+                        self.product_auth_open = false;
                         self.ui
                             .label(cx, ids!(product_action_status))
                             .set_text(cx, "");

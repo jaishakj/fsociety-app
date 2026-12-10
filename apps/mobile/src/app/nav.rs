@@ -573,6 +573,8 @@ impl App {
                     self.current_product = Some(cached);
                     self.product_image_index = 0;
                     self.product_quantity = 1;
+                    self.product_fit_open = false;
+                    self.product_auth_open = false;
                     self.ui
                         .label(cx, ids!(product_action_status))
                         .set_text(cx, "");
@@ -591,6 +593,8 @@ impl App {
                     self.selected_product_size = None;
                     self.product_image_index = 0;
                     self.product_quantity = 1;
+                    self.product_fit_open = false;
+                    self.product_auth_open = false;
                     self.ui
                         .label(cx, ids!(product_name_label))
                         .set_text(cx, "Loading piece…");
@@ -632,6 +636,12 @@ impl App {
                         .set_visible(cx, false);
                     self.ui
                         .view(cx, ids!(product_thumb_frame_3))
+                        .set_visible(cx, false);
+                    self.ui
+                        .view(cx, ids!(product_fit_panel))
+                        .set_visible(cx, false);
+                    self.ui
+                        .view(cx, ids!(product_auth_panel))
                         .set_visible(cx, false);
                 }
                 if let Some(worker) = self.data.as_ref() {

@@ -2031,6 +2031,34 @@ script_mod! {
                                 product_size_xxl := ChipButton{text: "XXL" width: Fill height: 42}
                             }
                             product_size_status := BodyLabel{text: "" draw_text.color: theme_steel draw_text.text_style.font_size: 11}
+                            product_fit_toggle := GlassActionButton{text: "SIZING & FIT GUIDE  +" width: Fill height: 42 draw_bg.border_radius: 10.0}
+                            product_fit_panel := GlassCardView{
+                                visible: false
+                                width: Fill
+                                height: Fit
+                                flow: Down
+                                spacing: 6
+                                padding: Inset{left: 12 right: 12 top: 10 bottom: 12}
+                                draw_bg.color: theme_glass_well
+                                draw_bg.border_color: theme_glass_border_soft
+                                draw_bg.border_radius: 10.0
+                                product_fit_matrix := MonoLabel{text: "" draw_text.color: theme_paper draw_text.text_style.font_size: 10}
+                                product_fit_body := BodyLabel{text: "" draw_text.color: theme_steel draw_text.text_style.font_size: 12}
+                            }
+                            product_auth_toggle := GlassActionButton{text: "AUTHENTICITY & DISPATCH  +" width: Fill height: 42 draw_bg.border_radius: 10.0}
+                            product_auth_panel := GlassCardView{
+                                visible: false
+                                width: Fill
+                                height: Fit
+                                flow: Down
+                                spacing: 6
+                                padding: Inset{left: 12 right: 12 top: 10 bottom: 12}
+                                draw_bg.color: theme_glass_well
+                                draw_bg.border_color: theme_glass_border_soft
+                                draw_bg.border_radius: 10.0
+                                product_auth_code := MonoLabel{text: "" draw_text.color: theme_kicks_mint draw_text.text_style.font_size: 10}
+                                product_auth_body := BodyLabel{text: "" draw_text.color: theme_steel draw_text.text_style.font_size: 12}
+                            }
                             product_action_status := BodyLabel{text: "" draw_text.color: theme_steel draw_text.text_style.font_size: 11}
                             View{
                                 width: Fill

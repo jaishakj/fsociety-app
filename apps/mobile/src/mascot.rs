@@ -1,3 +1,4 @@
+use fsociety_fx::Spring;
 use makepad_widgets::makepad_draw::{decode_image_from_data, TextureAnimation};
 use makepad_widgets::makepad_platform::event::TouchState;
 use makepad_widgets::*;
@@ -62,6 +63,8 @@ script_mod! {
         anim_offset: vec2(0.0, 0.0)
         anim_tilt: 0.0
         anim_bend: 0.0
+        anim_pitch: 0.0
+        head_lag: 0.0
         shadow_scale: 1.0
         glow_strength: 0.0
         kicks_mode: 0.0
@@ -103,12 +106,14 @@ script_mod! {
             let zone_head = 1.0 - smoothstep(0.32, 0.48, local.y)
             let zone_legs = smoothstep(0.68, 0.80, local.y)
             let leg_side = smoothstep(0.42, 0.58, local.x) * 2.0 - 1.0
-            let head_drift = self.anim_bend * 0.52 * zone_head
+            let head_drift = (self.anim_bend * 0.42 + self.head_lag * 0.24) * zone_head
+            let head_nod = (local.y - 0.30) * self.anim_pitch * 0.095 * zone_head
             let shoe_tap = (self.anim_scale.x - 1.0) * 0.42 * zone_legs * leg_side
             let height_factor = clamp((pivot.y - local.y) / pivot.y, 0.0, 1.0)
-            let depth_pinch = 1.0 - (local.y - 0.5) * self.anim_bend * 0.52 * self.kicks_mode
+            let pinch_scale = mix(0.34, 0.52, self.kicks_mode)
+            let depth_pinch = 1.0 - (local.y - 0.5) * (self.anim_bend + self.head_lag * 0.4) * pinch_scale
             let curved_x = (local.x - 0.5) * depth_pinch + 0.5 - self.anim_bend * height_factor * height_factor - head_drift
-            let tile_uv = vec2(curved_x, clamp(local.y + shoe_tap, 0.0, 1.0))
+            let tile_uv = vec2(curved_x, clamp(local.y + shoe_tap - head_nod, 0.0, 1.0))
 
             let bg_base = glow_p + shadow_p * (1.0 - glow_p.w)
             let bg_p = ring_p + bg_base * (1.0 - ring_p.w)
@@ -138,10 +143,10 @@ script_mod! {
             let dy_uv = vec2(atlas_uv.x, (self.cell.y + min(clamped_uv.y + 0.014, 0.998)) / 6.0)
             let edge_dx = self.atlas_tex.sample(dx_uv).w - texel.w
             let edge_dy = self.atlas_tex.sample(dy_uv).w - texel.w
-            let ldir_raw = vec2(self.anim_bend * 4.5 + 0.55, -0.65)
+            let ldir_raw = vec2(self.anim_bend * 4.5 + 0.55, self.anim_pitch * 0.85 - 0.65)
             let light_dir = ldir_raw / max(length(ldir_raw), 0.001)
             let rim_hit = clamp(dot(vec2(-edge_dx, -edge_dy), light_dir) * 2.4, 0.0, 1.0)
-            let rim_boost = rim_hit * texel.w * (0.36 + 0.45 * self.kicks_mode + self.glow_strength * 0.55)
+            let rim_boost = rim_hit * texel.w * (0.42 + 0.40 * self.kicks_mode + self.glow_strength * 0.58)
             let lit_rgb = fg_p.rgb + self.accent_color.xyz * (rim_boost * fg_p.w)
             let lit_fg = vec4(clamp(lit_rgb, vec3(0.0, 0.0, 0.0), vec3(1.0, 1.0, 1.0)), fg_p.w)
             return lit_fg + bg_p * (1.0 - lit_fg.w)
@@ -186,6 +191,10 @@ pub struct DrawLiveMascot {
     anim_tilt: f32,
     #[live]
     anim_bend: f32,
+    #[live]
+    anim_pitch: f32,
+    #[live]
+    head_lag: f32,
     #[live]
     shadow_scale: f32,
     #[live]
@@ -274,6 +283,10 @@ pub struct LiveMascotWidget {
     aim: Vec2f,
     #[rust]
     aim_vel: Vec2f,
+    #[rust]
+    head_lag_pos: f32,
+    #[rust]
+    head_lag_vel: f32,
     #[rust]
     cell_initialized: bool,
     #[rust]
@@ -529,15 +542,23 @@ impl LiveMascotWidget {
             }
         }
 
-        // Smooth critically damped spring toward target look aim.
-        let stiffness = 135.0_f32;
-        let damping = 17.0_f32;
-        let ax = (self.target_aim.x - self.aim.x) * stiffness - self.aim_vel.x * damping;
-        let ay = (self.target_aim.y - self.aim.y) * stiffness - self.aim_vel.y * damping;
-        self.aim_vel.x += ax * dt;
-        self.aim_vel.y += ay * dt;
-        self.aim.x += self.aim_vel.x * dt;
-        self.aim.y += self.aim_vel.y * dt;
+        // Smooth critically damped spring toward target look aim + secondary head-lag spring.
+        let body_spring = Spring {
+            stiffness: 135.0,
+            damping: 17.0,
+            mass: 1.0,
+        };
+        (self.aim.x, self.aim_vel.x) =
+            body_spring.step(self.aim.x, self.aim_vel.x, self.target_aim.x, dt);
+        (self.aim.y, self.aim_vel.y) =
+            body_spring.step(self.aim.y, self.aim_vel.y, self.target_aim.y, dt);
+        let head_spring = Spring {
+            stiffness: 88.0,
+            damping: 12.5,
+            mass: 0.9,
+        };
+        (self.head_lag_pos, self.head_lag_vel) =
+            head_spring.step(self.head_lag_pos, self.head_lag_vel, self.aim.x, dt);
 
         // Ambient breathing + weight sway.
         let t = self.anim_time as f32;
@@ -627,6 +648,8 @@ impl LiveMascotWidget {
         self.draw_bg.anim_offset = vec2(off_x, off_y);
         self.draw_bg.anim_tilt = tilt;
         self.draw_bg.anim_bend = bend;
+        self.draw_bg.anim_pitch = self.aim.y;
+        self.draw_bg.head_lag = (self.aim.x - self.head_lag_pos) * 0.28 + self.head_lag_pos * 0.035;
         self.draw_bg.shadow_scale = shadow_scale;
         self.draw_bg.glow_strength = glow;
         self.draw_bg.kicks_mode = if self.kicks_mode { 1.0 } else { 0.0 };
@@ -828,6 +851,7 @@ fn boop_squash_curve(u: f32) -> (f32, f32, f32, f32) {
 #[cfg(test)]
 mod tests {
     use super::boop_squash_curve;
+    use fsociety_fx::Spring;
 
     #[test]
     fn squash_and_stretch_returns_to_neutral_rest_pose() {
@@ -848,5 +872,20 @@ mod tests {
         assert!(hop_sx < 1.0);
         assert!(hop_sy > 1.05);
         assert!(jump < -0.03);
+    }
+
+    #[test]
+    fn head_lag_spring_converges_cleanly() {
+        let spring = Spring {
+            stiffness: 88.0,
+            damping: 12.5,
+            mass: 0.9,
+        };
+        let (mut pos, mut vel) = (0.0, 0.0);
+        for _ in 0..120 {
+            (pos, vel) = spring.step(pos, vel, 1.0, 1.0 / 60.0);
+        }
+        assert!((pos - 1.0).abs() < 0.02);
+        assert!(vel.abs() < 0.05);
     }
 }

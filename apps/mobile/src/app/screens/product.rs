@@ -259,6 +259,63 @@ impl App {
         self.ui
             .label(cx, ids!(product_size_status))
             .set_text(cx, &size_status);
+
+        let fit_label = if self.product_fit_open {
+            "SIZING & FIT GUIDE  −"
+        } else {
+            "SIZING & FIT GUIDE  +"
+        };
+        let auth_label = if self.product_auth_open {
+            "AUTHENTICITY & DISPATCH  −"
+        } else {
+            "AUTHENTICITY & DISPATCH  +"
+        };
+        self.ui
+            .widget(cx, ids!(product_fit_toggle))
+            .set_text(cx, fit_label);
+        self.ui
+            .view(cx, ids!(product_fit_panel))
+            .set_visible(cx, self.product_fit_open);
+        let (fit_matrix, fit_body) = if is_footwear {
+            (
+                "US 7 / EU 40 · US 8 / EU 41 · US 9 / EU 42.5 · US 10 / EU 44 · US 11 / EU 45",
+                "True-to-size vault silhouette. Half sizes size up for wider forefoot comfort.",
+            )
+        } else {
+            (
+                "XS 32\" · S 34\" · M 36\" · L 38\" · XL 40\" · XXL 42\"",
+                "Tailored FSOCIETY editorial drape. Choose your usual size or size up to layer.",
+            )
+        };
+        self.ui
+            .label(cx, ids!(product_fit_matrix))
+            .set_text(cx, fit_matrix);
+        self.ui
+            .label(cx, ids!(product_fit_body))
+            .set_text(cx, fit_body);
+
+        self.ui
+            .widget(cx, ids!(product_auth_toggle))
+            .set_text(cx, auth_label);
+        self.ui
+            .view(cx, ids!(product_auth_panel))
+            .set_visible(cx, self.product_auth_open);
+        let auth_code = format!(
+            "SKU // {} · {}",
+            product.slug.to_ascii_uppercase(),
+            if is_footwear {
+                "VAULT VERIFIED"
+            } else {
+                "STUDIO AUTH"
+            }
+        );
+        self.ui
+            .label(cx, ids!(product_auth_code))
+            .set_text(cx, &auth_code);
+        self.ui.label(cx, ids!(product_auth_body)).set_text(
+            cx,
+            "Multi-point studio inspection · Verified FSOCIETY release · Tracked live inventory.",
+        );
     }
 
     pub(in crate::app) fn load_product_gallery(&mut self, cx: &mut Cx) {

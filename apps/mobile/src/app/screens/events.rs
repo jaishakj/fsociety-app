@@ -455,6 +455,22 @@ impl MatchEvent for App {
         }
         if self
             .ui
+            .button(cx, ids!(product_fit_toggle))
+            .clicked(actions)
+        {
+            self.product_fit_open = !self.product_fit_open;
+            self.render_product(cx);
+        }
+        if self
+            .ui
+            .button(cx, ids!(product_auth_toggle))
+            .clicked(actions)
+        {
+            self.product_auth_open = !self.product_auth_open;
+            self.render_product(cx);
+        }
+        if self
+            .ui
             .button(cx, ids!(product_save_button))
             .clicked(actions)
         {
