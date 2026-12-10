@@ -6,7 +6,6 @@ script_mod! {
     use mod.widgets.KicksStage
     use mod.widgets.KicksSpotlight
     use mod.widgets.LiveMascot
-    use mod.widgets.KicksMascot3d
 
     let theme_void = #(ScriptValue::from_color(fsociety_theme::VOID.to_rgba_u32()))
     let theme_panel = #(ScriptValue::from_color(fsociety_theme::PANEL.to_rgba_u32()))
@@ -1432,9 +1431,12 @@ script_mod! {
                                     new_batch: true
                                     align: Align{x: 0.5 y: 1.0}
                                     padding: Inset{bottom: 6}
-                                    kicks_mascot_image := KicksMascot3d{
-                                        width: Fill
-                                        height: 294
+                                    kicks_mascot_image := LiveMascot{
+                                        width: 274
+                                        height: 274
+                                        kicks_mode: true
+                                        directions_src: crate_resource("self:resources/shoes-directions.webp")
+                                        reactions_src: crate_resource("self:resources/shoes-reactions.webp")
                                         accent: theme_kicks_volt
                                     }
                                 }
@@ -1448,7 +1450,7 @@ script_mod! {
                                     spacing: 2
                                     BodyLabel{text: "KAIYO · SNEAKER LAB" width: Fit draw_text.color: theme_kicks_volt draw_text.text_style.font_size: 9.5}
                                     kicks_mascot_status := BodyLabel{
-                                        text: "Swipe 360° to orbit Kaiyo · Tap to flex"
+                                        text: "Tap Kaiyo to flex sneakers."
                                         width: Fill
                                         draw_text.color: theme_paper
                                         draw_text.text_style.font_size: 12
@@ -3067,6 +3069,5 @@ pub(crate) fn register_script_mod(vm: &mut ScriptVm) -> ScriptValue {
     makepad_widgets::script_mod(vm);
     crate::mascot::script_mod(vm);
     crate::kicks_fx::script_mod(vm);
-    crate::kicks_3d::script_mod(vm);
     script_mod(vm)
 }
