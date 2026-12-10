@@ -1290,7 +1290,7 @@ mod tests {
 
     #[test]
     fn ui_script_mod_registers_kicks_mascot_3d_without_errors() {
-        let mut cx = Cx::new(Box::new(|_, _| {}));
+        let mut cx = makepad_widgets::Cx::new(Box::new(|_, _| {}));
         cx.with_vm(|vm| {
             crate::ui::register_script_mod(vm);
             let errors = vm.take_errors();
