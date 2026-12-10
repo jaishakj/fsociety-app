@@ -880,7 +880,8 @@ mod tests {
         assert!(glb.vertices.len() >= 1000 * PBR_FLOATS_PER_VERTEX);
         assert_eq!(glb.vertices.len() % PBR_FLOATS_PER_VERTEX, 0);
         assert!(glb.image_bytes.len() > 10_000);
-        let decoded = ImageBuffer::from_jpg(&glb.image_bytes).expect("embedded JPEG texture decodes");
+        let decoded =
+            ImageBuffer::from_jpg(&glb.image_bytes).expect("embedded JPEG texture decodes");
         assert!(decoded.width >= 512 && decoded.height >= 256);
     }
 
