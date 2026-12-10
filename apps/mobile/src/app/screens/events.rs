@@ -740,13 +740,13 @@ impl MatchEvent for App {
 impl App {
     fn update_kicks_mascot_status(&self, cx: &mut Cx, count: u32, dizzy: bool) {
         let message = if dizzy {
-            "Whoa — Kaiyo pulled a 720° spin! Catching her breath…"
+            "Whoa — Kaiyo spun out! Catching her breath…"
         } else {
             match count % 4 {
-                1 => "360° Sneaker Flex · Sole Air-Pod charged!",
-                2 => "Fresh kick Showcase · Swipe any angle to inspect.",
+                1 => "Kaiyo locked onto the beat · Sole Glow +1!",
+                2 => "Fresh drop energy! Tap again for a shockwave.",
                 3 => "Headphones cranked · ready to Lace Up.",
-                _ => "Air-walk 360° spin unlocked — drag to orbit Kaiyo.",
+                _ => "Air-walk flex unlocked — keep browsing Kicks.",
             }
         };
         self.ui

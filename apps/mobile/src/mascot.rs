@@ -744,8 +744,6 @@ impl Widget for LiveMascotWidget {
 pub(crate) fn set_active(cx: &mut Cx, widget: &WidgetRef, active: bool) {
     if let Some(mut mascot) = widget.borrow_mut::<LiveMascotWidget>() {
         mascot.set_active(cx, active);
-    } else {
-        crate::kicks_3d::set_active(cx, widget, active);
     }
 }
 
@@ -753,7 +751,6 @@ pub(crate) fn trigger_boop(cx: &mut Cx, widget: &WidgetRef) -> Option<(u32, bool
     widget
         .borrow_mut::<LiveMascotWidget>()
         .map(|mut mascot| mascot.trigger_boop(cx))
-        .or_else(|| crate::kicks_3d::trigger_boop(cx, widget))
 }
 
 pub(crate) fn booped_action(widget: &WidgetRef, actions: &Actions) -> Option<(u32, bool)> {
