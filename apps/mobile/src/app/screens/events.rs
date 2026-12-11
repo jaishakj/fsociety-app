@@ -358,6 +358,17 @@ impl MatchEvent for App {
         {
             self.submit_catalogue_search(cx, &query);
         }
+        let clicked_trending = [
+            ids!(search_trending_0),
+            ids!(search_trending_1),
+            ids!(search_trending_2),
+            ids!(search_trending_3),
+        ]
+        .iter()
+        .position(|chip_id| self.ui.button(cx, *chip_id).clicked(actions));
+        if let Some(index) = clicked_trending {
+            self.activate_trending_search_chip(cx, index);
+        }
         if self
             .ui
             .button(cx, ids!(search_recent_clear))
@@ -846,6 +857,7 @@ impl App {
         search_button.set_open(cx, open);
         if open {
             self.render_recent_searches(cx);
+            self.render_trending_searches(cx);
         }
         let input = self.ui.text_input(cx, ids!(search_input));
         if open {
@@ -853,6 +865,40 @@ impl App {
             input.take_key_focus(cx);
         } else {
             cx.revert_key_focus();
+        }
+    }
+
+    fn render_trending_searches(&self, cx: &mut Cx) {
+        let labels = trending_search_labels(&self.catalogue_categories);
+        for (chip_id, label) in [
+            ids!(search_trending_0),
+            ids!(search_trending_1),
+            ids!(search_trending_2),
+            ids!(search_trending_3),
+        ]
+        .into_iter()
+        .zip(labels.iter())
+        {
+            self.ui.widget(cx, chip_id).set_text(cx, label);
+        }
+    }
+
+    fn activate_trending_search_chip(&mut self, cx: &mut Cx, index: usize) {
+        if let Some(category) = self.catalogue_categories.get(index).cloned() {
+            self.search_query.clear();
+            self.ui.text_input(cx, ids!(search_input)).set_text(cx, "");
+            self.selected_category = Some(category.slug);
+            self.set_search_panel_open(cx, false);
+            self.render_category_buttons(cx);
+            self.request_catalogue_page(cx, 1);
+            if !matches!(&self.route, Some(routes::Route::Shop)) {
+                self.navigate_to(cx, routes::Route::Shop);
+            }
+            return;
+        }
+        let labels = trending_search_labels(&self.catalogue_categories);
+        if let Some(term) = labels.get(index) {
+            self.submit_catalogue_search(cx, term);
         }
     }
 
@@ -867,7 +913,7 @@ impl App {
         self.ui
             .text_input(cx, ids!(search_input))
             .set_text(cx, &normalized);
-        cx.revert_key_focus();
+        self.set_search_panel_open(cx, false);
         self.request_catalogue_page(cx, 1);
         if !matches!(&self.route, Some(routes::Route::Shop)) {
             self.navigate_to(cx, routes::Route::Shop);
@@ -908,5 +954,48 @@ impl App {
             Some(routes::Route::Product(_)) => self.render_product(cx),
             _ => {}
         }
+    }
+}
+
+fn trending_search_labels(categories: &[fsociety_api::Category]) -> [String; 4] {
+    const FALLBACK: [&str; 4] = ["DRESS", "FOOTWEAR", "JACKET", "LIMITED"];
+    let mut labels = FALLBACK.map(str::to_owned);
+    for (slot, category) in categories.iter().take(4).enumerate() {
+        let trimmed = category.name.trim();
+        if !trimmed.is_empty() {
+            labels[slot] = trimmed.to_ascii_uppercase();
+        }
+    }
+    labels
+}
+
+#[cfg(test)]
+mod tests {
+    use super::trending_search_labels;
+
+    #[test]
+    fn trending_search_labels_prefers_live_categories_with_fallback() {
+        let categories = vec![
+            fsociety_api::Category {
+                id: "1".into(),
+                name: "Dresses".into(),
+                slug: "dress".into(),
+                description: None,
+            },
+            fsociety_api::Category {
+                id: "2".into(),
+                name: "Foot Wears".into(),
+                slug: "foot-wears".into(),
+                description: None,
+            },
+        ];
+        assert_eq!(
+            trending_search_labels(&categories),
+            ["DRESSES", "FOOT WEARS", "JACKET", "LIMITED"]
+        );
+        assert_eq!(
+            trending_search_labels(&[]),
+            ["DRESS", "FOOTWEAR", "JACKET", "LIMITED"]
+        );
     }
 }

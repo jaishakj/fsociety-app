@@ -909,9 +909,49 @@ script_mod! {
         time: 0.0
         shimmer: 0.0
         pixel: fn() {
+            let uv = self.pos
+            if self.shimmer > 0.5 {
+                let sdf = Sdf2d.viewport(uv * self.rect_size)
+                let w = max(self.rect_size.x, 1.0)
+                let h = max(self.rect_size.y, 1.0)
+                let r = min(10.0, min(w, h) * 0.12)
+                sdf.box_all(1.0, 1.0, max(w - 2.0, 1.0), max(h - 2.0, 1.0), r, r, r, r)
+
+                let bone_img = smoothstep(0.05, 0.07, uv.x)
+                    * (1.0 - smoothstep(0.93, 0.95, uv.x))
+                    * smoothstep(0.04, 0.06, uv.y)
+                    * (1.0 - smoothstep(0.59, 0.61, uv.y))
+                let bone_title = smoothstep(0.06, 0.08, uv.x)
+                    * (1.0 - smoothstep(0.84, 0.87, uv.x))
+                    * smoothstep(0.66, 0.68, uv.y)
+                    * (1.0 - smoothstep(0.73, 0.75, uv.y))
+                let bone_price = smoothstep(0.06, 0.08, uv.x)
+                    * (1.0 - smoothstep(0.48, 0.51, uv.x))
+                    * smoothstep(0.78, 0.80, uv.y)
+                    * (1.0 - smoothstep(0.84, 0.86, uv.y))
+                let bone_pill = smoothstep(0.06, 0.08, uv.x)
+                    * (1.0 - smoothstep(0.92, 0.94, uv.x))
+                    * smoothstep(0.88, 0.90, uv.y)
+                    * (1.0 - smoothstep(0.95, 0.96, uv.y))
+                let bones = clamp(bone_img + bone_title + bone_price + bone_pill, 0.0, 1.0)
+
+                let diag = uv.x * 0.72 + uv.y * 0.28
+                let sweep = fract(self.time * 0.48) * 1.6 - 0.3
+                let sheen = (1.0 - smoothstep(0.0, 0.20, abs(diag - sweep))) * 0.11
+                let card_bg = vec3(0.082, 0.086, 0.105)
+                    + vec3(sheen * 0.25, sheen * 0.25, sheen * 0.32)
+                let bone_col = vec3(0.135, 0.142, 0.172)
+                    + vec3(sheen, sheen, sheen * 1.15)
+                let top_dome = (1.0 - smoothstep(0.0, 0.35, uv.y)) * 0.035
+                let skel_col = mix(card_bg, bone_col, bones) + vec3(top_dome, top_dome, top_dome)
+                let skel_clamped = clamp(skel_col, vec3(0.0, 0.0, 0.0), vec3(1.0, 1.0, 1.0))
+                sdf.fill_keep(vec4(skel_clamped, 1.0))
+                sdf.stroke(vec4(0.32, 0.34, 0.40, 0.42), 0.9)
+                return sdf.result
+            }
+
             // Eighteen irregular, softly drifting lights keep the ambience
             // organic instead of reading as a regular dotted grid.
-            let uv = self.pos
             let grid = vec2(6.0, 3.0)
             let cell = floor(uv * grid)
             let local = fract(uv * grid)
@@ -936,16 +976,7 @@ script_mod! {
                 0.043 + glow * 0.62,
                 0.055 + glow * 0.30
             )
-            let shimmer_phase = fract(uv.x - self.time * 0.36)
-            let shimmer_band = 1.0 - smoothstep(0.0, 0.24, abs(shimmer_phase - 0.5))
-            let shimmer_light = shimmer_band * 0.10
-            let skeleton = vec3(
-                0.105 + shimmer_light,
-                0.105 + shimmer_light,
-                0.12 + shimmer_light
-            )
-            let color = fireflies * (1.0 - self.shimmer) + skeleton * self.shimmer
-            return vec4(color.x, color.y, color.z, 1.0)
+            return vec4(fireflies.x, fireflies.y, fireflies.z, 1.0)
         }
     }
 
@@ -1298,8 +1329,8 @@ script_mod! {
                                 height: Fit
                                 flow: Down
                                 spacing: 10
-                                BodyLabel{text: "FRESH PICKS" draw_text.color: theme_signal draw_text.text_style.font_size: 10}
-                                BodyLabel{text: "Pieces worth a second look" draw_text.color: theme_paper draw_text.text_style.font_size: 24}
+                                MonoLabel{text: "FRESH PICKS" draw_text.color: theme_signal draw_text.text_style.font_size: 10}
+                                DisplayLabel{text: "Pieces worth a second look" draw_text.color: theme_paper draw_text.text_style.font_size: 24}
                                 home_dress_status := BodyLabel{text: "Finding your next favorite…" draw_text.color: theme_steel draw_text.text_style.font_size: 12}
                             home_dress_loading_skeleton := View{
                                 width: Fill
@@ -1351,7 +1382,7 @@ script_mod! {
                                 height: Fit
                                 flow: Down
                                 spacing: 7
-                                BodyLabel{text: "FILTER BY CATEGORY" draw_text.color: theme_steel draw_text.text_style.font_size: 10}
+                                MonoLabel{text: "FILTER BY CATEGORY" draw_text.color: theme_steel draw_text.text_style.font_size: 10}
                                 View{
                                     width: Fill
                                     height: 48
@@ -1372,7 +1403,7 @@ script_mod! {
                                     category_button_5 := ChipButton{text: "" width: Fill height: 48}
                                     category_button_6 := ChipButton{text: "" width: Fill height: 48}
                                 }
-                                BodyLabel{text: "SORT & AVAILABILITY" draw_text.color: theme_steel draw_text.text_style.font_size: 10}
+                                MonoLabel{text: "SORT & AVAILABILITY" draw_text.color: theme_steel draw_text.text_style.font_size: 10}
                                 View{
                                     width: Fill
                                     height: 44
@@ -3305,6 +3336,20 @@ script_mod! {
                                 search_recent_4 := SettingChip{text: "" width: Fit height: 32 padding: Inset{left: 10 right: 10} draw_bg.border_radius: 16.0}
                                 Filler{}
                                 search_recent_clear := CloseIconButton{width: 30 height: 30 draw_bg.border_radius: 15.0}
+                            }
+                            search_trending_bar := FloatingGlassBar{
+                                width: Fill
+                                height: 42
+                                flow: Right
+                                spacing: 6
+                                align: Align{y: 0.5}
+                                padding: Inset{left: 10 right: 8 top: 4 bottom: 4}
+                                draw_bg.border_radius: 21.0
+                                MonoFitLabel{text: "DISCOVER" width: Fit draw_text.color: theme_signal draw_text.text_style.font_size: 9}
+                                search_trending_0 := SettingChip{text: "DRESS" width: Fill height: 32 padding: Inset{left: 8 right: 8} draw_bg.border_radius: 16.0 draw_text.text_style.font_size: 10.5}
+                                search_trending_1 := SettingChip{text: "FOOTWEAR" width: Fill height: 32 padding: Inset{left: 8 right: 8} draw_bg.border_radius: 16.0 draw_text.text_style.font_size: 10.5}
+                                search_trending_2 := SettingChip{text: "OUTERWEAR" width: Fill height: 32 padding: Inset{left: 8 right: 8} draw_bg.border_radius: 16.0 draw_text.text_style.font_size: 10.5}
+                                search_trending_3 := SettingChip{text: "NEW" width: Fill height: 32 padding: Inset{left: 8 right: 8} draw_bg.border_radius: 16.0 draw_text.text_style.font_size: 10.5}
                             }
                         }
                     }
