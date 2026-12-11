@@ -809,9 +809,21 @@ mod tests {
 
     #[test]
     fn collector_tier_badge_meta_maps_all_tiers() {
-        assert_eq!(account_tier_badge_meta("First Look"), ("TIER 01 // LOOK", 0.0));
-        assert_eq!(account_tier_badge_meta("Curator"), ("TIER 02 // CURATOR", 1.0));
-        assert_eq!(account_tier_badge_meta("Insider"), ("TIER 03 // INSIDER", 3.0));
-        assert_eq!(account_tier_badge_meta("Archivist"), ("TIER 04 // ARCHIVE", 3.0));
+        assert_eq!(
+            account_tier_badge_meta("First Look"),
+            ("TIER 01 // LOOK", 0.0)
+        );
+        assert_eq!(
+            account_tier_badge_meta("Curator"),
+            ("TIER 02 // CURATOR", 1.0)
+        );
+        assert_eq!(
+            account_tier_badge_meta("Insider"),
+            ("TIER 03 // INSIDER", 3.0)
+        );
+        assert_eq!(
+            account_tier_badge_meta("Archivist"),
+            ("TIER 04 // ARCHIVE", 3.0)
+        );
     }
 }
