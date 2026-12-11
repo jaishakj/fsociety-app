@@ -980,13 +980,11 @@ mod tests {
                 id: "1".into(),
                 name: "Dresses".into(),
                 slug: "dress".into(),
-                description: None,
             },
             fsociety_api::Category {
                 id: "2".into(),
                 name: "Foot Wears".into(),
                 slug: "foot-wears".into(),
-                description: None,
             },
         ];
         assert_eq!(
