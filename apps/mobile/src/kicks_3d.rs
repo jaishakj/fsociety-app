@@ -776,7 +776,11 @@ impl Widget for KicksMascot3dWidget {
         let model_xform = Mat4f::mul(&mat_rot_z(lean_z), &mat_rot_y(total_yaw));
         let (squash_xz, squash_y) = flex_squash_factors(flex_u);
         let rebound = landing_rebound(flex_u);
-        let is_dragging = if self.dragging_uid.is_some() { 1.0 } else { 0.0 };
+        let is_dragging = if self.dragging_uid.is_some() {
+            1.0
+        } else {
+            0.0
+        };
 
         let Self {
             gpu,
