@@ -146,7 +146,7 @@ script_mod! {
             let ldir_raw = vec2(self.anim_bend * 4.5 + 0.55, self.anim_pitch * 0.85 - 0.65)
             let light_dir = ldir_raw / max(length(ldir_raw), 0.001)
             let rim_hit = clamp(dot(vec2(-edge_dx, -edge_dy), light_dir) * 2.4, 0.0, 1.0)
-            let rim_boost = rim_hit * texel.w * (0.42 + 0.40 * self.kicks_mode + self.glow_strength * 0.58)
+            let rim_boost = rim_hit * fg_p.w * (0.42 + 0.40 * self.kicks_mode + self.glow_strength * 0.58)
             let lit_rgb = fg_p.rgb + self.accent_color.xyz * (rim_boost * fg_p.w)
             let lit_fg = vec4(clamp(lit_rgb, vec3(0.0, 0.0, 0.0), vec3(1.0, 1.0, 1.0)), fg_p.w)
             return lit_fg + bg_p * (1.0 - lit_fg.w)

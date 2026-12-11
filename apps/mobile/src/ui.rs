@@ -2861,14 +2861,76 @@ script_mod! {
                                 width: Fill
                                 height: Fit
                                 flow: Down
-                                spacing: 4
-                                padding: Inset{top: 12 bottom: 12 left: 14 right: 14}
+                                spacing: 8
+                                padding: Inset{top: 12 bottom: 14 left: 14 right: 14}
                                 draw_bg.color: theme_glass_well
                                 draw_bg.border_color: theme_glass_border_soft
-                                draw_bg.border_radius: 8.0
-                                MonoLabel{text: "COLLECTOR MILESTONES" draw_text.color: theme_signal draw_text.text_style.font_size: 10}
+                                draw_bg.border_radius: 10.0
+                                View{
+                                    width: Fill
+                                    height: Fit
+                                    flow: Right
+                                    align: Align{y: 0.5}
+                                    MonoFitLabel{text: "COLLECTOR PASS // ACCESS" width: Fit draw_text.color: theme_signal draw_text.text_style.font_size: 9.5}
+                                    Filler{}
+                                    View{
+                                        width: 124
+                                        height: 22
+                                        flow: Overlay
+                                        account_tier_badge := UrgencyBadge{width: Fill height: Fill}
+                                        View{
+                                            width: Fill
+                                            height: Fill
+                                            padding: Inset{left: 15 right: 8}
+                                            align: Align{x: 0.5 y: 0.5}
+                                            account_tier_pill := MonoFitLabel{text: "TIER 01 // LOOK" width: Fit draw_text.color: theme_paper draw_text.text_style.font_size: 8.8}
+                                        }
+                                    }
+                                }
                                 account_milestone_title := DisplayLabel{text: "First Look Tier · 0 pts" width: Fill draw_text.color: theme_paper draw_text.text_style.font_size: 16}
-                                account_milestone_detail := BodyLabel{text: "0 explored · 0 saved · 0 in bag" width: Fill draw_text.color: theme_steel draw_text.text_style.font_size: 12}
+                                View{
+                                    width: Fill
+                                    height: 46
+                                    flow: Right
+                                    spacing: 6
+                                    GlassCardView{
+                                        width: Fill
+                                        height: Fill
+                                        flow: Down
+                                        spacing: 2
+                                        padding: Inset{left: 8 right: 8 top: 6 bottom: 6}
+                                        draw_bg.color: theme_glass_surface
+                                        draw_bg.border_color: theme_glass_border_soft
+                                        draw_bg.border_radius: 7.0
+                                        MonoLabel{text: "EXPLORED" draw_text.color: theme_steel draw_text.text_style.font_size: 8.5}
+                                        account_stat_explored := DisplayLabel{text: "0" draw_text.color: theme_paper draw_text.text_style.font_size: 14}
+                                    }
+                                    GlassCardView{
+                                        width: Fill
+                                        height: Fill
+                                        flow: Down
+                                        spacing: 2
+                                        padding: Inset{left: 8 right: 8 top: 6 bottom: 6}
+                                        draw_bg.color: theme_glass_surface
+                                        draw_bg.border_color: theme_glass_border_soft
+                                        draw_bg.border_radius: 7.0
+                                        MonoLabel{text: "SAVED" draw_text.color: theme_steel draw_text.text_style.font_size: 8.5}
+                                        account_stat_saved := DisplayLabel{text: "0" draw_text.color: theme_kicks_mint draw_text.text_style.font_size: 14}
+                                    }
+                                    GlassCardView{
+                                        width: Fill
+                                        height: Fill
+                                        flow: Down
+                                        spacing: 2
+                                        padding: Inset{left: 8 right: 8 top: 6 bottom: 6}
+                                        draw_bg.color: theme_glass_surface
+                                        draw_bg.border_color: theme_glass_border_soft
+                                        draw_bg.border_radius: 7.0
+                                        MonoLabel{text: "IN BAG" draw_text.color: theme_steel draw_text.text_style.font_size: 8.5}
+                                        account_stat_bag := DisplayLabel{text: "0" draw_text.color: theme_signal_price draw_text.text_style.font_size: 14}
+                                    }
+                                }
+                                account_milestone_detail := BodyLabel{text: "0 explored · 0 saved · 0 in bag" width: Fill draw_text.color: theme_steel draw_text.text_style.font_size: 11.5}
                                 account_milestone_progress := VaultProgressBar{height: 8 volt_mode: 1.0}
                             }
                             BodyLabel{text: "Sign in to keep your profile close on every device." draw_text.color: theme_steel draw_text.text_style.font_size: 14}
@@ -2877,7 +2939,7 @@ script_mod! {
                                 height: Fit
                                 flow: Down
                                 spacing: 10
-                                account_auth_title := BodyLabel{text: "Welcome back" draw_text.color: theme_paper draw_text.text_style.font_size: 20}
+                                account_auth_title := DisplayLabel{text: "Welcome back" draw_text.color: theme_paper draw_text.text_style.font_size: 20}
                                 account_display_name_input := GlassTextInput{width: Fill height: 48 empty_text: "Your name"}
                                 account_email_input := GlassTextInput{width: Fill height: 48 empty_text: "Email address"}
                                 account_password_input := GlassTextInput{width: Fill height: 48 empty_text: "Password" is_password: true}
@@ -2896,8 +2958,8 @@ script_mod! {
                                 height: Fit
                                 flow: Down
                                 spacing: 10
-                                account_signed_in_label := BodyLabel{text: "Signed in" draw_text.color: theme_paper draw_text.text_style.font_size: 18}
-                                BodyLabel{text: "SHIPPING DETAILS" draw_text.color: theme_signal draw_text.text_style.font_size: 11}
+                                account_signed_in_label := DisplayLabel{text: "Signed in" draw_text.color: theme_paper draw_text.text_style.font_size: 18}
+                                MonoLabel{text: "SHIPPING DETAILS" draw_text.color: theme_signal draw_text.text_style.font_size: 10.5}
                                 account_phone_input := GlassTextInput{width: Fill height: 48 empty_text: "Phone number"}
                                 account_address_1_input := GlassTextInput{width: Fill height: 48 empty_text: "Address line 1"}
                                 account_address_2_input := GlassTextInput{width: Fill height: 48 empty_text: "Address line 2 (optional)"}
@@ -2946,7 +3008,7 @@ script_mod! {
                             }
 
                             SettingGroupCard{
-                                BodyLabel{text: "STOREFRONT & SHOPPING" draw_text.color: theme_signal draw_text.text_style.font_size: 10}
+                                MonoLabel{text: "STOREFRONT & SHOPPING" draw_text.color: theme_signal draw_text.text_style.font_size: 10}
                                 BodyLabel{text: "Default catalogue sort" draw_text.color: theme_paper draw_text.text_style.font_size: 13}
                                 View{
                                     width: Fill
@@ -2984,7 +3046,7 @@ script_mod! {
                             }
 
                             SettingGroupCard{
-                                BodyLabel{text: "HOME, MASCOTS & MOTION" draw_text.color: theme_signal draw_text.text_style.font_size: 10}
+                                MonoLabel{text: "HOME, MASCOTS & MOTION" draw_text.color: theme_signal draw_text.text_style.font_size: 10}
                                 settings_rotation_toggle := SettingChip{text: "Home Category Rotation: EACH LAUNCH" width: Fill height: 44}
                                 settings_recent_toggle := SettingChip{text: "Show Recently Viewed Shelf: ON" width: Fill height: 44}
                                 settings_mascots_toggle := SettingChip{text: "Interactive Live Mascots (HOPE, Kaiyo & Reality): ON" width: Fill height: 44}
@@ -2993,14 +3055,14 @@ script_mod! {
                             }
 
                             SettingGroupCard{
-                                BodyLabel{text: "ACCOUNT & SHARING" draw_text.color: theme_signal draw_text.text_style.font_size: 10}
+                                MonoLabel{text: "ACCOUNT & SHARING" draw_text.color: theme_signal draw_text.text_style.font_size: 10}
                                 settings_greeting_toggle := SettingChip{text: "Time-of-Day Greeting: ON" width: Fill height: 44}
                                 settings_milestones_toggle := SettingChip{text: "Collector Milestones on Account: ON" width: Fill height: 44}
                                 settings_share_price_toggle := SettingChip{text: "Include Price in Share Links: ON" width: Fill height: 44}
                             }
 
                             SettingGroupCard{
-                                BodyLabel{text: "STORAGE, CACHE & DATA" draw_text.color: theme_signal draw_text.text_style.font_size: 10}
+                                MonoLabel{text: "STORAGE, CACHE & DATA" draw_text.color: theme_signal draw_text.text_style.font_size: 10}
                                 settings_cache_info := BodyLabel{text: "Image cache: calculating…" draw_text.color: theme_steel draw_text.text_style.font_size: 12}
                                 settings_clear_cache_button := GlassActionButton{text: "CLEAR IMAGE CACHE" width: Fill height: 44 draw_bg.border_radius: 22.0}
                                 settings_clear_history_button := GlassActionButton{text: "CLEAR VIEWED & SEARCH HISTORY" width: Fill height: 44 draw_bg.border_radius: 22.0}
@@ -3016,7 +3078,7 @@ script_mod! {
                             }
 
                             SettingGroupCard{
-                                BodyLabel{text: "SYSTEM & LEGAL" draw_text.color: theme_signal draw_text.text_style.font_size: 10}
+                                MonoLabel{text: "SYSTEM & LEGAL" draw_text.color: theme_signal draw_text.text_style.font_size: 10}
                                 settings_system_info := BodyLabel{text: "" draw_text.color: theme_steel draw_text.text_style.font_size: 12}
                                 View{
                                     width: Fill
@@ -3054,16 +3116,16 @@ script_mod! {
                             padding: Inset{top: 18 bottom: 18 left: 16 right: 16}
                             draw_bg.color: theme_glass_surface
                             draw_bg.border_radius: 11.0
-                            BodyLabel{
+                            MonoLabel{
                                 text: "REALITY / THE CURIOUS SIDE"
                                 draw_text.color: theme_signal
-                                draw_text.text_style.font_size: 10
+                                draw_text.text_style.font_size: 10.5
                             }
 
-                            BodyLabel{
+                            DisplayLabel{
                                 text: "Explore how people and the world actually work."
                                 draw_text.color: theme_paper
-                                draw_text.text_style.font_size: 16
+                                draw_text.text_style.font_size: 18
                             }
                             reality_mascot_art := View{
                                 width: Fill
@@ -3133,7 +3195,7 @@ script_mod! {
                                 height: Fit
                                 flow: Down
                                 spacing: 8
-                                BodyLabel{text: "PICK A TOPIC" draw_text.color: theme_signal draw_text.text_style.font_size: 10}
+                                MonoLabel{text: "PICK A TOPIC" draw_text.color: theme_signal draw_text.text_style.font_size: 10}
                                 reality_topic_button_0 := GlassActionButton{text: "" width: Fill height: 52}
                                 reality_topic_button_1 := GlassActionButton{text: "" width: Fill height: 52}
                                 reality_topic_button_2 := GlassActionButton{text: "" width: Fill height: 52}
@@ -3148,7 +3210,7 @@ script_mod! {
                                     flow: Right
                                     spacing: 8
                                     topics_previous_button := GlassActionButton{text: "PREVIOUS" width: Fill height: 42}
-                                    topics_page_label := BodyLabel{text: "PAGE 1" width: Fill draw_text.color: theme_paper draw_text.text_style.font_size: 12}
+                                    topics_page_label := MonoLabel{text: "PAGE 1" width: Fill draw_text.color: theme_paper draw_text.text_style.font_size: 11}
                                     topics_next_button := GlassActionButton{text: "NEXT" width: Fill height: 42}
                                 }
                                 all_concepts_button := GlassActionButton{text: "EXPLORE ALL CONCEPTS" width: Fill height: 46}
@@ -3158,7 +3220,7 @@ script_mod! {
                                 height: Fit
                                 flow: Down
                                 spacing: 8
-                                reality_topic_heading := BodyLabel{text: "TOPIC" draw_text.color: theme_paper draw_text.text_style.font_size: 22}
+                                reality_topic_heading := DisplayLabel{text: "TOPIC" draw_text.color: theme_paper draw_text.text_style.font_size: 22}
                                 View{
                                     width: Fill
                                     height: 40
@@ -3184,7 +3246,7 @@ script_mod! {
                                     flow: Right
                                     spacing: 8
                                     concepts_previous_button := GlassActionButton{text: "PREVIOUS" width: Fill height: 42}
-                                    concepts_page_label := BodyLabel{text: "PAGE 1" width: Fill draw_text.color: theme_paper draw_text.text_style.font_size: 12}
+                                    concepts_page_label := MonoLabel{text: "PAGE 1" width: Fill draw_text.color: theme_paper draw_text.text_style.font_size: 11}
                                     concepts_next_button := GlassActionButton{text: "NEXT" width: Fill height: 42}
                                 }
                                 reality_back_button := GlassActionButton{text: "BACK TO REALITY" width: Fill height: 46}
@@ -3194,7 +3256,7 @@ script_mod! {
                                 height: Fit
                                 flow: Down
                                 spacing: 10
-                                concept_detail_heading := BodyLabel{text: "CONCEPT" draw_text.color: theme_paper draw_text.text_style.font_size: 22}
+                                concept_detail_heading := DisplayLabel{text: "CONCEPT" draw_text.color: theme_paper draw_text.text_style.font_size: 22}
                                 concept_detail_text := BodyLabel{text: "Select a concept to read more." draw_text.color: theme_steel draw_text.text_style.font_size: 13}
                                 concept_detail_back_button := GlassActionButton{text: "BACK TO TOPICS" width: Fill height: 46}
                             }

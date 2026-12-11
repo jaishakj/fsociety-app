@@ -708,27 +708,43 @@ impl App {
 
     pub(in crate::app) fn render_account_milestones(&mut self, cx: &mut Cx) {
         let show = self.persistent_state.settings.show_style_milestones;
+        let reduced_motion = self.persistent_state.settings.reduced_motion;
         self.ui
             .view(cx, ids!(account_milestone_card))
             .set_visible(cx, show);
+        let tier_badge = self.ui.widget(cx, ids!(account_tier_badge));
+        let bar = self.ui.widget(cx, ids!(account_milestone_progress));
         if !show {
+            crate::kicks_fx::set_urgency_badge(cx, &tier_badge, 0.0, false, reduced_motion);
+            crate::kicks_fx::set_vault_progress(cx, &bar, 0.0, false, reduced_motion);
             return;
         }
         let (tier, explored, score, next_target) = self.persistent_state.style_milestone_tier();
         let saved = self.persistent_state.wishlist.items.len();
         let bag = self.persistent_state.cart.total_count() as usize;
+        let (pill_label, tier_tone) = account_tier_badge_meta(tier);
         let title = format!("{tier} Tier · {score} pts");
         let detail = if tier == "Archivist" {
-            format!("{explored} explored · {saved} saved · {bag} in bag · Top collector tier")
+            "Top FSOCIETY collector status unlocked across devices.".to_owned()
         } else {
             let remaining = next_target.saturating_sub(score);
-            format!(
-                "{explored} explored · {saved} saved · {bag} in bag · {remaining} pts to next tier"
-            )
+            format!("{remaining} pts to unlock next collector access tier")
         };
+        self.ui
+            .label(cx, ids!(account_tier_pill))
+            .set_text(cx, pill_label);
         self.ui
             .label(cx, ids!(account_milestone_title))
             .set_text(cx, &title);
+        self.ui
+            .label(cx, ids!(account_stat_explored))
+            .set_text(cx, &explored.to_string());
+        self.ui
+            .label(cx, ids!(account_stat_saved))
+            .set_text(cx, &saved.to_string());
+        self.ui
+            .label(cx, ids!(account_stat_bag))
+            .set_text(cx, &bag.to_string());
         self.ui
             .label(cx, ids!(account_milestone_detail))
             .set_text(cx, &detail);
@@ -748,14 +764,8 @@ impl App {
                     | routes::Route::AccountSetup
             )
         );
-        let bar = self.ui.widget(cx, ids!(account_milestone_progress));
-        crate::kicks_fx::set_vault_progress(
-            cx,
-            &bar,
-            progress,
-            on_account,
-            self.persistent_state.settings.reduced_motion,
-        );
+        crate::kicks_fx::set_urgency_badge(cx, &tier_badge, tier_tone, on_account, reduced_motion);
+        crate::kicks_fx::set_vault_progress(cx, &bar, progress, on_account, reduced_motion);
     }
 
     pub(in crate::app) fn find_cached_product(
@@ -775,11 +785,33 @@ impl App {
     }
 }
 
+fn account_tier_badge_meta(tier: &str) -> (&'static str, f32) {
+    match tier {
+        "Archivist" => ("TIER 04 // ARCHIVE", 3.0),
+        "Insider" => ("TIER 03 // INSIDER", 3.0),
+        "Curator" => ("TIER 02 // CURATOR", 1.0),
+        _ => ("TIER 01 // LOOK", 0.0),
+    }
+}
+
 fn time_of_day_greeting() -> &'static str {
     match chrono::Local::now().hour() {
         5..=11 => "Good morning. The day is yours.",
         12..=16 => "Good afternoon. Take your time.",
         17..=21 => "Good evening. Make it count.",
         _ => "Still up? Find something worth the night.",
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::account_tier_badge_meta;
+
+    #[test]
+    fn collector_tier_badge_meta_maps_all_tiers() {
+        assert_eq!(account_tier_badge_meta("First Look"), ("TIER 01 // LOOK", 0.0));
+        assert_eq!(account_tier_badge_meta("Curator"), ("TIER 02 // CURATOR", 1.0));
+        assert_eq!(account_tier_badge_meta("Insider"), ("TIER 03 // INSIDER", 3.0));
+        assert_eq!(account_tier_badge_meta("Archivist"), ("TIER 04 // ARCHIVE", 3.0));
     }
 }
