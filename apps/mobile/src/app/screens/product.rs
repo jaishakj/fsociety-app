@@ -149,13 +149,24 @@ impl App {
                 .filter(|text| !text.trim().is_empty())
                 .unwrap_or("A considered piece from the FSOCIETY collection."),
         );
-        let stock_text = if available_stock == 0 {
-            "SOLD OUT".to_owned()
-        } else if self.persistent_state.settings.show_stock_badges {
-            format!("IN STOCK  ·  {available_stock} AVAILABLE")
-        } else {
-            "IN STOCK".to_owned()
+        let show_badges = self.persistent_state.settings.show_stock_badges;
+        let is_product_route = matches!(&self.route, Some(routes::Route::Product(_)));
+        let stock_text = match available_stock {
+            0 => "SOLD OUT".to_owned(),
+            1..=3 if show_badges => format!("ONLY {available_stock} LEFT · EXPRESS"),
+            _ if show_badges => format!("IN STOCK · {available_stock} READY"),
+            _ => "IN STOCK".to_owned(),
         };
+        let stock_tone =
+            crate::kicks_fx::urgency_tone_for_stock(available_stock, is_footwear, show_badges);
+        let stock_badge = self.ui.widget(cx, ids!(product_stock_badge));
+        crate::kicks_fx::set_urgency_badge(
+            cx,
+            &stock_badge,
+            stock_tone,
+            is_product_route,
+            self.persistent_state.settings.reduced_motion,
+        );
         self.ui
             .label(cx, ids!(product_stock_label))
             .set_text(cx, &stock_text);

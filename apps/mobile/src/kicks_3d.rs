@@ -95,11 +95,13 @@ script_mod! {
             let groove_x = sin(t * 1.6) * 0.022
             let groove_y = abs(cos(t * 3.2)) * 0.018
 
-            // Head beat nod + swipe gaze follow + dizzy wobble
-            let head_nod_x = sin(t * 3.2) * 0.05 + flex_arc * 0.14
+            // Head beat nod + camera pitch gaze follow + swipe turn + dizzy wobble
+            let head_pitch = clamp(-self.u_look_params.y * 0.42, -0.22, 0.22)
+            let head_nod_x = sin(t * 3.2) * 0.05 + flex_arc * 0.14 + head_pitch
             let head_turn = clamp(vel_lean * 0.16, -0.35, 0.35) + sin(dizzy * 12.566) * 0.26
+            let torso_twist = clamp(-vel_lean * 0.075, -0.18, 0.18)
 
-            // Subtle head turn around neck pivot (0, 1.28, 0) using pure immutable bindings.
+            // Subtle head & torso kinematics around neck pivot (0, 1.28, 0) using immutable bindings.
             let qx0 = p.x * (1.0 + chest_w * breath) + body_sway_w * groove_x
             let qy0 = p.y
                 + left_foot * left_lift
@@ -111,7 +113,8 @@ script_mod! {
                 + right_foot * right_kick_z
                 + right_foot * (flex_arc * 0.08)
 
-            let head_rel_xz = self.rotate_xy(vec2(qx0, qz0), head_w * head_turn)
+            let torso_xz = self.rotate_xy(vec2(qx0, qz0), chest_w * torso_twist)
+            let head_rel_xz = self.rotate_xy(torso_xz, head_w * head_turn)
             let qx1 = head_rel_xz.x
             let qz1 = head_rel_xz.y
             let head_rel_yz = self.rotate_xy(vec2(qy0 - 1.28, qz1), head_w * head_nod_x)
@@ -164,7 +167,8 @@ script_mod! {
                 let inner_ring = smoothstep(0.35, 0.37, rad) * (1.0 - smoothstep(0.38, 0.40, rad))
                 let contact_ao = smoothstep(0.06, 0.32, rad)
                 let inner_glow = (1.0 - smoothstep(0.16, 0.50, rad)) * 0.14
-                let flex_boost = 1.0 + sin(self.u_anim_params.y * 3.14159265) * 0.9
+                let flex_boost =
+                    1.0 + sin(self.u_anim_params.y * 3.14159265) * 0.9 + self.u_anim_params.w * 0.55
                 let ndotl_p = clamp(dot(n, key_dir) * 0.4 + 0.6, 0.0, 1.0)
                 let puck_base = vec3(0.055, 0.068, 0.085) * ndotl_p * (0.52 + 0.48 * contact_ao)
                 let volt_ring = self.accent.xyz * (
@@ -770,6 +774,9 @@ impl Widget for KicksMascot3dWidget {
         let total_yaw = self.orbit_yaw + dizzy_u * TAU * 2.0;
         let lean_z = (self.orbit_vel * 0.024).clamp(-0.14, 0.14);
         let model_xform = Mat4f::mul(&mat_rot_z(lean_z), &mat_rot_y(total_yaw));
+        let (squash_xz, squash_y) = flex_squash_factors(flex_u);
+        let rebound = landing_rebound(flex_u);
+        let is_dragging = if self.dragging_uid.is_some() { 1.0 } else { 0.0 };
 
         let Self {
             gpu,
@@ -778,6 +785,7 @@ impl Widget for KicksMascot3dWidget {
             accent,
             anim_time,
             orbit_vel,
+            orbit_pitch,
             ..
         } = self;
 
@@ -802,20 +810,21 @@ impl Widget for KicksMascot3dWidget {
 
             draw_mesh.draw_vars.set_texture(0, &gpu.mascot_texture);
             draw_mesh.accent = *accent;
-            draw_mesh.anim_params = vec4(*anim_time as f32, flex_u, dizzy_u, 0.0);
-            draw_mesh.look_params = vec4(*orbit_vel, 0.0, 0.0, 0.0);
-            draw_mesh.scale = vec3(1.0, 1.0, 1.0);
+            draw_mesh.anim_params = vec4(*anim_time as f32, flex_u, dizzy_u, rebound);
+            draw_mesh.look_params = vec4(*orbit_vel, *orbit_pitch, is_dragging, 0.0);
             draw_mesh.depth_clip = 0.0;
 
             // 1. Cyber sneaker showcase podium ring beneath Kaiyo's sneakers
             draw_mesh.u_is_floor = 1.0;
             draw_mesh.rim_strength = 0.18;
+            draw_mesh.scale = vec3(1.0, 1.0, 1.0);
             draw_mesh.transform = mat_rot_y(total_yaw);
             draw_mesh.draw_geometry(cx.cx, gpu.podium_geom.geometry_id());
 
-            // 2. Sculpted UV-textured 3D Anime Kaiyo GLB mesh
+            // 2. Sculpted UV-textured 3D Anime Kaiyo GLB mesh with squash-stretch volume preservation
             draw_mesh.u_is_floor = 0.0;
             draw_mesh.rim_strength = 0.30;
+            draw_mesh.scale = vec3(squash_xz, squash_y, squash_xz);
             draw_mesh.transform = model_xform;
             draw_mesh.draw_geometry(cx.cx, gpu.mascot_geom.geometry_id());
 
@@ -885,6 +894,34 @@ fn smoothstep01(t: f32) -> f32 {
     x * x * (3.0 - 2.0 * x)
 }
 
+fn flex_squash_factors(flex_u: f32) -> (f32, f32) {
+    let u = flex_u.clamp(0.0, 1.0);
+    if u <= 0.0 || u >= 1.0 {
+        return (1.0, 1.0);
+    }
+    let dy = if u < 0.22 {
+        -0.065 * (u / 0.22 * std::f32::consts::PI).sin()
+    } else if u < 0.72 {
+        let air = (u - 0.22) / 0.50;
+        0.068 * (air * std::f32::consts::PI).sin()
+    } else {
+        let land = (u - 0.72) / 0.28;
+        -0.048 * (land * std::f32::consts::PI).sin()
+    };
+    let y_scale = 1.0 + dy;
+    let xz_scale = (1.0 - dy * 0.52).clamp(0.92, 1.08);
+    (xz_scale, y_scale)
+}
+
+fn landing_rebound(flex_u: f32) -> f32 {
+    let u = flex_u.clamp(0.0, 1.0);
+    if !(0.68..1.0).contains(&u) {
+        return 0.0;
+    }
+    let phase = (u - 0.68) / 0.32;
+    (phase * std::f32::consts::PI).sin()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -909,5 +946,17 @@ mod tests {
         assert_eq!(vertices.len() % PBR_FLOATS_PER_VERTEX, 0);
         let vertex_count = (vertices.len() / PBR_FLOATS_PER_VERTEX) as u32;
         assert!(indices.iter().all(|&idx| idx < vertex_count));
+    }
+
+    #[test]
+    fn flex_squash_preserves_rest_and_rebounds() {
+        assert_eq!(flex_squash_factors(0.0), (1.0, 1.0));
+        assert_eq!(flex_squash_factors(1.0), (1.0, 1.0));
+        let (crouch_xz, crouch_y) = flex_squash_factors(0.11);
+        assert!(crouch_xz > 1.0 && crouch_y < 1.0);
+        let (air_xz, air_y) = flex_squash_factors(0.47);
+        assert!(air_xz < 1.0 && air_y > 1.0);
+        assert!(landing_rebound(0.84) > 0.8);
+        assert_eq!(landing_rebound(0.2), 0.0);
     }
 }

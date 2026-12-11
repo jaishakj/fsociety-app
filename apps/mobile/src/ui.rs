@@ -1875,8 +1875,8 @@ script_mod! {
                                 spacing: 10
                                 padding: Inset{top: 18 bottom: 18 left: 16 right: 16}
                                 draw_bg.border_radius: 18.0
-                                BodyLabel{text: "FOOTWEAR ARCHIVE" width: Fit draw_text.color: theme_kicks_mint draw_text.text_style.font_size: 10}
-                                shoes_empty_title := BodyLabel{text: "VAULT AWAITING NEXT DROP" draw_text.color: theme_paper draw_text.text_style.font_size: 18}
+                                MonoLabel{text: "FOOTWEAR ARCHIVE" width: Fit draw_text.color: theme_kicks_mint draw_text.text_style.font_size: 10}
+                                shoes_empty_title := DisplayLabel{text: "VAULT AWAITING NEXT DROP" draw_text.color: theme_paper draw_text.text_style.font_size: 18}
                                 shoes_empty_body := BodyLabel{text: "Footwear releases added to Foot Wears appear here automatically." draw_text.color: theme_steel draw_text.text_style.font_size: 12}
                                 View{
                                     width: Fill
@@ -1938,7 +1938,7 @@ script_mod! {
                                 spacing: 10
                                 align: Align{y: 0.5}
                                 product_back_button := GlassActionButton{text: "BACK" width: 72 height: 40 draw_bg.border_radius: 20.0}
-                                BodyLabel{text: "PRODUCT / LIVE CATALOGUE" width: Fill draw_text.color: theme_signal draw_text.text_style.font_size: 11}
+                                MonoLabel{text: "PRODUCT / LIVE CATALOGUE" width: Fill draw_text.color: theme_signal draw_text.text_style.font_size: 10.5}
                             }
                             product_image_frame := View{
                                 width: Fill
@@ -2079,13 +2079,25 @@ script_mod! {
                                 flow: Right
                                 spacing: 8
                                 align: Align{y: 0.5}
-                                product_stock_label := BodyLabel{text: "Checking availability…" width: Fill draw_text.color: theme_steel draw_text.text_style.font_size: 12}
-                                product_quantity_label := BodyLabel{text: "QTY" draw_text.color: theme_steel draw_text.text_style.font_size: 10}
+                                View{
+                                    width: Fill
+                                    height: 26
+                                    flow: Overlay
+                                    product_stock_badge := UrgencyBadge{width: Fill height: Fill}
+                                    View{
+                                        width: Fill
+                                        height: Fill
+                                        padding: Inset{left: 16 right: 8}
+                                        align: Align{y: 0.5}
+                                        product_stock_label := MonoLabel{text: "CHECKING AVAILABILITY…" draw_text.color: theme_paper draw_text.text_style.font_size: 9.5}
+                                    }
+                                }
+                                product_quantity_label := MonoFitLabel{text: "QTY" width: Fit draw_text.color: theme_steel draw_text.text_style.font_size: 10}
                                 product_quantity_minus := GlassActionButton{text: "-" width: 40 height: 38 draw_bg.border_radius: 19.0}
-                                product_quantity_value := BodyLabel{text: "1" width: 22 draw_text.color: theme_paper draw_text.text_style.font_size: 14}
+                                product_quantity_value := DisplayFitLabel{text: "1" width: 22 draw_text.color: theme_paper draw_text.text_style.font_size: 14}
                                 product_quantity_plus := GlassActionButton{text: "+" width: 40 height: 38 draw_bg.border_radius: 19.0}
                             }
-                            product_size_heading := BodyLabel{text: "CHOOSE A SIZE" draw_text.color: theme_steel draw_text.text_style.font_size: 10}
+                            product_size_heading := MonoLabel{text: "CHOOSE A SIZE" draw_text.color: theme_steel draw_text.text_style.font_size: 10}
                             product_size_row := View{
                                 width: Fill
                                 height: 44
@@ -2149,8 +2161,8 @@ script_mod! {
                                 height: Fit
                                 flow: Down
                                 spacing: 10
-                                BodyLabel{text: "YOU MAY ALSO LOVE" draw_text.color: theme_signal draw_text.text_style.font_size: 10}
-                                BodyLabel{text: "More pieces to explore" draw_text.color: theme_paper draw_text.text_style.font_size: 22}
+                                MonoLabel{text: "YOU MAY ALSO LOVE" draw_text.color: theme_signal draw_text.text_style.font_size: 10}
+                                DisplayLabel{text: "More pieces to explore" draw_text.color: theme_paper draw_text.text_style.font_size: 22}
                                 View{
                                     width: Fill
                                     height: Fit

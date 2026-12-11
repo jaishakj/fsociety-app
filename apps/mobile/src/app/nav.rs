@@ -187,6 +187,14 @@ impl App {
             self.deactivate_card_badges(cx, super::screens::catalogue::catalogue_card_paths());
         }
         if !matches!(&route, routes::Route::Product(_)) {
+            let stock_badge = self.ui.widget(cx, ids!(product_stock_badge));
+            crate::kicks_fx::set_urgency_badge(
+                cx,
+                &stock_badge,
+                0.0,
+                false,
+                self.persistent_state.settings.reduced_motion,
+            );
             self.deactivate_card_badges(
                 cx,
                 super::screens::catalogue::related_product_card_paths(),
