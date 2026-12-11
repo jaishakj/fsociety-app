@@ -196,6 +196,14 @@ impl ImageLoader {
         (removed, freed)
     }
 
+    /// Return a synchronous memory-cache hit without queuing a worker fetch
+    /// or signaling the UI thread again.
+    pub fn cached_bytes(&self, url: &str) -> Option<Arc<[u8]>> {
+        parse_image_url(url).ok()?;
+        let mut state = self.state.lock().ok()?;
+        state.memory.as_mut()?.get(url)
+    }
+
     /// Queue a URL once even when several cards request the same image. Cached
     /// bytes are returned immediately through the result receiver.
     pub fn load(&self, url: impl Into<String>) -> Result<(), String> {
@@ -509,5 +517,26 @@ mod tests {
         let (bytes, exceeded) = read_image_bounded(Cursor::new(payload)).unwrap();
         assert!(exceeded);
         assert_eq!(bytes.len() as u64, super::MAX_IMAGE_BYTES);
+    }
+
+    #[test]
+    fn cached_bytes_returns_memory_hit_without_receiving_queue() {
+        let dir = std::env::temp_dir().join("fsociety-image-fastpath-test");
+        let (loader, rx) = super::ImageLoader::new(dir);
+        let url = "https://images.example.test/fastpath.png";
+        {
+            let mut state = loader.state.lock().unwrap();
+            state
+                .memory
+                .as_mut()
+                .unwrap()
+                .insert(url.to_owned(), Arc::from([10_u8, 20, 30]));
+        }
+        let hit = loader.cached_bytes(url).expect("memory cache hit expected");
+        assert_eq!(&*hit, &[10_u8, 20, 30]);
+        assert!(rx.try_recv().is_err());
+        assert!(loader
+            .cached_bytes("http://images.example.test/bad.png")
+            .is_none());
     }
 }

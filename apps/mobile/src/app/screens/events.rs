@@ -293,6 +293,35 @@ impl MatchEvent for App {
             .and_then(|(index, _)| self.related_products.get(index))
             .map(|product| routes::Route::Product(product.slug.clone()));
 
+        let toggled_card_wishlist = super::catalogue::catalogue_card_paths()
+            .iter()
+            .enumerate()
+            .find(|(_, card)| {
+                !card.save.is_empty() && self.ui.button(cx, &card.save).clicked(actions)
+            })
+            .and_then(|(index, _)| self.catalogue_items.get(index).cloned())
+            .or_else(|| {
+                super::catalogue::home_dress_card_paths()
+                    .iter()
+                    .enumerate()
+                    .find(|(_, card)| {
+                        !card.save.is_empty() && self.ui.button(cx, &card.save).clicked(actions)
+                    })
+                    .and_then(|(index, _)| self.home_dress_items.get(index).cloned())
+            })
+            .or_else(|| {
+                super::catalogue::related_product_card_paths()
+                    .iter()
+                    .enumerate()
+                    .find(|(_, card)| {
+                        !card.save.is_empty() && self.ui.button(cx, &card.save).clicked(actions)
+                    })
+                    .and_then(|(index, _)| self.related_products.get(index).cloned())
+            });
+        if let Some(product) = toggled_card_wishlist {
+            self.toggle_product_wishlist(cx, &product);
+        }
+
         if self.ui.button(cx, ids!(search_button)).clicked(actions) {
             let next_open = !self.search_open;
             self.set_search_panel_open(cx, next_open);
@@ -328,6 +357,17 @@ impl MatchEvent for App {
             .and_then(|index| self.persistent_state.recent_searches.get(index).cloned())
         {
             self.submit_catalogue_search(cx, &query);
+        }
+        let clicked_trending = [
+            ids!(search_trending_0),
+            ids!(search_trending_1),
+            ids!(search_trending_2),
+            ids!(search_trending_3),
+        ]
+        .iter()
+        .position(|chip_id| self.ui.button(cx, *chip_id).clicked(actions));
+        if let Some(index) = clicked_trending {
+            self.activate_trending_search_chip(cx, index);
         }
         if self
             .ui
@@ -455,28 +495,27 @@ impl MatchEvent for App {
         }
         if self
             .ui
+            .button(cx, ids!(product_fit_toggle))
+            .clicked(actions)
+        {
+            self.product_fit_open = !self.product_fit_open;
+            self.render_product(cx);
+        }
+        if self
+            .ui
+            .button(cx, ids!(product_auth_toggle))
+            .clicked(actions)
+        {
+            self.product_auth_open = !self.product_auth_open;
+            self.render_product(cx);
+        }
+        if self
+            .ui
             .button(cx, ids!(product_save_button))
             .clicked(actions)
         {
-            if let Some(product) = self.current_product.as_ref() {
-                let item = fsociety_store::WishlistItem {
-                    id: product.id.clone(),
-                    slug: product.slug.clone(),
-                    name: product.name.clone(),
-                    price: product.price.to_string(),
-                    currency: product.currency.clone(),
-                    image: product
-                        .images
-                        .iter()
-                        .min_by_key(|image| image.position)
-                        .map(|image| image.url.clone()),
-                    category_slug: product.category.slug.clone(),
-                    category_name: product.category.name.clone(),
-                };
-                self.persistent_state.wishlist.toggle(item);
-                self.persist_state();
-                self.render_wishlist(cx);
-                self.render_product(cx);
+            if let Some(product) = self.current_product.clone() {
+                self.toggle_product_wishlist(cx, &product);
             }
         }
         if self
@@ -696,11 +735,15 @@ impl MatchEvent for App {
         if self.ui.button(cx, ids!(boop_button)).clicked(actions) {
             let mascot = self.ui.widget(cx, ids!(hero_mascot_image));
             if let Some((count, dizzy)) = crate::mascot::trigger_boop(cx, &mascot) {
+                let stage = self.ui.widget(cx, ids!(home_editorial_stage));
+                crate::kicks_fx::trigger_editorial_stage_pulse(cx, &stage);
                 self.update_hero_mascot_status(cx, count, dizzy);
             }
         } else if let Some((count, dizzy)) =
             crate::mascot::booped_action(&self.ui.widget(cx, ids!(hero_mascot_image)), actions)
         {
+            let stage = self.ui.widget(cx, ids!(home_editorial_stage));
+            crate::kicks_fx::trigger_editorial_stage_pulse(cx, &stage);
             self.update_hero_mascot_status(cx, count, dizzy);
         }
 
@@ -711,11 +754,15 @@ impl MatchEvent for App {
         {
             let mascot = self.ui.widget(cx, ids!(reality_mascot_image));
             if let Some((count, dizzy)) = crate::mascot::trigger_boop(cx, &mascot) {
+                let stage = self.ui.widget(cx, ids!(reality_editorial_stage));
+                crate::kicks_fx::trigger_editorial_stage_pulse(cx, &stage);
                 self.update_reality_mascot_status(cx, count, dizzy);
             }
         } else if let Some((count, dizzy)) =
             crate::mascot::booped_action(&self.ui.widget(cx, ids!(reality_mascot_image)), actions)
         {
+            let stage = self.ui.widget(cx, ids!(reality_editorial_stage));
+            crate::kicks_fx::trigger_editorial_stage_pulse(cx, &stage);
             self.update_reality_mascot_status(cx, count, dizzy);
         }
 
@@ -810,6 +857,7 @@ impl App {
         search_button.set_open(cx, open);
         if open {
             self.render_recent_searches(cx);
+            self.render_trending_searches(cx);
         }
         let input = self.ui.text_input(cx, ids!(search_input));
         if open {
@@ -817,6 +865,40 @@ impl App {
             input.take_key_focus(cx);
         } else {
             cx.revert_key_focus();
+        }
+    }
+
+    fn render_trending_searches(&self, cx: &mut Cx) {
+        let labels = trending_search_labels(&self.catalogue_categories);
+        for (chip_id, label) in [
+            ids!(search_trending_0),
+            ids!(search_trending_1),
+            ids!(search_trending_2),
+            ids!(search_trending_3),
+        ]
+        .into_iter()
+        .zip(labels.iter())
+        {
+            self.ui.widget(cx, chip_id).set_text(cx, label);
+        }
+    }
+
+    fn activate_trending_search_chip(&mut self, cx: &mut Cx, index: usize) {
+        if let Some(category) = self.catalogue_categories.get(index).cloned() {
+            self.search_query.clear();
+            self.ui.text_input(cx, ids!(search_input)).set_text(cx, "");
+            self.selected_category = Some(category.slug);
+            self.set_search_panel_open(cx, false);
+            self.render_category_buttons(cx);
+            self.request_catalogue_page(cx, 1);
+            if !matches!(&self.route, Some(routes::Route::Shop)) {
+                self.navigate_to(cx, routes::Route::Shop);
+            }
+            return;
+        }
+        let labels = trending_search_labels(&self.catalogue_categories);
+        if let Some(term) = labels.get(index) {
+            self.submit_catalogue_search(cx, term);
         }
     }
 
@@ -831,7 +913,7 @@ impl App {
         self.ui
             .text_input(cx, ids!(search_input))
             .set_text(cx, &normalized);
-        cx.revert_key_focus();
+        self.set_search_panel_open(cx, false);
         self.request_catalogue_page(cx, 1);
         if !matches!(&self.route, Some(routes::Route::Shop)) {
             self.navigate_to(cx, routes::Route::Shop);
@@ -846,5 +928,72 @@ impl App {
         if had_query {
             self.request_catalogue_page(cx, 1);
         }
+    }
+
+    fn toggle_product_wishlist(&mut self, cx: &mut Cx, product: &fsociety_api::Product) {
+        let item = fsociety_store::WishlistItem {
+            id: product.id.clone(),
+            slug: product.slug.clone(),
+            name: product.name.clone(),
+            price: product.price.to_string(),
+            currency: product.currency.clone(),
+            image: product
+                .images
+                .iter()
+                .min_by_key(|image| image.position)
+                .map(|image| image.url.clone()),
+            category_slug: product.category.slug.clone(),
+            category_name: product.category.name.clone(),
+        };
+        self.persistent_state.wishlist.toggle(item);
+        self.persist_state();
+        self.render_wishlist(cx);
+        match &self.route {
+            Some(routes::Route::Home) => self.render_home_dress_products(cx),
+            Some(routes::Route::Shop) => self.render_catalogue_products(cx),
+            Some(routes::Route::Product(_)) => self.render_product(cx),
+            _ => {}
+        }
+    }
+}
+
+fn trending_search_labels(categories: &[fsociety_api::Category]) -> [String; 4] {
+    const FALLBACK: [&str; 4] = ["DRESS", "FOOTWEAR", "JACKET", "LIMITED"];
+    let mut labels = FALLBACK.map(str::to_owned);
+    for (slot, category) in categories.iter().take(4).enumerate() {
+        let trimmed = category.name.trim();
+        if !trimmed.is_empty() {
+            labels[slot] = trimmed.to_ascii_uppercase();
+        }
+    }
+    labels
+}
+
+#[cfg(test)]
+mod tests {
+    use super::trending_search_labels;
+
+    #[test]
+    fn trending_search_labels_prefers_live_categories_with_fallback() {
+        let categories = vec![
+            fsociety_api::Category {
+                id: "1".into(),
+                name: "Dresses".into(),
+                slug: "dress".into(),
+            },
+            fsociety_api::Category {
+                id: "2".into(),
+                name: "Foot Wears".into(),
+                slug: "foot-wears".into(),
+            },
+        ];
+        assert_eq!(
+            trending_search_labels(&categories),
+            ["DRESSES", "FOOT WEARS", "JACKET", "LIMITED"]
+        );
+        assert_eq!(
+            trending_search_labels(&[]),
+            ["DRESS", "FOOTWEAR", "JACKET", "LIMITED"]
+        );
     }
 }

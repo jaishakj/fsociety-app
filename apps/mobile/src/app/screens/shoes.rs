@@ -76,6 +76,8 @@ pub(in crate::app) fn shoes_card_paths() -> &'static [ProductCardPaths] {
             "kicks_name",
             "kicks_price",
             "kicks_meta",
+            "kicks_badge",
+            "",
             "",
         )
     })
@@ -91,6 +93,8 @@ pub(in crate::app) fn shoes_drop_card_paths() -> &'static [ProductCardPaths] {
             "drop_name",
             "drop_price",
             "drop_stock",
+            "drop_badge",
+            "",
             "",
         )
     })
@@ -249,6 +253,8 @@ impl App {
         let is_shoes_route = matches!(&self.route, Some(routes::Route::Shoes));
         let show_badges = self.persistent_state.settings.show_stock_badges;
 
+        let reduced_motion = self.persistent_state.settings.reduced_motion;
+        let lead_badge = self.ui.widget(cx, ids!(shoes_lead_badge));
         if let Some(lead) = visible_items.first() {
             self.ui
                 .view(cx, ids!(shoes_lead_card))
@@ -270,6 +276,14 @@ impl App {
             self.ui
                 .label(cx, ids!(shoes_lead_stock))
                 .set_text(cx, &lead_stock);
+            let lead_tone = crate::kicks_fx::urgency_tone_for_stock(lead.stock, true, show_badges);
+            crate::kicks_fx::set_urgency_badge(
+                cx,
+                &lead_badge,
+                lead_tone,
+                is_shoes_route,
+                reduced_motion,
+            );
             if let Some(image_url) = lead
                 .images
                 .iter()
@@ -282,6 +296,7 @@ impl App {
             self.ui
                 .view(cx, ids!(shoes_lead_card))
                 .set_visible(cx, false);
+            crate::kicks_fx::set_urgency_badge(cx, &lead_badge, 0.0, false, reduced_motion);
         }
 
         let drop_count = total.saturating_sub(1).min(SHOES_DROP_SLOTS);
@@ -296,7 +311,9 @@ impl App {
             self.ui
                 .widget(cx, &card.card)
                 .set_visible(cx, product.is_some());
+            let badge_widget = self.ui.widget(cx, &card.badge);
             let Some(product) = product else {
+                crate::kicks_fx::set_urgency_badge(cx, &badge_widget, 0.0, false, reduced_motion);
                 continue;
             };
             let badge = if show_badges {
@@ -304,6 +321,14 @@ impl App {
             } else {
                 "READY".to_owned()
             };
+            let tone = crate::kicks_fx::urgency_tone_for_stock(product.stock, true, show_badges);
+            crate::kicks_fx::set_urgency_badge(
+                cx,
+                &badge_widget,
+                tone,
+                is_shoes_route,
+                reduced_motion,
+            );
             self.ui.label(cx, &card.meta).set_text(cx, &badge);
             self.ui.label(cx, &card.name).set_text(cx, &product.name);
             self.ui
@@ -330,7 +355,9 @@ impl App {
             self.ui
                 .widget(cx, &card.card)
                 .set_visible(cx, product.is_some());
+            let badge_widget = self.ui.widget(cx, &card.badge);
             let Some(product) = product else {
+                crate::kicks_fx::set_urgency_badge(cx, &badge_widget, 0.0, false, reduced_motion);
                 continue;
             };
             self.ui.label(cx, &card.name).set_text(cx, &product.name);
@@ -342,6 +369,14 @@ impl App {
             } else {
                 "READY".to_owned()
             };
+            let tone = crate::kicks_fx::urgency_tone_for_stock(product.stock, true, show_badges);
+            crate::kicks_fx::set_urgency_badge(
+                cx,
+                &badge_widget,
+                tone,
+                is_shoes_route,
+                reduced_motion,
+            );
             self.ui.label(cx, &card.meta).set_text(cx, &meta_text);
             if let Some(image_url) = product
                 .images

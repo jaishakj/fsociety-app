@@ -189,6 +189,25 @@ impl App {
         self.ui
             .view(cx, ids!(bag_items_list))
             .set_visible(cx, !is_empty);
+        let is_checkout = matches!(&self.route, Some(crate::routes::Route::Checkout));
+        let reduced_motion = self.persistent_state.settings.reduced_motion;
+        let readiness = if is_empty {
+            0.0
+        } else if self.account_profile_ready {
+            1.0
+        } else if self.account_user.is_some() {
+            0.67
+        } else {
+            0.34
+        };
+        let readiness_bar = self.ui.widget(cx, ids!(bag_readiness_bar));
+        crate::kicks_fx::set_vault_progress(
+            cx,
+            &readiness_bar,
+            readiness,
+            is_checkout,
+            reduced_motion,
+        );
 
         if is_empty {
             self.ui

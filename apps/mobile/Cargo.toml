@@ -9,6 +9,7 @@ rust-version = "1.88"
 makepad-widgets = { git = "https://github.com/makepad/makepad.git", rev = "506ec05105b9adb08d1d21f9879df181b5244ea7" }
 makepad-gltf = { git = "https://github.com/makepad/makepad.git", rev = "506ec05105b9adb08d1d21f9879df181b5244ea7" }
 fsociety-api = { path = "../../crates/api" }
+fsociety-fx = { path = "../../crates/fx" }
 fsociety-store = { path = "../../crates/store" }
 fsociety-theme = { path = "../../crates/theme" }
 chrono = { version = "0.4.42", default-features = false, features = ["clock"] }

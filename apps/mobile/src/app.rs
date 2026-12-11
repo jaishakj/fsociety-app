@@ -152,6 +152,12 @@ pub struct App {
     #[rust]
     product_quantity: u32,
     #[rust]
+    product_cop_until: Option<f64>,
+    #[rust]
+    product_fit_open: bool,
+    #[rust]
+    product_auth_open: bool,
+    #[rust]
     account_user: Option<fsociety_api::User>,
     #[rust]
     account_profile_ready: bool,
@@ -293,6 +299,23 @@ impl App {
             return;
         }
         self.loaded_image_urls.remove(image_id);
+        if let Some(bytes) = self
+            .image_loader
+            .as_ref()
+            .and_then(|loader| loader.cached_bytes(url))
+        {
+            self.image_targets.remove(image_id);
+            if self
+                .ui
+                .image(cx, image_id)
+                .load_image_from_data_async(cx, Path::new(url), bytes)
+                .is_ok()
+            {
+                self.loaded_image_urls
+                    .insert(image_id.to_vec(), url.to_owned());
+                return;
+            }
+        }
         self.image_targets.insert(image_id.to_vec(), url.to_owned());
         if self
             .image_loader
@@ -332,6 +355,7 @@ impl App {
                             )
                             .is_ok()
                         {
+                            self.image_targets.remove(&image_id);
                             self.loaded_image_urls.insert(image_id, result.url.clone());
                         }
                     }
@@ -455,18 +479,7 @@ impl App {
                     self.home_dress_loaded = true;
                     self.featured_slug = featured.as_ref().map(|product| product.slug.clone());
                     self.featured_product = featured.clone();
-                    self.ui
-                        .view(cx, ids!(featured_product_showcase))
-                        .set_visible(cx, featured.is_some());
-                    if let Some(image_url) = featured.as_ref().and_then(|product| {
-                        product
-                            .images
-                            .iter()
-                            .min_by_key(|image| image.position)
-                            .map(|image| image.url.as_str())
-                    }) {
-                        self.queue_image(cx, ids!(featured_product_image), image_url);
-                    }
+                    self.render_featured_product(cx, featured.as_ref());
                     self.render_home_dress_products(cx);
                 }
                 data::DataEvent::Products {
@@ -626,6 +639,8 @@ impl App {
                         self.selected_product_size = self.default_size_for_product(&product);
                         self.product_image_index = 0;
                         self.product_quantity = 1;
+                        self.product_fit_open = false;
+                        self.product_auth_open = false;
                         self.ui
                             .label(cx, ids!(product_action_status))
                             .set_text(cx, "");
@@ -960,6 +975,19 @@ impl AppMain for App {
                 self.hero_decrypt_started = None;
             }
 
+            if let Some(until) = self.product_cop_until {
+                if matches!(&self.route, Some(routes::Route::Product(_))) {
+                    if Cx::monotonic_now() < until {
+                        animation_active = true;
+                    } else {
+                        self.product_cop_until = None;
+                        self.render_product(cx);
+                    }
+                } else {
+                    self.product_cop_until = None;
+                }
+            }
+
             self.next_frame = if animation_active {
                 cx.new_next_frame()
             } else {
@@ -982,9 +1010,13 @@ impl AppMain for App {
                 if let Some(index) = self.product_thumbnail_tap(cx, &release) {
                     self.product_image_index = index;
                     self.load_product_gallery(cx);
+                    let stage = self.ui.widget(cx, ids!(product_stage_bg));
+                    crate::kicks_fx::trigger_product_stage_flash(cx, &stage);
                 } else if let Some(index) = self.product_gallery_swipe(cx, &release) {
                     self.product_image_index = index;
                     self.load_product_gallery(cx);
+                    let stage = self.ui.widget(cx, ids!(product_stage_bg));
+                    crate::kicks_fx::trigger_product_stage_flash(cx, &stage);
                 }
             }
             if release.is_tap_in(self.ui.widget(cx, ids!(app_wordmark)).area().rect(cx)) {

@@ -165,6 +165,41 @@ impl App {
         self.ui
             .view(cx, ids!(featured_product_showcase))
             .set_visible(cx, false);
+        let featured_stage = self.ui.widget(cx, ids!(featured_spotlight_bg));
+        crate::kicks_fx::set_editorial_stage_active(
+            cx,
+            &featured_stage,
+            false,
+            self.persistent_state.settings.reduced_motion,
+        );
+        let featured_badge = self.ui.widget(cx, ids!(featured_stock_badge));
+        crate::kicks_fx::set_urgency_badge(
+            cx,
+            &featured_badge,
+            0.0,
+            false,
+            self.persistent_state.settings.reduced_motion,
+        );
+        if !matches!(&route, routes::Route::Home) {
+            self.deactivate_card_badges(cx, super::screens::catalogue::home_dress_card_paths());
+        }
+        if !matches!(&route, routes::Route::Shop) {
+            self.deactivate_card_badges(cx, super::screens::catalogue::catalogue_card_paths());
+        }
+        if !matches!(&route, routes::Route::Product(_)) {
+            let stock_badge = self.ui.widget(cx, ids!(product_stock_badge));
+            crate::kicks_fx::set_urgency_badge(
+                cx,
+                &stock_badge,
+                0.0,
+                false,
+                self.persistent_state.settings.reduced_motion,
+            );
+            self.deactivate_card_badges(
+                cx,
+                super::screens::catalogue::related_product_card_paths(),
+            );
+        }
         self.ui
             .widget(cx, ids!(product_status))
             .set_visible(cx, matches!(&route, routes::Route::Shop));
@@ -193,6 +228,18 @@ impl App {
         self.ui
             .view(cx, ids!(shoes_screen))
             .set_visible(cx, is_shoes);
+        if !is_shoes {
+            let lead_badge = self.ui.widget(cx, ids!(shoes_lead_badge));
+            crate::kicks_fx::set_urgency_badge(
+                cx,
+                &lead_badge,
+                0.0,
+                false,
+                self.persistent_state.settings.reduced_motion,
+            );
+            self.deactivate_card_badges(cx, super::screens::shoes::shoes_drop_card_paths());
+            self.deactivate_card_badges(cx, super::screens::shoes::shoes_card_paths());
+        }
         self.ui
             .view(cx, ids!(kicks_mascot_art))
             .set_visible(cx, is_shoes && mascots_enabled);
@@ -310,6 +357,7 @@ impl App {
             .widget(cx, ids!(catalogue_content))
             .set_scroll_pos(cx, scroll_position);
         self.next_frame = NextFrame::default();
+        self.product_cop_until = None;
         self.hero_decrypt_started = None;
         self.hero_decrypt_pending = !self.persistent_state.settings.reduced_motion
             && matches!(&route, routes::Route::Home | routes::Route::Shop);
@@ -339,6 +387,20 @@ impl App {
             mascots_enabled && matches!(&route, routes::Route::Shoes),
         );
         let reduced_motion = self.persistent_state.settings.reduced_motion;
+        let home_stage = self.ui.widget(cx, ids!(home_editorial_stage));
+        crate::kicks_fx::set_editorial_stage_active(
+            cx,
+            &home_stage,
+            mascots_enabled && matches!(&route, routes::Route::Home),
+            reduced_motion,
+        );
+        let reality_stage = self.ui.widget(cx, ids!(reality_editorial_stage));
+        crate::kicks_fx::set_editorial_stage_active(
+            cx,
+            &reality_stage,
+            mascots_enabled && matches!(&route, routes::Route::Reality | routes::Route::Topics),
+            reduced_motion,
+        );
         let kicks_stage = self.ui.widget(cx, ids!(kicks_stage_bg));
         crate::kicks_fx::set_kicks_stage_active(
             cx,
@@ -353,7 +415,34 @@ impl App {
             matches!(&route, routes::Route::Shoes),
             reduced_motion,
         );
+        if !matches!(&route, routes::Route::Checkout) {
+            let bag_bar = self.ui.widget(cx, ids!(bag_readiness_bar));
+            crate::kicks_fx::set_vault_progress(cx, &bag_bar, 0.0, false, reduced_motion);
+        }
+        if !matches!(
+            &route,
+            routes::Route::Account
+                | routes::Route::SignIn
+                | routes::Route::SignUp
+                | routes::Route::AccountSetup
+        ) {
+            let milestone_bar = self.ui.widget(cx, ids!(account_milestone_progress));
+            crate::kicks_fx::set_vault_progress(cx, &milestone_bar, 0.0, false, reduced_motion);
+        }
+        if !matches!(&route, routes::Route::Product(_)) {
+            let product_stage = self.ui.widget(cx, ids!(product_stage_bg));
+            crate::kicks_fx::set_product_stage_state(
+                cx,
+                &product_stage,
+                false,
+                false,
+                0,
+                1,
+                reduced_motion,
+            );
+        }
         self.route = Some(route.clone());
+        self.render_account_milestones(cx);
         let active_tab = self.navigation.active_tab();
         let active_color = theme_vec4(fsociety_theme::GLASS_EDGE_LIGHT);
         let kicks_active_color = theme_vec4(fsociety_theme::KICKS_VOLT);
@@ -435,19 +524,7 @@ impl App {
                     self.featured_slug = featured_product
                         .as_ref()
                         .map(|product| product.slug.clone());
-                    self.ui
-                        .view(cx, ids!(featured_product_showcase))
-                        .set_visible(cx, featured_product.is_some());
-                    let featured_image = featured_product.and_then(|product| {
-                        product
-                            .images
-                            .into_iter()
-                            .min_by_key(|image| image.position)
-                            .map(|image| image.url)
-                    });
-                    if let Some(image_url) = featured_image {
-                        self.queue_image(cx, ids!(featured_product_image), &image_url);
-                    }
+                    self.render_featured_product(cx, featured_product.as_ref());
                     self.render_home_dress_products(cx);
                 } else {
                     self.render_home_dress_products(cx);
@@ -536,6 +613,8 @@ impl App {
                     self.current_product = Some(cached);
                     self.product_image_index = 0;
                     self.product_quantity = 1;
+                    self.product_fit_open = false;
+                    self.product_auth_open = false;
                     self.ui
                         .label(cx, ids!(product_action_status))
                         .set_text(cx, "");
@@ -554,6 +633,8 @@ impl App {
                     self.selected_product_size = None;
                     self.product_image_index = 0;
                     self.product_quantity = 1;
+                    self.product_fit_open = false;
+                    self.product_auth_open = false;
                     self.ui
                         .label(cx, ids!(product_name_label))
                         .set_text(cx, "Loading piece…");
@@ -596,6 +677,12 @@ impl App {
                     self.ui
                         .view(cx, ids!(product_thumb_frame_3))
                         .set_visible(cx, false);
+                    self.ui
+                        .view(cx, ids!(product_fit_panel))
+                        .set_visible(cx, false);
+                    self.ui
+                        .view(cx, ids!(product_auth_panel))
+                        .set_visible(cx, false);
                 }
                 if let Some(worker) = self.data.as_ref() {
                     if let Err(error) = worker.product(slug) {
@@ -621,30 +708,64 @@ impl App {
 
     pub(in crate::app) fn render_account_milestones(&mut self, cx: &mut Cx) {
         let show = self.persistent_state.settings.show_style_milestones;
+        let reduced_motion = self.persistent_state.settings.reduced_motion;
         self.ui
             .view(cx, ids!(account_milestone_card))
             .set_visible(cx, show);
+        let tier_badge = self.ui.widget(cx, ids!(account_tier_badge));
+        let bar = self.ui.widget(cx, ids!(account_milestone_progress));
         if !show {
+            crate::kicks_fx::set_urgency_badge(cx, &tier_badge, 0.0, false, reduced_motion);
+            crate::kicks_fx::set_vault_progress(cx, &bar, 0.0, false, reduced_motion);
             return;
         }
         let (tier, explored, score, next_target) = self.persistent_state.style_milestone_tier();
         let saved = self.persistent_state.wishlist.items.len();
         let bag = self.persistent_state.cart.total_count() as usize;
+        let (pill_label, tier_tone) = account_tier_badge_meta(tier);
         let title = format!("{tier} Tier · {score} pts");
         let detail = if tier == "Archivist" {
-            format!("{explored} explored · {saved} saved · {bag} in bag · Top collector tier")
+            "Top FSOCIETY collector status unlocked across devices.".to_owned()
         } else {
             let remaining = next_target.saturating_sub(score);
-            format!(
-                "{explored} explored · {saved} saved · {bag} in bag · {remaining} pts to next tier"
-            )
+            format!("{remaining} pts to unlock next collector access tier")
         };
+        self.ui
+            .label(cx, ids!(account_tier_pill))
+            .set_text(cx, pill_label);
         self.ui
             .label(cx, ids!(account_milestone_title))
             .set_text(cx, &title);
         self.ui
+            .label(cx, ids!(account_stat_explored))
+            .set_text(cx, &explored.to_string());
+        self.ui
+            .label(cx, ids!(account_stat_saved))
+            .set_text(cx, &saved.to_string());
+        self.ui
+            .label(cx, ids!(account_stat_bag))
+            .set_text(cx, &bag.to_string());
+        self.ui
             .label(cx, ids!(account_milestone_detail))
             .set_text(cx, &detail);
+        let progress = if tier == "Archivist" {
+            1.0
+        } else if next_target > 0 {
+            (score as f32 / next_target as f32).clamp(0.0, 1.0)
+        } else {
+            0.0
+        };
+        let on_account = matches!(
+            &self.route,
+            Some(
+                routes::Route::Account
+                    | routes::Route::SignIn
+                    | routes::Route::SignUp
+                    | routes::Route::AccountSetup
+            )
+        );
+        crate::kicks_fx::set_urgency_badge(cx, &tier_badge, tier_tone, on_account, reduced_motion);
+        crate::kicks_fx::set_vault_progress(cx, &bar, progress, on_account, reduced_motion);
     }
 
     pub(in crate::app) fn find_cached_product(
@@ -664,11 +785,45 @@ impl App {
     }
 }
 
+fn account_tier_badge_meta(tier: &str) -> (&'static str, f32) {
+    match tier {
+        "Archivist" => ("TIER 04 // ARCHIVE", 3.0),
+        "Insider" => ("TIER 03 // INSIDER", 3.0),
+        "Curator" => ("TIER 02 // CURATOR", 1.0),
+        _ => ("TIER 01 // LOOK", 0.0),
+    }
+}
+
 fn time_of_day_greeting() -> &'static str {
     match chrono::Local::now().hour() {
         5..=11 => "Good morning. The day is yours.",
         12..=16 => "Good afternoon. Take your time.",
         17..=21 => "Good evening. Make it count.",
         _ => "Still up? Find something worth the night.",
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::account_tier_badge_meta;
+
+    #[test]
+    fn collector_tier_badge_meta_maps_all_tiers() {
+        assert_eq!(
+            account_tier_badge_meta("First Look"),
+            ("TIER 01 // LOOK", 0.0)
+        );
+        assert_eq!(
+            account_tier_badge_meta("Curator"),
+            ("TIER 02 // CURATOR", 1.0)
+        );
+        assert_eq!(
+            account_tier_badge_meta("Insider"),
+            ("TIER 03 // INSIDER", 3.0)
+        );
+        assert_eq!(
+            account_tier_badge_meta("Archivist"),
+            ("TIER 04 // ARCHIVE", 3.0)
+        );
     }
 }
