@@ -1259,10 +1259,8 @@ impl Widget for BagPortalWidget {
                         .as_ref()
                         .map(|s| format!(" · {}", cart_size_label(s)))
                         .unwrap_or_default();
-                    let details = format!(
-                        "{}\n{} {}{}",
-                        entry.name, entry.currency, entry.price, size
-                    );
+                    let details =
+                        format!("{}\n{} {}{}", entry.name, entry.currency, entry.price, size);
                     let line_total = format!("LINE · {}", bag_line_total_text(entry));
                     let qty = entry.quantity.to_string();
                     let max_qty = self.max_quantities.get(&entry.id).copied().unwrap_or(99);
@@ -1572,7 +1570,10 @@ impl ShoesGridPortalWidget {
         let list = self.view.portal_list(cx, ids!(shoes_portal));
         for (row_idx, row_item) in list.items_with_actions(actions) {
             if row_idx == 0 {
-                if row_item.button(cx, ids!(kicks_boop_button)).clicked(actions) {
+                if row_item
+                    .button(cx, ids!(kicks_boop_button))
+                    .clicked(actions)
+                {
                     let mascot = row_item.widget(cx, ids!(kicks_mascot_image));
                     let _ = crate::kicks_3d::trigger_boop(cx, &mascot);
                     let stage = row_item.widget(cx, ids!(kicks_stage_bg));
@@ -1673,8 +1674,12 @@ impl ShoesGridPortalWidget {
         crate::kicks_fx::set_kicks_stage_active(cx, &stage, active, rm);
         let mascot = header.widget(cx, ids!(kicks_mascot_image));
         crate::kicks_3d::set_active_with_motion(cx, &mascot, mascots, rm);
-        header.view(cx, ids!(kicks_mascot_art)).set_visible(cx, mascots);
-        header.view(cx, ids!(kicks_mascot_dock)).set_visible(cx, mascots);
+        header
+            .view(cx, ids!(kicks_mascot_art))
+            .set_visible(cx, mascots);
+        header
+            .view(cx, ids!(kicks_mascot_dock))
+            .set_visible(cx, mascots);
         header
             .widget(cx, ids!(kicks_mascot_status))
             .set_visible(cx, mascots);
@@ -1694,7 +1699,9 @@ impl ShoesGridPortalWidget {
         crate::kicks_fx::set_kicks_spotlight_active(cx, &spotlight, active, rm);
         let lead_badge = header.widget(cx, ids!(shoes_lead_badge));
         if let Some(lead) = self.items.first() {
-            header.view(cx, ids!(shoes_lead_card)).set_visible(cx, active);
+            header
+                .view(cx, ids!(shoes_lead_card))
+                .set_visible(cx, active);
             Self::set_header_label(
                 &mut self.header_text_cache,
                 cx,
@@ -1752,7 +1759,9 @@ impl ShoesGridPortalWidget {
                 ImagePriority::Visible,
             );
         } else {
-            header.view(cx, ids!(shoes_lead_card)).set_visible(cx, false);
+            header
+                .view(cx, ids!(shoes_lead_card))
+                .set_visible(cx, false);
             crate::kicks_fx::set_urgency_badge(cx, &lead_badge, 0.0, false, rm);
         }
 

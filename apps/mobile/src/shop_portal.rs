@@ -578,7 +578,9 @@ impl Widget for CategoryStripPortalWidget {
                         )
                     };
                     if self.text_cache.get(&idx).map(String::as_str) != Some(label.as_str()) {
-                        chip_item.button(cx, ids!(cat_chip_btn)).set_text(cx, &label);
+                        chip_item
+                            .button(cx, ids!(cat_chip_btn))
+                            .set_text(cx, &label);
                         self.text_cache.insert(idx, label);
                     }
                     chip_item

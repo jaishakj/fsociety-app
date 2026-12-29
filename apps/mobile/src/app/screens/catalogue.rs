@@ -849,7 +849,9 @@ impl App {
                 self.ui
                     .view(cx, ids!(shop_portal_loading_skeleton))
                     .set_visible(cx, false);
-                self.ui.widget(cx, ids!(shop_grid_portal)).set_visible(cx, true);
+                self.ui
+                    .widget(cx, ids!(shop_grid_portal))
+                    .set_visible(cx, true);
                 for skeleton_id in [ids!(shop_skeleton_0), ids!(shop_skeleton_1)] {
                     let skeleton = self.ui.widget(cx, skeleton_id);
                     crate::ui::set_fireflies_active(cx, &skeleton, false);

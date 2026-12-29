@@ -26,8 +26,10 @@ pub(in crate::app) fn append_unique_concepts(
 
 impl App {
     pub(in crate::app) fn sync_reality_topics_portal(&mut self, cx: &mut Cx) {
-        let route_active =
-            matches!(&self.route, Some(routes::Route::Reality | routes::Route::Topics));
+        let route_active = matches!(
+            &self.route,
+            Some(routes::Route::Reality | routes::Route::Topics)
+        );
         let status_text = if self.reality_topics.is_empty() {
             "No Reality topics are available right now.".to_owned()
         } else {
