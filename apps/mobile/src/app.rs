@@ -1880,6 +1880,9 @@ impl AppMain for App {
     }
 
     fn handle_event(&mut self, cx: &mut Cx, event: &Event) {
+        if matches!(event, Event::Scroll(_)) || self.is_page_transitioning() {
+            crate::kicks_fx::notify_scroll_activity(Cx::monotonic_now());
+        }
         if let Event::BackPressed { handled } = event {
             if !handled.get() && self.navigate_back(cx) {
                 handled.set(true);

@@ -447,25 +447,28 @@ impl App {
         } else {
             self.next_frame = NextFrame::default();
         }
+        let reduced_motion = self.persistent_state.settings.reduced_motion;
         let hero_mascot = self.ui.widget(cx, ids!(hero_mascot_image));
-        crate::mascot::set_active(
+        crate::mascot::set_active_with_motion(
             cx,
             &hero_mascot,
             mascots_enabled && matches!(&route, routes::Route::Home),
+            reduced_motion,
         );
         let reality_mascot = self.ui.widget(cx, ids!(reality_mascot_image));
-        crate::mascot::set_active(
+        crate::mascot::set_active_with_motion(
             cx,
             &reality_mascot,
             mascots_enabled && matches!(&route, routes::Route::Reality | routes::Route::Topics),
+            reduced_motion,
         );
         let kicks_mascot = self.ui.widget(cx, ids!(kicks_mascot_image));
-        crate::mascot::set_active(
+        crate::kicks_3d::set_active_with_motion(
             cx,
             &kicks_mascot,
             mascots_enabled && matches!(&route, routes::Route::Shoes),
+            reduced_motion,
         );
-        let reduced_motion = self.persistent_state.settings.reduced_motion;
         let home_stage = self.ui.widget(cx, ids!(home_editorial_stage));
         crate::kicks_fx::set_editorial_stage_active(
             cx,

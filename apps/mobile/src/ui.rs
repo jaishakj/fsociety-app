@@ -334,10 +334,11 @@ script_mod! {
         }
     }
 
-    let CatalogueCard = GlassCardView{
+    let CatalogueCard = RoundedView{
         width: Fill
         height: 406
         new_batch: true
+        show_bg: true
         flow: Down
         spacing: 5
         padding: Inset{left: 7 right: 7 top: 7 bottom: 8}
@@ -346,30 +347,6 @@ script_mod! {
             border_color: theme_glass_border_soft
             border_size: 0.75
             border_radius: 10.0
-            pixel: fn() {
-                let sdf = Sdf2d.viewport(self.pos * self.rect_size)
-                let inset = self.border_size
-                let max_r = min(self.rect_size.x - inset * 2.0, self.rect_size.y - inset * 2.0) * 0.5
-                let r = min(self.border_radius, max(max_r, 1.0))
-                sdf.box_all(
-                    inset
-                    inset
-                    max(self.rect_size.x - inset * 2.0, 1.0)
-                    max(self.rect_size.y - inset * 2.0, 1.0)
-                    r
-                    r
-                    r
-                    r
-                )
-                let uv = self.pos
-                let top_dome = (1.0 - smoothstep(0.0, 0.36, uv.y)) * 0.045
-                var col = self.color.rgb + vec3(top_dome, top_dome, top_dome + 0.006)
-                let clamped = clamp(col, vec3(0.0, 0.0, 0.0), vec3(1.0, 1.0, 1.0))
-                sdf.fill_keep(vec4(clamped, self.color.a))
-                let rim = mix(vec3(1.0, 0.24, 0.34), self.border_color.rgb, clamp(uv.y * 1.4, 0.0, 1.0))
-                sdf.stroke(vec4(rim, self.border_color.a * 1.15), self.border_size)
-                return sdf.result
-            }
         }
         RoundedView{
             width: Fill
@@ -558,36 +535,8 @@ script_mod! {
         draw_bg +: {
             color: theme_kicks_surface
             border_color: theme_kicks_steel_border
-            border_size: 0.9
+            border_size: 0.75
             border_radius: 16.0
-            pixel: fn() {
-                let sdf = Sdf2d.viewport(self.pos * self.rect_size)
-                let inset = self.border_size
-                let max_r = min(self.rect_size.x - inset * 2.0, self.rect_size.y - inset * 2.0) * 0.5
-                let r = min(self.border_radius, max(max_r, 1.0))
-                sdf.box_all(
-                    inset
-                    inset
-                    max(self.rect_size.x - inset * 2.0, 1.0)
-                    max(self.rect_size.y - inset * 2.0, 1.0)
-                    r
-                    r
-                    r
-                    r
-                )
-                let uv = self.pos
-                let top_dome = (1.0 - smoothstep(0.0, 0.42, uv.y)) * 0.055
-                let corner_glow = (1.0 - smoothstep(0.0, 0.75, length(uv - vec2(0.86, 0.14)))) * 0.08
-                var col = self.color.rgb
-                    + vec3(top_dome, top_dome, top_dome + 0.008)
-                    + vec3(0.72, 1.0, 0.10) * corner_glow
-                let clamped = clamp(col, vec3(0.0, 0.0, 0.0), vec3(1.0, 1.0, 1.0))
-                sdf.fill_keep(vec4(clamped, self.color.a))
-                let rim = mix(vec3(0.72, 1.0, 0.14), vec3(0.55, 0.36, 0.96), clamp(uv.y * 1.15, 0.0, 1.0))
-                let stroke_col = mix(self.border_color.rgb, rim, 0.42)
-                sdf.stroke(vec4(stroke_col, max(self.border_color.a, 0.28)), self.border_size)
-                return sdf.result
-            }
         }
         RoundedView{
             width: Fill
@@ -641,36 +590,8 @@ script_mod! {
         draw_bg +: {
             color: theme_kicks_surface
             border_color: theme_kicks_steel_border
-            border_size: 0.9
+            border_size: 0.75
             border_radius: 16.0
-            pixel: fn() {
-                let sdf = Sdf2d.viewport(self.pos * self.rect_size)
-                let inset = self.border_size
-                let max_r = min(self.rect_size.x - inset * 2.0, self.rect_size.y - inset * 2.0) * 0.5
-                let r = min(self.border_radius, max(max_r, 1.0))
-                sdf.box_all(
-                    inset
-                    inset
-                    max(self.rect_size.x - inset * 2.0, 1.0)
-                    max(self.rect_size.y - inset * 2.0, 1.0)
-                    r
-                    r
-                    r
-                    r
-                )
-                let uv = self.pos
-                let top_dome = (1.0 - smoothstep(0.0, 0.40, uv.y)) * 0.05
-                let corner_glow = (1.0 - smoothstep(0.0, 0.75, length(uv - vec2(0.84, 0.16)))) * 0.07
-                var col = self.color.rgb
-                    + vec3(top_dome, top_dome, top_dome + 0.008)
-                    + vec3(0.55, 0.36, 0.96) * corner_glow
-                let clamped = clamp(col, vec3(0.0, 0.0, 0.0), vec3(1.0, 1.0, 1.0))
-                sdf.fill_keep(vec4(clamped, self.color.a))
-                let rim = mix(vec3(0.72, 1.0, 0.14), vec3(0.55, 0.36, 0.96), clamp(uv.x * 0.5 + uv.y * 0.7, 0.0, 1.0))
-                let stroke_col = mix(self.border_color.rgb, rim, 0.38)
-                sdf.stroke(vec4(stroke_col, max(self.border_color.a, 0.26)), self.border_size)
-                return sdf.result
-            }
         }
         RoundedView{
             width: Fill
@@ -3704,6 +3625,8 @@ pub struct FireflyFieldWidget {
     area: Area,
     #[rust]
     active: bool,
+    #[rust]
+    last_time: Option<f64>,
 }
 
 impl FireflyFieldWidget {
@@ -3712,6 +3635,7 @@ impl FireflyFieldWidget {
             return;
         }
         self.active = active;
+        self.last_time = None;
         self.next_frame = if active {
             cx.new_next_frame()
         } else {
@@ -3728,14 +3652,31 @@ impl Widget for FireflyFieldWidget {
                 rect.size.x > 0.0 && rect.size.y > 0.0
             };
             if self.active && visible {
-                self.draw_bg.time = next.time as f32;
+                if crate::kicks_fx::is_ambient_paused(next.time) {
+                    self.last_time = None;
+                    self.next_frame = cx.new_next_frame();
+                    return;
+                }
+                let elapsed = self
+                    .last_time
+                    .map(|prev| (next.time - prev).max(0.0))
+                    .unwrap_or(crate::kicks_fx::AMBIENT_MIN_FRAME_SECS);
+                if elapsed < crate::kicks_fx::AMBIENT_MIN_FRAME_SECS {
+                    self.next_frame = cx.new_next_frame();
+                    return;
+                }
+                let dt = elapsed.clamp(0.0, 0.05) as f32;
+                self.last_time = Some(next.time);
+                self.draw_bg.time += dt;
                 self.area.redraw(cx);
                 self.next_frame = cx.new_next_frame();
             } else {
+                self.last_time = None;
                 self.next_frame = NextFrame::default();
             }
         }
         if self.active && matches!(event, Event::Scroll(_)) && self.next_frame.0 == 0 {
+            self.last_time = None;
             self.next_frame = cx.new_next_frame();
         }
     }

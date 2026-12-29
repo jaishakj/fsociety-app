@@ -1,6 +1,23 @@
 use fsociety_fx::TouchTilt;
 use makepad_widgets::makepad_platform::event::TouchState;
 use makepad_widgets::*;
+use std::sync::atomic::{AtomicU64, Ordering};
+
+pub(crate) const AMBIENT_MIN_FRAME_SECS: f64 = 1.0 / 30.0;
+const SCROLL_PAUSE_WINDOW_SECS: f64 = 0.18;
+static AMBIENT_PAUSED_UNTIL_BITS: AtomicU64 = AtomicU64::new(0);
+
+/// Notify ambient loops that a scroll/transition is active so they pause cleanly
+/// without jumping their shader clock on resume.
+pub(crate) fn notify_scroll_activity(now: f64) {
+    let until = now + SCROLL_PAUSE_WINDOW_SECS;
+    AMBIENT_PAUSED_UNTIL_BITS.store(until.to_bits(), Ordering::Relaxed);
+}
+
+pub(crate) fn is_ambient_paused(now: f64) -> bool {
+    let until = f64::from_bits(AMBIENT_PAUSED_UNTIL_BITS.load(Ordering::Relaxed));
+    now < until
+}
 
 script_mod! {
     use mod.prelude.widgets_internal.*
@@ -576,15 +593,26 @@ impl Widget for KicksStageWidget {
                 rect.size.x > 4.0 && rect.size.y > 4.0
             };
             if self.active && visible && (!self.reduced_motion || self.pulse > 0.005) {
-                let dt = self
+                let paused = is_ambient_paused(next.time) && self.pulse <= 0.005;
+                if paused {
+                    self.last_time = None;
+                    self.next_frame = cx.new_next_frame();
+                    return;
+                }
+                let elapsed = self
                     .last_time
-                    .map(|prev| (next.time - prev).clamp(0.0, 0.05) as f32)
-                    .unwrap_or(1.0 / 60.0);
+                    .map(|prev| (next.time - prev).max(0.0))
+                    .unwrap_or(AMBIENT_MIN_FRAME_SECS);
+                if self.pulse <= 0.005 && elapsed < AMBIENT_MIN_FRAME_SECS {
+                    self.next_frame = cx.new_next_frame();
+                    return;
+                }
+                let dt = elapsed.clamp(0.0, 0.05) as f32;
                 self.last_time = Some(next.time);
                 if self.pulse > 0.0 {
                     self.pulse = decay_pulse(self.pulse, dt);
                 }
-                self.draw_bg.time = next.time as f32;
+                self.draw_bg.time += dt;
                 self.draw_bg.pulse = self.pulse;
                 self.area.redraw(cx);
                 self.next_frame = cx.new_next_frame();
@@ -639,53 +667,27 @@ pub struct KicksSpotlightWidget {
 impl KicksSpotlightWidget {
     pub fn set_active(&mut self, cx: &mut Cx, active: bool, reduced_motion: bool) {
         self.reduced_motion = reduced_motion;
-        self.draw_bg.motion_scale = if reduced_motion { 0.0 } else { 1.0 };
+        self.draw_bg.motion_scale = 0.0;
         if self.active == active {
             return;
         }
         self.active = active;
-        self.next_frame = if active && !reduced_motion {
-            cx.new_next_frame()
-        } else {
-            NextFrame::default()
-        };
+        self.next_frame = NextFrame::default();
         self.area.redraw(cx);
     }
 }
 
 impl Widget for KicksSpotlightWidget {
-    fn handle_event(&mut self, cx: &mut Cx, event: &Event, _scope: &mut Scope) {
-        if let Some(next) = self.next_frame.is_event(event) {
-            let visible = self.area.is_valid(cx) && {
-                let rect = self.area.clipped_rect(cx);
-                rect.size.x > 4.0 && rect.size.y > 4.0
-            };
-            if self.active && visible && !self.reduced_motion {
-                self.draw_bg.time = next.time as f32;
-                self.area.redraw(cx);
-                self.next_frame = cx.new_next_frame();
-            } else {
-                self.next_frame = NextFrame::default();
-            }
-        }
-        if self.active
-            && !self.reduced_motion
-            && matches!(event, Event::Scroll(_))
-            && self.next_frame.0 == 0
-        {
-            self.next_frame = cx.new_next_frame();
-        }
+    fn handle_event(&mut self, _cx: &mut Cx, _event: &Event, _scope: &mut Scope) {
+        // Spotlight stays static so KicksStage + 3D Kaiyo stay within Shoes frame budget.
     }
 
     fn draw_walk(&mut self, cx: &mut Cx2d, _scope: &mut Scope, walk: Walk) -> DrawStep {
         cx.begin_turtle(walk, self.layout);
         let rect = cx.turtle().rect();
-        self.draw_bg.motion_scale = if self.reduced_motion { 0.0 } else { 1.0 };
+        self.draw_bg.motion_scale = 0.0;
         self.draw_bg.draw_abs(cx, rect);
         cx.end_turtle_with_area(&mut self.area);
-        if self.active && !self.reduced_motion && self.next_frame.0 == 0 {
-            self.next_frame = cx.new_next_frame();
-        }
         DrawStep::done()
     }
 }
@@ -893,10 +895,20 @@ impl Widget for ProductStageWidget {
             };
             let has_fx = self.flash > 0.005 || self.cop_pulse > 0.005;
             if self.active && visible && (!self.reduced_motion || has_fx) {
-                let dt = self
+                if !has_fx && is_ambient_paused(next.time) {
+                    self.last_time = None;
+                    self.next_frame = cx.new_next_frame();
+                    return;
+                }
+                let elapsed = self
                     .last_time
-                    .map(|prev| (next.time - prev).clamp(0.0, 0.05) as f32)
-                    .unwrap_or(1.0 / 60.0);
+                    .map(|prev| (next.time - prev).max(0.0))
+                    .unwrap_or(AMBIENT_MIN_FRAME_SECS);
+                if !has_fx && elapsed < AMBIENT_MIN_FRAME_SECS {
+                    self.next_frame = cx.new_next_frame();
+                    return;
+                }
+                let dt = elapsed.clamp(0.0, 0.05) as f32;
                 self.last_time = Some(next.time);
                 let lerp_k = (dt * 10.0).clamp(0.0, 1.0);
                 self.touch_uv = vec2(
@@ -913,7 +925,7 @@ impl Widget for ProductStageWidget {
                 if self.cop_pulse > 0.0 {
                     self.cop_pulse = decay_pulse(self.cop_pulse, dt * 0.85);
                 }
-                self.draw_bg.time = next.time as f32;
+                self.draw_bg.time += dt;
                 self.sync_uniforms();
                 self.area.redraw(cx);
                 self.next_frame = cx.new_next_frame();
@@ -1118,10 +1130,21 @@ impl Widget for EditorialStageWidget {
                 rect.size.x > 4.0 && rect.size.y > 4.0
             };
             if self.active && visible && (!self.reduced_motion || self.pulse > 0.005) {
-                let dt = self
+                let paused = is_ambient_paused(next.time) && self.pulse <= 0.005;
+                if paused {
+                    self.last_time = None;
+                    self.next_frame = cx.new_next_frame();
+                    return;
+                }
+                let elapsed = self
                     .last_time
-                    .map(|prev| (next.time - prev).clamp(0.0, 0.05) as f32)
-                    .unwrap_or(1.0 / 60.0);
+                    .map(|prev| (next.time - prev).max(0.0))
+                    .unwrap_or(AMBIENT_MIN_FRAME_SECS);
+                if self.pulse <= 0.005 && elapsed < AMBIENT_MIN_FRAME_SECS {
+                    self.next_frame = cx.new_next_frame();
+                    return;
+                }
+                let dt = elapsed.clamp(0.0, 0.05) as f32;
                 self.last_time = Some(next.time);
                 let lerp_k = (dt * 9.0).clamp(0.0, 1.0);
                 self.touch_uv = vec2(
@@ -1131,7 +1154,7 @@ impl Widget for EditorialStageWidget {
                 if self.pulse > 0.0 {
                     self.pulse = decay_pulse(self.pulse, dt * 1.1);
                 }
-                self.draw_bg.time = next.time as f32;
+                self.draw_bg.time += dt;
                 self.sync_uniforms();
                 self.area.redraw(cx);
                 self.next_frame = cx.new_next_frame();
@@ -1252,14 +1275,25 @@ impl Widget for VaultProgressBarWidget {
                 rect.size.x > 4.0 && rect.size.y > 2.0
             };
             if self.active && visible && !self.reduced_motion {
-                let dt = self
+                let progressing = (self.progress - self.target_progress).abs() > 0.002;
+                if !progressing && is_ambient_paused(next.time) {
+                    self.last_time = None;
+                    self.next_frame = cx.new_next_frame();
+                    return;
+                }
+                let elapsed = self
                     .last_time
-                    .map(|prev| (next.time - prev).clamp(0.0, 0.05) as f32)
-                    .unwrap_or(1.0 / 60.0);
+                    .map(|prev| (next.time - prev).max(0.0))
+                    .unwrap_or(AMBIENT_MIN_FRAME_SECS);
+                if !progressing && elapsed < AMBIENT_MIN_FRAME_SECS {
+                    self.next_frame = cx.new_next_frame();
+                    return;
+                }
+                let dt = elapsed.clamp(0.0, 0.05) as f32;
                 self.last_time = Some(next.time);
                 let lerp_k = (dt * 8.0).clamp(0.0, 1.0);
                 self.progress += (self.target_progress - self.progress) * lerp_k;
-                self.draw_bg.time = next.time as f32;
+                self.draw_bg.time += dt;
                 self.sync_uniforms();
                 self.area.redraw(cx);
                 self.next_frame = cx.new_next_frame();
@@ -1439,9 +1473,8 @@ pub struct UrgencyBadgeWidget {
 
 impl UrgencyBadgeWidget {
     fn wants_animation(&self) -> bool {
-        self.active
-            && !self.reduced_motion
-            && ((self.tone - 1.0).abs() < 0.05 || (self.tone - 3.0).abs() < 0.05)
+        // Pulse strictly for genuinely low stock (1..=3); normal in-stock kicks stay static.
+        self.active && !self.reduced_motion && (self.tone - 1.0).abs() < 0.05
     }
 
     fn sync_uniforms(&mut self) {
@@ -1476,9 +1509,16 @@ impl Widget for UrgencyBadgeWidget {
                 rect.size.x > 4.0 && rect.size.y > 2.0
             };
             if self.wants_animation() && visible {
-                self.draw_bg.time = next.time as f32;
-                self.sync_uniforms();
-                self.area.redraw(cx);
+                if !is_ambient_paused(next.time) {
+                    let quantized = ((next.time / AMBIENT_MIN_FRAME_SECS).floor()
+                        * AMBIENT_MIN_FRAME_SECS) as f32;
+                    if (self.draw_bg.time - quantized).abs() >= AMBIENT_MIN_FRAME_SECS as f32 * 0.5
+                    {
+                        self.draw_bg.time = quantized;
+                        self.sync_uniforms();
+                        self.area.redraw(cx);
+                    }
+                }
                 self.next_frame = cx.new_next_frame();
             } else {
                 self.next_frame = NextFrame::default();

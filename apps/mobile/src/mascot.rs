@@ -298,20 +298,37 @@ pub struct LiveMascotWidget {
 
     #[rust]
     pointer_starts: HashMap<u64, Vec2d>,
+    #[rust]
+    reduced_motion: bool,
 }
 
 impl LiveMascotWidget {
-    pub fn set_active(&mut self, cx: &mut Cx, active: bool) {
-        if self.active == active {
+    pub fn set_active_with_motion(&mut self, cx: &mut Cx, active: bool, reduced_motion: bool) {
+        let motion_changed = self.reduced_motion != reduced_motion;
+        self.reduced_motion = reduced_motion;
+        if self.active == active && !motion_changed {
             return;
         }
         self.active = active;
-        if active {
+        if active && !reduced_motion {
             self.last_time = None;
             self.next_frame = cx.new_next_frame();
         } else {
+            self.last_time = None;
             self.next_frame = NextFrame::default();
-            self.pointer_starts.clear();
+            if !active {
+                self.pointer_starts.clear();
+            }
+            if reduced_motion {
+                self.draw_bg.anim_scale = vec2(1.0, 1.0);
+                self.draw_bg.anim_offset = vec2(0.0, 0.0);
+                self.draw_bg.anim_tilt = 0.0;
+                self.draw_bg.anim_bend = 0.0;
+                self.draw_bg.head_lag = 0.0;
+                self.draw_bg.shadow_scale = 1.0;
+                self.draw_bg.glow_strength = 0.0;
+                self.area.redraw(cx);
+            }
         }
     }
 
@@ -325,9 +342,35 @@ impl LiveMascotWidget {
             1
         };
         self.last_boop_at = now;
+        let dizzy = self.rapid_boops >= DIZZY_AFTER_COUNT;
+        if self.reduced_motion {
+            if dizzy {
+                self.rapid_boops = 0;
+            }
+            // Static mascot frame under reduced motion: simple snap reaction without looping.
+            let cell_idx = if dizzy {
+                REACTION_DIZZY
+            } else {
+                let pool = if self.kicks_mode {
+                    &KICKS_PAYOFFS
+                } else {
+                    &BOOP_PAYOFFS
+                };
+                pool[(self.boop_count as usize - 1) % pool.len()]
+            };
+            let cell = vec2((cell_idx % 3) as f32, 3.0 + (cell_idx / 3) as f32);
+            self.draw_bg.cell = cell;
+            self.draw_bg.prev_cell = cell;
+            self.draw_bg.cell_blend = 1.0;
+            self.draw_bg.anim_scale = vec2(1.0, 1.0);
+            self.draw_bg.anim_offset = vec2(0.0, 0.0);
+            self.draw_bg.anim_tilt = 0.0;
+            self.draw_bg.anim_bend = 0.0;
+            self.area.redraw(cx);
+            return (self.boop_count, dizzy);
+        }
         self.boop_started = Some(now);
 
-        let dizzy = self.rapid_boops >= DIZZY_AFTER_COUNT;
         if dizzy {
             self.rapid_boops = 0;
             self.dizzy_until = now + DIZZY_DURATION_SECS;
@@ -723,7 +766,13 @@ impl Widget for LiveMascotWidget {
                 let rect = self.area.clipped_rect(cx);
                 rect.size.x > 4.0 && rect.size.y > 4.0
             };
-            if self.active && visible {
+            if self.active && visible && !self.reduced_motion {
+                let interactive = self.boop_started.is_some() || now < self.dizzy_until;
+                if !interactive && crate::kicks_fx::is_ambient_paused(now) {
+                    self.last_time = None;
+                    self.next_frame = cx.new_next_frame();
+                    return;
+                }
                 self.step_animation(now);
                 self.area.redraw(cx);
                 self.next_frame = cx.new_next_frame();
@@ -732,7 +781,11 @@ impl Widget for LiveMascotWidget {
                 self.next_frame = NextFrame::default();
             }
         }
-        if self.active && matches!(event, Event::Scroll(_)) && self.next_frame.0 == 0 {
+        if self.active
+            && !self.reduced_motion
+            && matches!(event, Event::Scroll(_))
+            && self.next_frame.0 == 0
+        {
             self.last_time = None;
             self.next_frame = cx.new_next_frame();
         }
@@ -757,18 +810,23 @@ impl Widget for LiveMascotWidget {
         }
         self.draw_bg.draw_abs(cx, rect);
         cx.end_turtle_with_area(&mut self.area);
-        if self.active && self.next_frame.0 == 0 {
+        if self.active && !self.reduced_motion && self.next_frame.0 == 0 {
             self.next_frame = cx.new_next_frame();
         }
         DrawStep::done()
     }
 }
 
-pub(crate) fn set_active(cx: &mut Cx, widget: &WidgetRef, active: bool) {
+pub(crate) fn set_active_with_motion(
+    cx: &mut Cx,
+    widget: &WidgetRef,
+    active: bool,
+    reduced_motion: bool,
+) {
     if let Some(mut mascot) = widget.borrow_mut::<LiveMascotWidget>() {
-        mascot.set_active(cx, active);
+        mascot.set_active_with_motion(cx, active, reduced_motion);
     } else {
-        crate::kicks_3d::set_active(cx, widget, active);
+        crate::kicks_3d::set_active_with_motion(cx, widget, active, reduced_motion);
     }
 }
 
