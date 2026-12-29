@@ -1,8 +1,8 @@
 pub(in crate::app) mod bag;
-pub(in crate::app) mod catalogue;
+pub(crate) mod catalogue;
 mod events;
 mod product;
-mod reality;
+pub(in crate::app) mod reality;
 mod settings;
-pub(in crate::app) mod shoes;
-mod wishlist;
+pub(crate) mod shoes;
+pub(in crate::app) mod wishlist;

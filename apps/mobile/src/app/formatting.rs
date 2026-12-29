@@ -60,7 +60,7 @@ pub(in crate::app) fn size_label(size: &fsociety_api::ProductSize) -> &'static s
     }
 }
 
-pub(in crate::app) fn cart_size_label(size: &fsociety_store::ProductSize) -> &'static str {
+pub(crate) fn cart_size_label(size: &fsociety_store::ProductSize) -> &'static str {
     match size {
         fsociety_store::ProductSize::Xs => "XS",
         fsociety_store::ProductSize::S => "S",
@@ -120,6 +120,12 @@ pub(in crate::app) fn product_sizes_for_category(
     } else {
         &APPAREL_SIZES
     }
+}
+
+pub(crate) fn bag_line_total_text(item: &fsociety_store::CartItem) -> String {
+    let line_total =
+        Decimal::from_str(&item.price).unwrap_or_default() * Decimal::from(item.quantity);
+    format!("{} {line_total:.2}", item.currency)
 }
 
 pub(in crate::app) fn format_bag_subtotal(items: &[fsociety_store::CartItem]) -> String {

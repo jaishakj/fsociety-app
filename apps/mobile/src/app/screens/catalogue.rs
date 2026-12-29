@@ -6,10 +6,47 @@ use makepad_widgets::*;
 use makepad_widgets::{LabelWidgetRefExt, ViewWidgetRefExt};
 use std::sync::OnceLock;
 
+/// API page size for Shop catalogue paging (appends further pages until API `total`).
 pub(in crate::app) const CATALOGUE_PAGE_SIZE: u32 = 16;
-pub(in crate::app) const CATALOGUE_CAPACITY: usize = 64;
-pub(in crate::app) const HOME_CATEGORY_STRIP_SLOTS: usize = 10;
+
+/// Horizontal preview rail count for the Home category spotlight strip.
+/// This is a design preview, NOT a data cap: "See all →" opens the full
+/// category in Shop via `ShopGridPortal`.
+pub(in crate::app) const HOME_CATEGORY_PREVIEW_COUNT: usize = 10;
+
+/// Horizontal preview rail count for Home's recently viewed history strip.
+/// Mirrors `MAX_RECENTLY_VIEWED = 10` bounded history buffer in `fsociety-store`.
+pub(in crate::app) const HOME_RECENT_PREVIEW_COUNT: usize = 10;
+
+/// API fetch batch size for the Home showcase randomizer (preview rail only;
+/// full catalogue is reachable via "SHOP THE COLLECTION").
 const HOME_POOL_PAGE_SIZE: u32 = 20;
+
+/// Appends unseen products into `existing` (and optional parallel `slugs` vec)
+/// while honoring `hide_sold_out` and deduplicating by `product.id`.
+/// Returns the number of newly appended items.
+pub(in crate::app) fn append_unique_products(
+    existing: &mut Vec<fsociety_api::Product>,
+    mut existing_slugs: Option<&mut Vec<String>>,
+    incoming: Vec<fsociety_api::Product>,
+    hide_sold_out: bool,
+) -> usize {
+    let mut added = 0usize;
+    for product in incoming {
+        if hide_sold_out && product.stock == 0 {
+            continue;
+        }
+        if existing.iter().any(|loaded| loaded.id == product.id) {
+            continue;
+        }
+        if let Some(slugs) = existing_slugs.as_deref_mut() {
+            slugs.push(product.slug.clone());
+        }
+        existing.push(product);
+        added += 1;
+    }
+    added
+}
 
 pub(in crate::app) fn choose_home_category_index(
     categories: &[fsociety_api::Category],
@@ -136,7 +173,7 @@ pub(in crate::app) fn build_named_card_paths(
         .collect()
 }
 
-pub(in crate::app) fn stock_summary(stock: u32) -> String {
+pub(crate) fn stock_summary(stock: u32) -> String {
     match stock {
         0 => "SOLD OUT".to_owned(),
         1..=3 => format!("ONLY {stock} LEFT"),
@@ -170,11 +207,7 @@ pub(in crate::app) fn tapped_card_index(
     None
 }
 
-pub(in crate::app) fn catalogue_card_paths() -> &'static [ProductCardPaths] {
-    static CARDS: OnceLock<Vec<ProductCardPaths>> = OnceLock::new();
-    CARDS.get_or_init(|| build_card_paths("catalogue_card", CATALOGUE_CAPACITY))
-}
-
+/// Preview cards on Home ("FRESH PICKS"); full catalogue is reachable via Shop.
 pub(in crate::app) fn home_dress_card_paths() -> &'static [ProductCardPaths] {
     static CARDS: OnceLock<Vec<ProductCardPaths>> = OnceLock::new();
     CARDS.get_or_init(|| build_card_paths("home_dress_card", 4))
@@ -183,7 +216,7 @@ pub(in crate::app) fn home_dress_card_paths() -> &'static [ProductCardPaths] {
 pub(in crate::app) fn home_strip_card_paths() -> &'static [(Vec<LiveId>, Vec<LiveId>)] {
     static CARDS: OnceLock<Vec<(Vec<LiveId>, Vec<LiveId>)>> = OnceLock::new();
     CARDS.get_or_init(|| {
-        (0..HOME_CATEGORY_STRIP_SLOTS)
+        (0..HOME_CATEGORY_PREVIEW_COUNT)
             .map(|index| {
                 let parent = format!("home_strip_card_{index}");
                 (path(&parent), child_path(&parent, "strip_image"))
@@ -195,7 +228,7 @@ pub(in crate::app) fn home_strip_card_paths() -> &'static [(Vec<LiveId>, Vec<Liv
 pub(in crate::app) fn home_recent_card_paths() -> &'static [(Vec<LiveId>, Vec<LiveId>)] {
     static CARDS: OnceLock<Vec<(Vec<LiveId>, Vec<LiveId>)>> = OnceLock::new();
     CARDS.get_or_init(|| {
-        (0..HOME_CATEGORY_STRIP_SLOTS)
+        (0..HOME_RECENT_PREVIEW_COUNT)
             .map(|index| {
                 let parent = format!("home_recent_card_{index}");
                 (path(&parent), child_path(&parent, "strip_image"))
@@ -204,18 +237,10 @@ pub(in crate::app) fn home_recent_card_paths() -> &'static [(Vec<LiveId>, Vec<Li
     })
 }
 
+/// Preview pair on Product detail ("YOU MAY ALSO LOVE"); full list is in Shop.
 pub(in crate::app) fn related_product_card_paths() -> &'static [ProductCardPaths] {
     static CARDS: OnceLock<Vec<ProductCardPaths>> = OnceLock::new();
     CARDS.get_or_init(|| build_card_paths("related_product_card", 2))
-}
-
-pub(in crate::app) fn catalogue_row_paths() -> &'static [Vec<LiveId>] {
-    static ROWS: OnceLock<Vec<Vec<LiveId>>> = OnceLock::new();
-    ROWS.get_or_init(|| {
-        (1..=32)
-            .map(|row| path(&format!("catalogue_row_{row}")))
-            .collect()
-    })
 }
 
 impl App {
@@ -224,20 +249,6 @@ impl App {
         cx: &mut Cx,
         release: &PointerRelease,
     ) -> Option<routes::Route> {
-        if matches!(&self.route, Some(routes::Route::Shop)) {
-            if let Some(index) = tapped_card_index(
-                self,
-                cx,
-                catalogue_card_paths(),
-                self.catalogue_products.len(),
-                release,
-            ) {
-                return Some(routes::Route::Product(
-                    self.catalogue_products[index].clone(),
-                ));
-            }
-        }
-
         if matches!(&self.route, Some(routes::Route::Home)) {
             let strip_rect = self
                 .ui
@@ -325,53 +336,18 @@ impl App {
     }
 
     pub(in crate::app) fn render_category_buttons(&mut self, cx: &mut Cx) {
-        let button_ids = [
-            ids!(category_button_0),
-            ids!(category_button_1),
-            ids!(category_button_2),
-            ids!(category_button_3),
-            ids!(category_button_4),
-            ids!(category_button_5),
-            ids!(category_button_6),
-        ];
-        for (index, button_id) in button_ids.iter().enumerate() {
-            if let Some(category) = self.catalogue_categories.get(index) {
-                let selected = self.selected_category.as_deref() == Some(category.slug.as_str());
-                let button = self.ui.widget(cx, *button_id);
-                button.set_text(cx, &category.name);
-                button.set_visible(cx, true);
-                self.ui.button(cx, *button_id).set_open(cx, selected);
-            } else {
-                self.ui.widget(cx, *button_id).set_visible(cx, false);
-            }
-        }
-        self.ui
-            .widget(cx, ids!(category_all_button))
-            .set_text(cx, "All");
-        self.ui
-            .button(cx, ids!(category_all_button))
-            .set_open(cx, self.selected_category.is_none());
+        let strip = self.ui.widget(cx, ids!(shop_category_portal));
+        crate::shop_portal::set_category_strip_data(
+            cx,
+            &strip,
+            self.catalogue_categories.clone(),
+            self.selected_category.clone(),
+        );
         self.render_shop_sort_controls(cx);
     }
 
     pub(in crate::app) fn render_shop_sort_controls(&mut self, cx: &mut Cx) {
         let sort = self.persistent_state.settings.default_sort;
-        for (button_id, pref) in [
-            (
-                ids!(shop_sort_newest),
-                fsociety_store::SortPreference::Newest,
-            ),
-            (
-                ids!(shop_sort_price_asc),
-                fsociety_store::SortPreference::PriceAsc,
-            ),
-            (
-                ids!(shop_sort_price_desc),
-                fsociety_store::SortPreference::PriceDesc,
-            ),
-        ] {
-            self.ui.button(cx, button_id).set_open(cx, sort == pref);
-        }
         let sort_idx = match sort {
             fsociety_store::SortPreference::Newest => 0,
             fsociety_store::SortPreference::PriceAsc => 1,
@@ -389,12 +365,9 @@ impl App {
         self.ui
             .button(cx, ids!(portal_stock_chip))
             .set_open(cx, hide_sold_out);
-        self.ui
-            .button(cx, ids!(shop_stock_chip))
-            .set_open(cx, hide_sold_out);
         let has_search = self.active_search_query().is_some();
         self.ui
-            .widget(cx, ids!(shop_clear_search_button))
+            .widget(cx, ids!(shop_portal_clear_search_button))
             .set_visible(cx, has_search);
     }
 
@@ -434,7 +407,7 @@ impl App {
             .persistent_state
             .recently_viewed
             .iter()
-            .take(HOME_CATEGORY_STRIP_SLOTS)
+            .take(HOME_RECENT_PREVIEW_COUNT)
             .cloned()
             .collect();
         for (index, (card_id, image_id)) in home_recent_card_paths().iter().enumerate() {
@@ -513,22 +486,16 @@ impl App {
     }
 
     pub(in crate::app) fn render_catalogue_products(&mut self, cx: &mut Cx) {
+        self.sync_shop_portal(cx);
         let is_shop = matches!(&self.route, Some(routes::Route::Shop));
-        let products = self.catalogue_items.clone();
-        for (index, card) in catalogue_card_paths().iter().enumerate() {
-            self.render_catalogue_card_slot(cx, card, products.get(index), is_shop);
-        }
-        for (row_index, row) in catalogue_row_paths().iter().enumerate() {
-            let start = row_index * 2;
-            self.ui
-                .view(cx, row)
-                .set_visible(cx, start < self.catalogue_items.len());
-        }
         let show_initial_skeleton =
             self.catalogue_items.is_empty() && self.catalogue_loading_page.is_some() && is_shop;
         self.ui
-            .view(cx, ids!(shop_loading_skeleton))
+            .view(cx, ids!(shop_portal_loading_skeleton))
             .set_visible(cx, show_initial_skeleton);
+        self.ui
+            .widget(cx, ids!(shop_grid_portal))
+            .set_visible(cx, !show_initial_skeleton);
         for skeleton_id in [ids!(shop_skeleton_0), ids!(shop_skeleton_1)] {
             let skeleton = self.ui.widget(cx, skeleton_id);
             crate::ui::set_fireflies_active(cx, &skeleton, show_initial_skeleton);
@@ -771,7 +738,7 @@ impl App {
         if let Some(worker) = self.data.as_ref() {
             if let Err(error) = worker.products(fsociety_api::ProductFilters {
                 page: Some(1),
-                page_size: Some(HOME_CATEGORY_STRIP_SLOTS as u32),
+                page_size: Some(HOME_CATEGORY_PREVIEW_COUNT as u32),
                 category: Some(category.slug),
                 sort: Some(sort_param),
                 ..Default::default()
@@ -791,7 +758,7 @@ impl App {
     ) -> bool {
         self.home_category_loading_slug.is_some()
             && filters.page == Some(1)
-            && filters.page_size == Some(HOME_CATEGORY_STRIP_SLOTS as u32)
+            && filters.page_size == Some(HOME_CATEGORY_PREVIEW_COUNT as u32)
             && filters.category.as_deref() == self.home_category_loading_slug.as_deref()
             && filters.q.is_none()
             && filters.sort.as_deref()
@@ -817,12 +784,7 @@ impl App {
             self.catalogue_products.clear();
             self.catalogue_items.clear();
             self.catalogue_loading_page = None;
-            self.ui
-                .widget(cx, ids!(catalogue_content))
-                .set_scroll_pos(cx, Default::default());
-            for row in catalogue_row_paths() {
-                self.ui.view(cx, row).set_visible(cx, false);
-            }
+            self.sync_shop_portal(cx);
         }
         if self.catalogue_loading_page.is_some()
             || (page > 1 && self.catalogue_items.len() >= self.catalogue_total as usize)
@@ -832,34 +794,32 @@ impl App {
 
         self.catalogue_retry_page = None;
         self.ui
-            .widget(cx, ids!(catalogue_retry_button))
+            .widget(cx, ids!(shop_portal_retry_button))
             .set_visible(cx, false);
         self.catalogue_loading_page = Some(page.max(1));
         let show_initial_skeleton =
             self.catalogue_items.is_empty() && matches!(&self.route, Some(routes::Route::Shop));
         self.ui
-            .view(cx, ids!(shop_loading_skeleton))
+            .view(cx, ids!(shop_portal_loading_skeleton))
             .set_visible(cx, show_initial_skeleton);
+        self.ui
+            .widget(cx, ids!(shop_grid_portal))
+            .set_visible(cx, !show_initial_skeleton);
         for skeleton_id in [ids!(shop_skeleton_0), ids!(shop_skeleton_1)] {
             let skeleton = self.ui.widget(cx, skeleton_id);
             crate::ui::set_fireflies_active(cx, &skeleton, show_initial_skeleton);
         }
         let search_query = self.active_search_query();
-        self.ui.label(cx, ids!(product_status)).set_text(
-            cx,
-            if self.catalogue_items.is_empty() {
-                if search_query.is_some() {
-                    "Searching the live catalogue…"
-                } else {
-                    "Loading the live collection…"
-                }
+        let status = if self.catalogue_items.is_empty() {
+            if search_query.is_some() {
+                "Searching the live catalogue…"
             } else {
-                "Loading more pieces…"
-            },
-        );
-        self.ui
-            .widget(cx, ids!(catalogue_page_label))
-            .set_visible(cx, true);
+                "Loading the live collection…"
+            }
+        } else {
+            "Loading more pieces…"
+        };
+        self.set_label_if_changed(cx, ids!(shop_portal_status), status);
 
         let sort_param = self
             .persistent_state
@@ -879,14 +839,17 @@ impl App {
                 self.catalogue_loading_page = None;
                 self.catalogue_retry_page = Some(page.max(1));
                 self.ui
-                    .widget(cx, ids!(catalogue_retry_button))
+                    .widget(cx, ids!(shop_portal_retry_button))
                     .set_visible(cx, matches!(&self.route, Some(routes::Route::Shop)));
+                self.set_label_if_changed(
+                    cx,
+                    ids!(shop_portal_status),
+                    &format!("Catalogue unavailable: {error}"),
+                );
                 self.ui
-                    .label(cx, ids!(product_status))
-                    .set_text(cx, &format!("Catalogue unavailable: {error}"));
-                self.ui
-                    .view(cx, ids!(shop_loading_skeleton))
+                    .view(cx, ids!(shop_portal_loading_skeleton))
                     .set_visible(cx, false);
+                self.ui.widget(cx, ids!(shop_grid_portal)).set_visible(cx, true);
                 for skeleton_id in [ids!(shop_skeleton_0), ids!(shop_skeleton_1)] {
                     let skeleton = self.ui.widget(cx, skeleton_id);
                     crate::ui::set_fireflies_active(cx, &skeleton, false);

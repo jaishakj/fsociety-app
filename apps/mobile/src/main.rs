@@ -10,6 +10,7 @@ mod glass;
 mod images;
 mod kicks_3d;
 mod kicks_fx;
+mod list_portals;
 mod mascot;
 mod persist;
 #[allow(dead_code, reason = "route stack helpers are wired by WS4")]

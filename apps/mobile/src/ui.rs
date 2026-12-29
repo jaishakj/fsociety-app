@@ -16,6 +16,12 @@ script_mod! {
     use mod.widgets.ScrimQuad
     use mod.widgets.SheetSurface
     use mod.widgets.ShopGridPortal
+    use mod.widgets.CategoryStripPortal
+    use mod.widgets.BagPortal
+    use mod.widgets.WishlistPortal
+    use mod.widgets.ShoesGridPortal
+    use mod.widgets.RealityTopicsPortal
+    use mod.widgets.RealityConceptsPortal
     use mod.widgets.MotionSwitch
     use mod.widgets.SegmentedControl
     use mod.widgets.PerfGraph
@@ -1097,8 +1103,17 @@ script_mod! {
                                     }
                                     home_category_title := DisplayLabel{
                                         text: "Featured Category"
+                                        width: Fill
                                         draw_text.color: theme_paper
                                         draw_text.text_style.font_size: 20
+                                    }
+                                    home_category_see_all_button := GhostButton{
+                                        text: "See all →"
+                                        width: Fit
+                                        height: 36
+                                        padding: Inset{left: 12 right: 12}
+                                        draw_bg.border_radius: 18.0
+                                        draw_text.text_style.font_size: 11.5
                                     }
                                 }
                                 home_category_subtitle := BodyLabel{
@@ -1317,604 +1332,9 @@ script_mod! {
                                     home_dress_card_3 := CatalogueCard{}
                                 }
                             }
-                            product_status := BodyLabel{
-                                text: "Connecting to the FSOCIETY collection…"
-                                draw_text.color: theme_steel
-                                draw_text.text_style.font_size: 13
-                            }
-                            shop_loading_skeleton := View{
-                                width: Fill
-                                height: 174
-                                new_batch: true
-                                flow: Right
-                                spacing: 10
-                                shop_skeleton_0 := FireflyField{width: Fill height: 174 shimmer: 1.0}
-                                shop_skeleton_1 := FireflyField{width: Fill height: 174 shimmer: 1.0}
-                            }
-                            catalogue_retry_button := GlassActionButton{
-                                text: "RETRY LOADING PIECES"
-                                width: Fill
-                                height: 44
-                            }
-                            category_filter_section := View{
-                                width: Fill
-                                height: Fit
-                                flow: Down
-                                spacing: 7
-                                MonoLabel{text: "FILTER BY CATEGORY" draw_text.color: theme_steel draw_text.text_style.font_size: 11.0}
-                                View{
-                                    width: Fill
-                                    height: 48
-                                    flow: Right
-                                    spacing: 6
-                                    category_all_button := ChipButton{text: "All" width: Fill height: 48}
-                                    category_button_0 := ChipButton{text: "" width: Fill height: 48}
-                                    category_button_1 := ChipButton{text: "" width: Fill height: 48}
-                                    category_button_2 := ChipButton{text: "" width: Fill height: 48}
-                                }
-                                View{
-                                    width: Fill
-                                    height: 48
-                                    flow: Right
-                                    spacing: 6
-                                    category_button_3 := ChipButton{text: "" width: Fill height: 48}
-                                    category_button_4 := ChipButton{text: "" width: Fill height: 48}
-                                    category_button_5 := ChipButton{text: "" width: Fill height: 48}
-                                    category_button_6 := ChipButton{text: "" width: Fill height: 48}
-                                }
-                                MonoLabel{text: "SORT & AVAILABILITY" draw_text.color: theme_steel draw_text.text_style.font_size: 11.0}
-                                View{
-                                    width: Fill
-                                    height: 44
-                                    flow: Right
-                                    spacing: 6
-                                    shop_sort_newest := SettingChip{text: "Newest" width: Fill}
-                                    shop_sort_price_asc := SettingChip{text: "Low → High" width: Fill}
-                                    shop_sort_price_desc := SettingChip{text: "High → Low" width: Fill}
-                                    shop_stock_chip := SettingChip{text: "In Stock" width: Fit padding: Inset{left: 10 right: 10}}
-                                }
-                                shop_clear_search_button := GlassActionButton{visible: false text: "Clear Search" width: Fill height: 38 draw_bg.border_radius: 19.0 draw_text.text_style.font_size: 11.5}
-                            }
-                            catalogue_row_1 := View{
-                                width: Fill
-                                height: Fit
-                                flow: Right
-                                spacing: 10
-                                catalogue_card_0 := CatalogueCard{}
-                                catalogue_card_1 := CatalogueCard{}
-                            }
-                            catalogue_row_2 := View{
-                                width: Fill
-                                height: Fit
-                                flow: Right
-                                spacing: 10
-                                catalogue_card_2 := CatalogueCard{}
-                                catalogue_card_3 := CatalogueCard{}
-                            }
-                            catalogue_row_3 := View{
-                                width: Fill
-                                height: Fit
-                                flow: Right
-                                spacing: 10
-                                catalogue_card_4 := CatalogueCard{}
-                                catalogue_card_5 := CatalogueCard{}
-                            }
-                            catalogue_row_4 := View{
-                                width: Fill
-                                height: Fit
-                                flow: Right
-                                spacing: 10
-                                catalogue_card_6 := CatalogueCard{}
-                                catalogue_card_7 := CatalogueCard{}
-                            }
-                            catalogue_row_5 := View{
-                                width: Fill
-                                height: Fit
-                                flow: Right
-                                spacing: 10
-                                catalogue_card_8 := CatalogueCard{}
-                                catalogue_card_9 := CatalogueCard{}
-                            }
-                            catalogue_row_6 := View{
-                                width: Fill
-                                height: Fit
-                                flow: Right
-                                spacing: 10
-                                catalogue_card_10 := CatalogueCard{}
-                                catalogue_card_11 := CatalogueCard{}
-                            }
-                            catalogue_row_7 := View{
-                                width: Fill
-                                height: Fit
-                                flow: Right
-                                spacing: 10
-                                catalogue_card_12 := CatalogueCard{}
-                                catalogue_card_13 := CatalogueCard{}
-                            }
-                            catalogue_row_8 := View{
-                                width: Fill
-                                height: Fit
-                                flow: Right
-                                spacing: 10
-                                catalogue_card_14 := CatalogueCard{}
-                                catalogue_card_15 := CatalogueCard{}
-                            }
-                            catalogue_row_9 := View{
-                                width: Fill
-                                height: Fit
-                                flow: Right
-                                spacing: 10
-                                catalogue_card_16 := CatalogueCard{}
-                                catalogue_card_17 := CatalogueCard{}
-                            }
-                            catalogue_row_10 := View{
-                                width: Fill
-                                height: Fit
-                                flow: Right
-                                spacing: 10
-                                catalogue_card_18 := CatalogueCard{}
-                                catalogue_card_19 := CatalogueCard{}
-                            }
-                            catalogue_row_11 := View{
-                                width: Fill
-                                height: Fit
-                                flow: Right
-                                spacing: 10
-                                catalogue_card_20 := CatalogueCard{}
-                                catalogue_card_21 := CatalogueCard{}
-                            }
-                            catalogue_row_12 := View{
-                                width: Fill
-                                height: Fit
-                                flow: Right
-                                spacing: 10
-                                catalogue_card_22 := CatalogueCard{}
-                                catalogue_card_23 := CatalogueCard{}
-                            }
-                            catalogue_row_13 := View{
-                                width: Fill
-                                height: Fit
-                                flow: Right
-                                spacing: 10
-                                catalogue_card_24 := CatalogueCard{}
-                                catalogue_card_25 := CatalogueCard{}
-                            }
-                            catalogue_row_14 := View{
-                                width: Fill
-                                height: Fit
-                                flow: Right
-                                spacing: 10
-                                catalogue_card_26 := CatalogueCard{}
-                                catalogue_card_27 := CatalogueCard{}
-                            }
-                            catalogue_row_15 := View{
-                                width: Fill
-                                height: Fit
-                                flow: Right
-                                spacing: 10
-                                catalogue_card_28 := CatalogueCard{}
-                                catalogue_card_29 := CatalogueCard{}
-                            }
-                            catalogue_row_16 := View{
-                                width: Fill
-                                height: Fit
-                                flow: Right
-                                spacing: 10
-                                catalogue_card_30 := CatalogueCard{}
-                                catalogue_card_31 := CatalogueCard{}
-                            }
-                            catalogue_row_17 := View{
-                                width: Fill
-                                height: Fit
-                                flow: Right
-                                spacing: 10
-                                catalogue_card_32 := CatalogueCard{}
-                                catalogue_card_33 := CatalogueCard{}
-                            }
-                            catalogue_row_18 := View{
-                                width: Fill
-                                height: Fit
-                                flow: Right
-                                spacing: 10
-                                catalogue_card_34 := CatalogueCard{}
-                                catalogue_card_35 := CatalogueCard{}
-                            }
-                            catalogue_row_19 := View{
-                                width: Fill
-                                height: Fit
-                                flow: Right
-                                spacing: 10
-                                catalogue_card_36 := CatalogueCard{}
-                                catalogue_card_37 := CatalogueCard{}
-                            }
-                            catalogue_row_20 := View{
-                                width: Fill
-                                height: Fit
-                                flow: Right
-                                spacing: 10
-                                catalogue_card_38 := CatalogueCard{}
-                                catalogue_card_39 := CatalogueCard{}
-                            }
-                            catalogue_row_21 := View{
-                                width: Fill
-                                height: Fit
-                                flow: Right
-                                spacing: 10
-                                catalogue_card_40 := CatalogueCard{}
-                                catalogue_card_41 := CatalogueCard{}
-                            }
-                            catalogue_row_22 := View{
-                                width: Fill
-                                height: Fit
-                                flow: Right
-                                spacing: 10
-                                catalogue_card_42 := CatalogueCard{}
-                                catalogue_card_43 := CatalogueCard{}
-                            }
-                            catalogue_row_23 := View{
-                                width: Fill
-                                height: Fit
-                                flow: Right
-                                spacing: 10
-                                catalogue_card_44 := CatalogueCard{}
-                                catalogue_card_45 := CatalogueCard{}
-                            }
-                            catalogue_row_24 := View{
-                                width: Fill
-                                height: Fit
-                                flow: Right
-                                spacing: 10
-                                catalogue_card_46 := CatalogueCard{}
-                                catalogue_card_47 := CatalogueCard{}
-                            }
-                            catalogue_row_25 := View{
-                                width: Fill
-                                height: Fit
-                                flow: Right
-                                spacing: 10
-                                catalogue_card_48 := CatalogueCard{}
-                                catalogue_card_49 := CatalogueCard{}
-                            }
-                            catalogue_row_26 := View{
-                                width: Fill
-                                height: Fit
-                                flow: Right
-                                spacing: 10
-                                catalogue_card_50 := CatalogueCard{}
-                                catalogue_card_51 := CatalogueCard{}
-                            }
-                            catalogue_row_27 := View{
-                                width: Fill
-                                height: Fit
-                                flow: Right
-                                spacing: 10
-                                catalogue_card_52 := CatalogueCard{}
-                                catalogue_card_53 := CatalogueCard{}
-                            }
-                            catalogue_row_28 := View{
-                                width: Fill
-                                height: Fit
-                                flow: Right
-                                spacing: 10
-                                catalogue_card_54 := CatalogueCard{}
-                                catalogue_card_55 := CatalogueCard{}
-                            }
-                            catalogue_row_29 := View{
-                                width: Fill
-                                height: Fit
-                                flow: Right
-                                spacing: 10
-                                catalogue_card_56 := CatalogueCard{}
-                                catalogue_card_57 := CatalogueCard{}
-                            }
-                            catalogue_row_30 := View{
-                                width: Fill
-                                height: Fit
-                                flow: Right
-                                spacing: 10
-                                catalogue_card_58 := CatalogueCard{}
-                                catalogue_card_59 := CatalogueCard{}
-                            }
-                            catalogue_row_31 := View{
-                                width: Fill
-                                height: Fit
-                                flow: Right
-                                spacing: 10
-                                catalogue_card_60 := CatalogueCard{}
-                                catalogue_card_61 := CatalogueCard{}
-                            }
-                            catalogue_row_32 := View{
-                                width: Fill
-                                height: Fit
-                                flow: Right
-                                spacing: 10
-                                catalogue_card_62 := CatalogueCard{}
-                                catalogue_card_63 := CatalogueCard{}
-                            }
-                            catalogue_page_label := BodyLabel{text: "" width: Fill draw_text.color: theme_steel draw_text.text_style.font_size: 11}
                         }
                         }
 
-                        shoes_screen := View{
-                            visible: false
-                            width: Fill
-                            height: Fit
-                            new_batch: true
-                            flow: Down
-                            spacing: 12
-
-                            View{
-                                width: Fill
-                                height: 374
-                                new_batch: true
-                                flow: Overlay
-                                kicks_stage_bg := KicksStage{}
-                                View{
-                                    width: Fill
-                                    height: Fill
-                                    flow: Down
-                                    padding: Inset{top: 16 bottom: 8 left: 18 right: 18}
-                                    View{
-                                        width: Fill
-                                        height: Fit
-                                        flow: Right
-                                        align: Align{y: 0.5}
-                                        MonoFitLabel{text: "● FOOTWEAR VAULT" width: Fit draw_text.color: theme_kicks_mint draw_text.text_style.font_size: 11.0}
-                                        Filler{}
-                                        MonoFitLabel{text: "SECTOR 08 // 024" width: Fit draw_text.color: theme_kicks_volt draw_text.text_style.font_size: 11.0}
-                                    }
-                                    View{
-                                        width: Fill
-                                        height: Fit
-                                        flow: Down
-                                        padding: Inset{top: 6}
-                                        spacing: 2
-                                        DisplayLabel{
-                                            text: "STEP LOUD."
-                                            draw_text.color: theme_paper
-                                            draw_text.text_style.font_size: 38
-                                        }
-                                        BodyLabel{
-                                            text: "3D sneaker editions & studio drops"
-                                            draw_text.color: theme_steel
-                                            draw_text.text_style.font_size: 12
-                                        }
-                                    }
-                                    Filler{}
-                                }
-                                kicks_mascot_art := View{
-                                    width: Fill
-                                    height: Fill
-                                    new_batch: true
-                                    align: Align{x: 0.5 y: 1.0}
-                                    padding: Inset{bottom: 6}
-                                    kicks_mascot_image := KicksMascot3d{
-                                        width: Fill
-                                        height: 294
-                                        accent: theme_kicks_volt
-                                    }
-                                }
-                            }
-
-                            kicks_mascot_dock := KicksNameplate{
-                                View{
-                                    width: Fill
-                                    height: Fit
-                                    flow: Down
-                                    spacing: 2
-                                    MonoFitLabel{text: "KAIYO · SNEAKER LAB" width: Fit draw_text.color: theme_kicks_volt draw_text.text_style.font_size: 11.0}
-                                    kicks_mascot_status := BodyLabel{
-                                        text: "Swipe 360° to orbit Kaiyo · Tap to flex sneakers"
-                                        width: Fill
-                                        draw_text.color: theme_paper
-                                        draw_text.text_style.font_size: 12
-                                    }
-                                }
-                                kicks_boop_button := KicksGlassChip{
-                                    text: "FLEX ↻"
-                                    width: Fit
-                                    height: 36
-                                    padding: Inset{left: 16 right: 16}
-                                    draw_bg.border_radius: 18.0
-                                }
-                            }
-
-                            shoes_lead_card := View{
-                                visible: false
-                                width: Fill
-                                height: 344
-                                new_batch: true
-                                flow: Overlay
-                                kicks_spotlight_bg := KicksSpotlight{}
-                                View{
-                                    width: Fill
-                                    height: Fill
-                                    flow: Down
-                                    spacing: 12
-                                    padding: Inset{left: 14 right: 14 top: 14 bottom: 16}
-                                    View{
-                                        width: Fill
-                                        height: Fit
-                                        flow: Right
-                                        align: Align{y: 0.5}
-                                        MonoFitLabel{text: "FLAGSHIP SPOTLIGHT" width: Fit draw_text.color: theme_kicks_volt draw_text.text_style.font_size: 11.0}
-                                        Filler{}
-                                        View{
-                                            width: 112
-                                            height: 22
-                                            flow: Overlay
-                                            shoes_lead_badge := UrgencyBadge{width: Fill height: Fill}
-                                            View{
-                                                width: Fill
-                                                height: Fill
-                                                padding: Inset{left: 15 right: 8}
-                                                align: Align{x: 0.5 y: 0.5}
-                                                shoes_lead_stock := MonoFitLabel{text: "In Stock" width: Fit draw_text.color: theme_kicks_mint draw_text.text_style.font_size: 11.0}
-                                            }
-                                        }
-                                    }
-                                    RoundedView{
-                                        width: Fill
-                                        height: 204
-                                        align: Align{x: 0.5 y: 0.5}
-                                        padding: Inset{left: 10 right: 10 top: 10 bottom: 10}
-                                        show_bg: true
-                                        draw_bg +: {
-                                            color: theme_kicks_studio
-                                            border_radius: 14.0
-                                        }
-                                        shoes_lead_image := Image{
-                                            width: Fill
-                                            height: Fill
-                                            fit: ImageFit.Smallest
-                                            downscale_to_drawn_size: true
-                                        }
-                                    }
-                                    View{
-                                        width: Fill
-                                        height: Fit
-                                        flow: Right
-                                        spacing: 12
-                                        align: Align{y: 0.5}
-                                        View{
-                                            width: Fill
-                                            height: Fit
-                                            flow: Down
-                                            spacing: 3
-                                            shoes_lead_name := DisplayLabel{text: "" draw_text.color: theme_paper draw_text.text_style.font_size: 16}
-                                            shoes_lead_sub := BodyLabel{text: "" draw_text.color: theme_steel draw_text.text_style.font_size: 11}
-                                        }
-                                        View{
-                                            width: Fit
-                                            height: Fit
-                                            flow: Down
-                                            align: Align{x: 1.0}
-                                            spacing: 2
-                                            shoes_lead_price := DisplayFitLabel{text: "" width: Fit draw_text.color: theme_kicks_volt draw_text.text_style.font_size: 16.5}
-                                            MonoFitLabel{text: "INSPECT →" width: Fit draw_text.color: theme_steel draw_text.text_style.font_size: 11.0}
-                                        }
-                                    }
-                                }
-                            }
-
-                            shoes_drop_section := View{
-                                visible: false
-                                width: Fill
-                                height: Fit
-                                flow: Down
-                                spacing: 8
-                                View{
-                                    width: Fill
-                                    height: Fit
-                                    flow: Right
-                                    align: Align{y: 0.5}
-                                    padding: Inset{left: 2 right: 2}
-                                    DisplayFitLabel{text: "LIVE ROTATION" width: Fit draw_text.color: theme_paper draw_text.text_style.font_size: 16}
-                                    Filler{}
-                                    shoes_carousel_counter := MonoFitLabel{text: "00 PAIRS" width: Fit draw_text.color: theme_steel draw_text.text_style.font_size: 11.0}
-                                }
-                                shoes_carousel_scroll := View{
-                                    width: Fill
-                                    height: 272
-                                    new_batch: true
-                                    flow: Right
-                                    spacing: 12
-                                    padding: Inset{left: 2 right: 12 top: 2 bottom: 4}
-                                    clip_x: true
-                                    clip_y: true
-                                    scroll_bars: ScrollBars{
-                                        show_scroll_x: true
-                                        show_scroll_y: false
-                                        scroll_bar_x.drag_scrolling: true
-                                    }
-                                    shoes_drop_0 := KicksDropCard{}
-                                    shoes_drop_1 := KicksDropCard{}
-                                    shoes_drop_2 := KicksDropCard{}
-                                    shoes_drop_3 := KicksDropCard{}
-                                    shoes_drop_4 := KicksDropCard{}
-                                    shoes_drop_5 := KicksDropCard{}
-                                    shoes_drop_6 := KicksDropCard{}
-                                    shoes_drop_7 := KicksDropCard{}
-                                }
-                            }
-
-                            KicksGlassPanel{
-                                padding: Inset{top: 6 bottom: 6 left: 8 right: 8}
-                                draw_bg.border_radius: 26.0
-                                View{
-                                    width: Fill
-                                    height: 38
-                                    flow: Right
-                                    spacing: 6
-                                    shoes_filter_all := KicksGlassChip{text: "All" width: Fill height: 38}
-                                    shoes_filter_low := KicksGlassChip{text: "LOW ↑" width: Fill height: 38}
-                                    shoes_filter_high := KicksGlassChip{text: "HIGH ↓" width: Fill height: 38}
-                                    shoes_filter_stock := KicksGlassChip{text: "READY" width: Fit height: 38 padding: Inset{left: 14 right: 14}}
-                                }
-                            }
-                            shoes_status := BodyLabel{text: "Syncing Footwear Vault…" draw_text.color: theme_steel draw_text.text_style.font_size: 12}
-                            shoes_retry_button := KicksGlassButton{
-                                visible: false
-                                text: "RETRY FOOTWEAR VAULT"
-                                width: Fill
-                                height: 42
-                            }
-                            shoes_empty_card := KicksGlassPanel{
-                                visible: false
-                                flow: Down
-                                spacing: 10
-                                padding: Inset{top: 18 bottom: 18 left: 16 right: 16}
-                                draw_bg.border_radius: 18.0
-                                MonoLabel{text: "FOOTWEAR ARCHIVE" width: Fit draw_text.color: theme_kicks_mint draw_text.text_style.font_size: 11.0}
-                                shoes_empty_title := DisplayLabel{text: "VAULT AWAITING NEXT DROP" draw_text.color: theme_paper draw_text.text_style.font_size: 18}
-                                shoes_empty_body := BodyLabel{text: "Footwear releases added to Foot Wears appear here automatically." draw_text.color: theme_steel draw_text.text_style.font_size: 12}
-                                View{
-                                    width: Fill
-                                    height: Fit
-                                    flow: Right
-                                    spacing: 8
-                                    shoes_empty_browse_button := KicksGlassButton{
-                                        text: "BROWSE ALL COLLECTIONS →"
-                                        width: Fill
-                                        height: 40
-                                    }
-                                    shoes_empty_refresh_button := KicksGlassChip{
-                                        text: "REFRESH ↻"
-                                        width: Fit
-                                        height: 40
-                                        padding: Inset{left: 14 right: 14}
-                                    }
-                                }
-                            }
-
-                            shoes_loading_skeleton := View{
-                                visible: false
-                                width: Fill
-                                height: 220
-                                new_batch: true
-                                flow: Right
-                                spacing: 10
-                                shoes_skeleton_0 := FireflyField{width: Fill height: 220 shimmer: 1.0}
-                                shoes_skeleton_1 := FireflyField{width: Fill height: 220 shimmer: 1.0}
-                            }
-
-                            shoes_row_1 := View{width: Fill height: Fit flow: Right spacing: 10 shoes_card_0 := KicksCard{} shoes_card_1 := KicksCard{}}
-                            shoes_row_2 := View{width: Fill height: Fit flow: Right spacing: 10 shoes_card_2 := KicksCard{} shoes_card_3 := KicksCard{}}
-                            shoes_row_3 := View{width: Fill height: Fit flow: Right spacing: 10 shoes_card_4 := KicksCard{} shoes_card_5 := KicksCard{}}
-                            shoes_row_4 := View{width: Fill height: Fit flow: Right spacing: 10 shoes_card_6 := KicksCard{} shoes_card_7 := KicksCard{}}
-                            shoes_row_5 := View{width: Fill height: Fit flow: Right spacing: 10 shoes_card_8 := KicksCard{} shoes_card_9 := KicksCard{}}
-                            shoes_row_6 := View{width: Fill height: Fit flow: Right spacing: 10 shoes_card_10 := KicksCard{} shoes_card_11 := KicksCard{}}
-                            shoes_row_7 := View{width: Fill height: Fit flow: Right spacing: 10 shoes_card_12 := KicksCard{} shoes_card_13 := KicksCard{}}
-                            shoes_row_8 := View{width: Fill height: Fit flow: Right spacing: 10 shoes_card_14 := KicksCard{} shoes_card_15 := KicksCard{}}
-                            shoes_row_9 := View{width: Fill height: Fit flow: Right spacing: 10 shoes_card_16 := KicksCard{} shoes_card_17 := KicksCard{}}
-                            shoes_row_10 := View{width: Fill height: Fit flow: Right spacing: 10 shoes_card_18 := KicksCard{} shoes_card_19 := KicksCard{}}
-                            shoes_row_11 := View{width: Fill height: Fit flow: Right spacing: 10 shoes_card_20 := KicksCard{} shoes_card_21 := KicksCard{}}
-                            shoes_row_12 := View{width: Fill height: Fit flow: Right spacing: 10 shoes_card_22 := KicksCard{} shoes_card_23 := KicksCard{}}
-                            shoes_row_13 := View{width: Fill height: Fit flow: Right spacing: 10 shoes_card_24 := KicksCard{} shoes_card_25 := KicksCard{}}
-                            shoes_row_14 := View{width: Fill height: Fit flow: Right spacing: 10 shoes_card_26 := KicksCard{} shoes_card_27 := KicksCard{}}
-                            shoes_row_15 := View{width: Fill height: Fit flow: Right spacing: 10 shoes_card_28 := KicksCard{} shoes_card_29 := KicksCard{}}
-                            shoes_row_16 := View{width: Fill height: Fit flow: Right spacing: 10 shoes_card_30 := KicksCard{} shoes_card_31 := KicksCard{}}
-                        }
 
                         product_screen := View{
                             width: Fill
@@ -2168,583 +1588,7 @@ script_mod! {
                             }
                         }
 
-                        checkout_screen := GlassCardView{
-                            width: Fill
-                            height: Fit
-                            flow: Down
-                            spacing: 12
-                            padding: Inset{top: 24 bottom: 28 left: 18 right: 18}
-                            draw_bg.color: theme_glass_surface
-                            draw_bg.border_radius: 11.0
-                            MonoLabel{text: "BAG / CHECKOUT" draw_text.color: theme_signal draw_text.text_style.font_size: 11.0}
-                            bag_heading := DisplayLabel{text: "Your bag is ready when you are." draw_text.color: theme_paper draw_text.text_style.font_size: 24}
-                            bag_intro := BodyLabel{
-                                text: "Your bag uses current catalogue prices. Checkout and payment are not available in the app yet."
-                                draw_text.color: theme_steel
-                                draw_text.text_style.font_size: 14
-                            }
-                            bag_empty_state := BodyLabel{text: "Your bag is empty. Add a piece from the collection to get started." draw_text.color: theme_steel draw_text.text_style.font_size: 14}
-                            bag_undo_bar := GlassCardView{
-                                visible: false
-                                width: Fill
-                                height: 52
-                                flow: Right
-                                spacing: 10
-                                align: Align{y: 0.5}
-                                padding: Inset{left: 14 right: 8}
-                                draw_bg.color: theme_panel_raised
-                                draw_bg.border_radius: 14.0
-                                bag_undo_label := BodyLabel{
-                                    text: "Removed item"
-                                    width: Fill
-                                    draw_text.color: theme_paper
-                                    draw_text.text_style.font_size: 12.5
-                                }
-                                bag_undo_button := PrimaryButton{
-                                    text: "UNDO"
-                                    width: 78
-                                    height: 36
-                                    draw_bg.border_radius: 18.0
-                                }
-                            }
-                            bag_items_list := View{
-                                width: Fill
-                                height: Fit
-                                flow: Down
-                                spacing: 10
-                                bag_item_row_0 := GlassCardView{
-                                    width: Fill
-                                    height: 130
-                                    flow: Right
-                                    spacing: 10
-                                    padding: Inset{left: 10 right: 10 top: 8 bottom: 8}
-                                    align: Align{y: 0.5}
-                                    draw_bg.color: theme_glass_well
-                                    draw_bg.border_color: theme_glass_border_soft
-                                    draw_bg.border_radius: 10.0
-                                    RoundedView{width: 66 height: 86 align: Align{x: 0.5 y: 0.5} padding: Inset{left: 3 right: 3 top: 3 bottom: 3} show_bg: true draw_bg.color: theme_image_surface draw_bg.border_radius: 7.0 bag_item_image_0 := Image{width: Fill height: Fill fit: ImageFit.Smallest downscale_to_drawn_size: true}}
-                                    View{
-                                        width: Fill
-                                        height: Fit
-                                        flow: Down
-                                        spacing: 6
-                                        View{
-                                            width: Fill
-                                            height: Fit
-                                            flow: Right
-                                            spacing: 6
-                                            bag_item_details_0 := BodyLabel{text: "" width: Fill draw_text.color: theme_paper draw_text.text_style.font_size: 12.5}
-                                            bag_item_remove_0 := CloseIconButton{width: 48 height: 48 a11y: {role: Button label: "Remove from bag"} draw_bg.border_radius: 24.0}
-                                        }
-                                        View{
-                                            width: Fill
-                                            height: 48
-                                            flow: Right
-                                            spacing: 6
-                                            align: Align{y: 0.5}
-                                            bag_item_minus_0 := GlassActionButton{text: "-" width: 48 height: 48 padding: Inset{left: 0 right: 0} a11y: {role: Button label: "Decrease quantity"} draw_bg.border_radius: 24.0 draw_text.text_style.font_size: 14.0}
-                                            bag_item_qty_0 := FitLabel{text: "1" draw_text.color: theme_paper draw_text.text_style.font_size: 12.5}
-                                            bag_item_plus_0 := GlassActionButton{text: "+" width: 48 height: 48 padding: Inset{left: 0 right: 0} a11y: {role: Button label: "Increase quantity"} draw_bg.border_radius: 24.0 draw_text.text_style.font_size: 14.0}
-                                            Filler{}
-                                            bag_item_save_0 := GlassActionButton{text: "Save" width: 52 height: 48 padding: Inset{left: 6 right: 6} draw_bg.border_radius: 24.0 draw_text.text_style.font_size: 11.0}
-                                            bag_item_open_0 := GlassActionButton{text: "View" width: 52 height: 48 padding: Inset{left: 6 right: 6} draw_bg.border_radius: 24.0 draw_text.text_style.font_size: 11.0}
-                                        }
-                                    }
-                                }
-                                bag_item_row_1 := GlassCardView{
-                                    width: Fill
-                                    height: 130
-                                    flow: Right
-                                    spacing: 10
-                                    padding: Inset{left: 10 right: 10 top: 8 bottom: 8}
-                                    align: Align{y: 0.5}
-                                    draw_bg.color: theme_glass_well
-                                    draw_bg.border_color: theme_glass_border_soft
-                                    draw_bg.border_radius: 10.0
-                                    RoundedView{width: 66 height: 86 align: Align{x: 0.5 y: 0.5} padding: Inset{left: 3 right: 3 top: 3 bottom: 3} show_bg: true draw_bg.color: theme_image_surface draw_bg.border_radius: 7.0 bag_item_image_1 := Image{width: Fill height: Fill fit: ImageFit.Smallest downscale_to_drawn_size: true}}
-                                    View{
-                                        width: Fill
-                                        height: Fit
-                                        flow: Down
-                                        spacing: 6
-                                        View{
-                                            width: Fill
-                                            height: Fit
-                                            flow: Right
-                                            spacing: 6
-                                            bag_item_details_1 := BodyLabel{text: "" width: Fill draw_text.color: theme_paper draw_text.text_style.font_size: 12.5}
-                                            bag_item_remove_1 := CloseIconButton{width: 48 height: 48 a11y: {role: Button label: "Remove from bag"} draw_bg.border_radius: 24.0}
-                                        }
-                                        View{
-                                            width: Fill
-                                            height: 48
-                                            flow: Right
-                                            spacing: 6
-                                            align: Align{y: 0.5}
-                                            bag_item_minus_1 := GlassActionButton{text: "-" width: 48 height: 48 padding: Inset{left: 0 right: 0} a11y: {role: Button label: "Decrease quantity"} draw_bg.border_radius: 24.0 draw_text.text_style.font_size: 14.0}
-                                            bag_item_qty_1 := FitLabel{text: "1" draw_text.color: theme_paper draw_text.text_style.font_size: 12.5}
-                                            bag_item_plus_1 := GlassActionButton{text: "+" width: 48 height: 48 padding: Inset{left: 0 right: 0} a11y: {role: Button label: "Increase quantity"} draw_bg.border_radius: 24.0 draw_text.text_style.font_size: 14.0}
-                                            Filler{}
-                                            bag_item_save_1 := GlassActionButton{text: "Save" width: 52 height: 48 padding: Inset{left: 6 right: 6} draw_bg.border_radius: 24.0 draw_text.text_style.font_size: 11.0}
-                                            bag_item_open_1 := GlassActionButton{text: "View" width: 52 height: 48 padding: Inset{left: 6 right: 6} draw_bg.border_radius: 24.0 draw_text.text_style.font_size: 11.0}
-                                        }
-                                    }
-                                }
-                                bag_item_row_2 := GlassCardView{
-                                    width: Fill
-                                    height: 130
-                                    flow: Right
-                                    spacing: 10
-                                    padding: Inset{left: 10 right: 10 top: 8 bottom: 8}
-                                    align: Align{y: 0.5}
-                                    draw_bg.color: theme_glass_well
-                                    draw_bg.border_color: theme_glass_border_soft
-                                    draw_bg.border_radius: 10.0
-                                    RoundedView{width: 66 height: 86 align: Align{x: 0.5 y: 0.5} padding: Inset{left: 3 right: 3 top: 3 bottom: 3} show_bg: true draw_bg.color: theme_image_surface draw_bg.border_radius: 7.0 bag_item_image_2 := Image{width: Fill height: Fill fit: ImageFit.Smallest downscale_to_drawn_size: true}}
-                                    View{
-                                        width: Fill
-                                        height: Fit
-                                        flow: Down
-                                        spacing: 6
-                                        View{
-                                            width: Fill
-                                            height: Fit
-                                            flow: Right
-                                            spacing: 6
-                                            bag_item_details_2 := BodyLabel{text: "" width: Fill draw_text.color: theme_paper draw_text.text_style.font_size: 12.5}
-                                            bag_item_remove_2 := CloseIconButton{width: 48 height: 48 a11y: {role: Button label: "Remove from bag"} draw_bg.border_radius: 24.0}
-                                        }
-                                        View{
-                                            width: Fill
-                                            height: 48
-                                            flow: Right
-                                            spacing: 6
-                                            align: Align{y: 0.5}
-                                            bag_item_minus_2 := GlassActionButton{text: "-" width: 48 height: 48 padding: Inset{left: 0 right: 0} a11y: {role: Button label: "Decrease quantity"} draw_bg.border_radius: 24.0 draw_text.text_style.font_size: 14.0}
-                                            bag_item_qty_2 := FitLabel{text: "1" draw_text.color: theme_paper draw_text.text_style.font_size: 12.5}
-                                            bag_item_plus_2 := GlassActionButton{text: "+" width: 48 height: 48 padding: Inset{left: 0 right: 0} a11y: {role: Button label: "Increase quantity"} draw_bg.border_radius: 24.0 draw_text.text_style.font_size: 14.0}
-                                            Filler{}
-                                            bag_item_save_2 := GlassActionButton{text: "Save" width: 52 height: 48 padding: Inset{left: 6 right: 6} draw_bg.border_radius: 24.0 draw_text.text_style.font_size: 11.0}
-                                            bag_item_open_2 := GlassActionButton{text: "View" width: 52 height: 48 padding: Inset{left: 6 right: 6} draw_bg.border_radius: 24.0 draw_text.text_style.font_size: 11.0}
-                                        }
-                                    }
-                                }
-                                bag_item_row_3 := GlassCardView{
-                                    width: Fill
-                                    height: 130
-                                    flow: Right
-                                    spacing: 10
-                                    padding: Inset{left: 10 right: 10 top: 8 bottom: 8}
-                                    align: Align{y: 0.5}
-                                    draw_bg.color: theme_glass_well
-                                    draw_bg.border_color: theme_glass_border_soft
-                                    draw_bg.border_radius: 10.0
-                                    RoundedView{width: 66 height: 86 align: Align{x: 0.5 y: 0.5} padding: Inset{left: 3 right: 3 top: 3 bottom: 3} show_bg: true draw_bg.color: theme_image_surface draw_bg.border_radius: 7.0 bag_item_image_3 := Image{width: Fill height: Fill fit: ImageFit.Smallest downscale_to_drawn_size: true}}
-                                    View{
-                                        width: Fill
-                                        height: Fit
-                                        flow: Down
-                                        spacing: 6
-                                        View{
-                                            width: Fill
-                                            height: Fit
-                                            flow: Right
-                                            spacing: 6
-                                            bag_item_details_3 := BodyLabel{text: "" width: Fill draw_text.color: theme_paper draw_text.text_style.font_size: 12.5}
-                                            bag_item_remove_3 := CloseIconButton{width: 48 height: 48 a11y: {role: Button label: "Remove from bag"} draw_bg.border_radius: 24.0}
-                                        }
-                                        View{
-                                            width: Fill
-                                            height: 48
-                                            flow: Right
-                                            spacing: 6
-                                            align: Align{y: 0.5}
-                                            bag_item_minus_3 := GlassActionButton{text: "-" width: 48 height: 48 padding: Inset{left: 0 right: 0} a11y: {role: Button label: "Decrease quantity"} draw_bg.border_radius: 24.0 draw_text.text_style.font_size: 14.0}
-                                            bag_item_qty_3 := FitLabel{text: "1" draw_text.color: theme_paper draw_text.text_style.font_size: 12.5}
-                                            bag_item_plus_3 := GlassActionButton{text: "+" width: 48 height: 48 padding: Inset{left: 0 right: 0} a11y: {role: Button label: "Increase quantity"} draw_bg.border_radius: 24.0 draw_text.text_style.font_size: 14.0}
-                                            Filler{}
-                                            bag_item_save_3 := GlassActionButton{text: "Save" width: 52 height: 48 padding: Inset{left: 6 right: 6} draw_bg.border_radius: 24.0 draw_text.text_style.font_size: 11.0}
-                                            bag_item_open_3 := GlassActionButton{text: "View" width: 52 height: 48 padding: Inset{left: 6 right: 6} draw_bg.border_radius: 24.0 draw_text.text_style.font_size: 11.0}
-                                        }
-                                    }
-                                }
-                                bag_item_row_4 := GlassCardView{
-                                    width: Fill
-                                    height: 130
-                                    flow: Right
-                                    spacing: 10
-                                    padding: Inset{left: 10 right: 10 top: 8 bottom: 8}
-                                    align: Align{y: 0.5}
-                                    draw_bg.color: theme_glass_well
-                                    draw_bg.border_color: theme_glass_border_soft
-                                    draw_bg.border_radius: 10.0
-                                    RoundedView{width: 66 height: 86 align: Align{x: 0.5 y: 0.5} padding: Inset{left: 3 right: 3 top: 3 bottom: 3} show_bg: true draw_bg.color: theme_image_surface draw_bg.border_radius: 7.0 bag_item_image_4 := Image{width: Fill height: Fill fit: ImageFit.Smallest downscale_to_drawn_size: true}}
-                                    View{
-                                        width: Fill
-                                        height: Fit
-                                        flow: Down
-                                        spacing: 6
-                                        View{
-                                            width: Fill
-                                            height: Fit
-                                            flow: Right
-                                            spacing: 6
-                                            bag_item_details_4 := BodyLabel{text: "" width: Fill draw_text.color: theme_paper draw_text.text_style.font_size: 12.5}
-                                            bag_item_remove_4 := CloseIconButton{width: 48 height: 48 a11y: {role: Button label: "Remove from bag"} draw_bg.border_radius: 24.0}
-                                        }
-                                        View{
-                                            width: Fill
-                                            height: 48
-                                            flow: Right
-                                            spacing: 6
-                                            align: Align{y: 0.5}
-                                            bag_item_minus_4 := GlassActionButton{text: "-" width: 48 height: 48 padding: Inset{left: 0 right: 0} a11y: {role: Button label: "Decrease quantity"} draw_bg.border_radius: 24.0 draw_text.text_style.font_size: 14.0}
-                                            bag_item_qty_4 := FitLabel{text: "1" draw_text.color: theme_paper draw_text.text_style.font_size: 12.5}
-                                            bag_item_plus_4 := GlassActionButton{text: "+" width: 48 height: 48 padding: Inset{left: 0 right: 0} a11y: {role: Button label: "Increase quantity"} draw_bg.border_radius: 24.0 draw_text.text_style.font_size: 14.0}
-                                            Filler{}
-                                            bag_item_save_4 := GlassActionButton{text: "Save" width: 52 height: 48 padding: Inset{left: 6 right: 6} draw_bg.border_radius: 24.0 draw_text.text_style.font_size: 11.0}
-                                            bag_item_open_4 := GlassActionButton{text: "View" width: 52 height: 48 padding: Inset{left: 6 right: 6} draw_bg.border_radius: 24.0 draw_text.text_style.font_size: 11.0}
-                                        }
-                                    }
-                                }
-                                bag_item_row_5 := GlassCardView{
-                                    width: Fill
-                                    height: 130
-                                    flow: Right
-                                    spacing: 10
-                                    padding: Inset{left: 10 right: 10 top: 8 bottom: 8}
-                                    align: Align{y: 0.5}
-                                    draw_bg.color: theme_glass_well
-                                    draw_bg.border_color: theme_glass_border_soft
-                                    draw_bg.border_radius: 10.0
-                                    RoundedView{width: 66 height: 86 align: Align{x: 0.5 y: 0.5} padding: Inset{left: 3 right: 3 top: 3 bottom: 3} show_bg: true draw_bg.color: theme_image_surface draw_bg.border_radius: 7.0 bag_item_image_5 := Image{width: Fill height: Fill fit: ImageFit.Smallest downscale_to_drawn_size: true}}
-                                    View{
-                                        width: Fill
-                                        height: Fit
-                                        flow: Down
-                                        spacing: 6
-                                        View{
-                                            width: Fill
-                                            height: Fit
-                                            flow: Right
-                                            spacing: 6
-                                            bag_item_details_5 := BodyLabel{text: "" width: Fill draw_text.color: theme_paper draw_text.text_style.font_size: 12.5}
-                                            bag_item_remove_5 := CloseIconButton{width: 48 height: 48 a11y: {role: Button label: "Remove from bag"} draw_bg.border_radius: 24.0}
-                                        }
-                                        View{
-                                            width: Fill
-                                            height: 48
-                                            flow: Right
-                                            spacing: 6
-                                            align: Align{y: 0.5}
-                                            bag_item_minus_5 := GlassActionButton{text: "-" width: 48 height: 48 padding: Inset{left: 0 right: 0} a11y: {role: Button label: "Decrease quantity"} draw_bg.border_radius: 24.0 draw_text.text_style.font_size: 14.0}
-                                            bag_item_qty_5 := FitLabel{text: "1" draw_text.color: theme_paper draw_text.text_style.font_size: 12.5}
-                                            bag_item_plus_5 := GlassActionButton{text: "+" width: 48 height: 48 padding: Inset{left: 0 right: 0} a11y: {role: Button label: "Increase quantity"} draw_bg.border_radius: 24.0 draw_text.text_style.font_size: 14.0}
-                                            Filler{}
-                                            bag_item_save_5 := GlassActionButton{text: "Save" width: 52 height: 48 padding: Inset{left: 6 right: 6} draw_bg.border_radius: 24.0 draw_text.text_style.font_size: 11.0}
-                                            bag_item_open_5 := GlassActionButton{text: "View" width: 52 height: 48 padding: Inset{left: 6 right: 6} draw_bg.border_radius: 24.0 draw_text.text_style.font_size: 11.0}
-                                        }
-                                    }
-                                }
-                                bag_item_row_6 := GlassCardView{
-                                    width: Fill
-                                    height: 130
-                                    flow: Right
-                                    spacing: 10
-                                    padding: Inset{left: 10 right: 10 top: 8 bottom: 8}
-                                    align: Align{y: 0.5}
-                                    draw_bg.color: theme_glass_well
-                                    draw_bg.border_color: theme_glass_border_soft
-                                    draw_bg.border_radius: 10.0
-                                    RoundedView{width: 66 height: 86 align: Align{x: 0.5 y: 0.5} padding: Inset{left: 3 right: 3 top: 3 bottom: 3} show_bg: true draw_bg.color: theme_image_surface draw_bg.border_radius: 7.0 bag_item_image_6 := Image{width: Fill height: Fill fit: ImageFit.Smallest downscale_to_drawn_size: true}}
-                                    View{
-                                        width: Fill
-                                        height: Fit
-                                        flow: Down
-                                        spacing: 6
-                                        View{
-                                            width: Fill
-                                            height: Fit
-                                            flow: Right
-                                            spacing: 6
-                                            bag_item_details_6 := BodyLabel{text: "" width: Fill draw_text.color: theme_paper draw_text.text_style.font_size: 12.5}
-                                            bag_item_remove_6 := CloseIconButton{width: 48 height: 48 a11y: {role: Button label: "Remove from bag"} draw_bg.border_radius: 24.0}
-                                        }
-                                        View{
-                                            width: Fill
-                                            height: 48
-                                            flow: Right
-                                            spacing: 6
-                                            align: Align{y: 0.5}
-                                            bag_item_minus_6 := GlassActionButton{text: "-" width: 48 height: 48 padding: Inset{left: 0 right: 0} a11y: {role: Button label: "Decrease quantity"} draw_bg.border_radius: 24.0 draw_text.text_style.font_size: 14.0}
-                                            bag_item_qty_6 := FitLabel{text: "1" draw_text.color: theme_paper draw_text.text_style.font_size: 12.5}
-                                            bag_item_plus_6 := GlassActionButton{text: "+" width: 48 height: 48 padding: Inset{left: 0 right: 0} a11y: {role: Button label: "Increase quantity"} draw_bg.border_radius: 24.0 draw_text.text_style.font_size: 14.0}
-                                            Filler{}
-                                            bag_item_save_6 := GlassActionButton{text: "Save" width: 52 height: 48 padding: Inset{left: 6 right: 6} draw_bg.border_radius: 24.0 draw_text.text_style.font_size: 11.0}
-                                            bag_item_open_6 := GlassActionButton{text: "View" width: 52 height: 48 padding: Inset{left: 6 right: 6} draw_bg.border_radius: 24.0 draw_text.text_style.font_size: 11.0}
-                                        }
-                                    }
-                                }
-                                bag_item_row_7 := GlassCardView{
-                                    width: Fill
-                                    height: 130
-                                    flow: Right
-                                    spacing: 10
-                                    padding: Inset{left: 10 right: 10 top: 8 bottom: 8}
-                                    align: Align{y: 0.5}
-                                    draw_bg.color: theme_glass_well
-                                    draw_bg.border_color: theme_glass_border_soft
-                                    draw_bg.border_radius: 10.0
-                                    RoundedView{width: 66 height: 86 align: Align{x: 0.5 y: 0.5} padding: Inset{left: 3 right: 3 top: 3 bottom: 3} show_bg: true draw_bg.color: theme_image_surface draw_bg.border_radius: 7.0 bag_item_image_7 := Image{width: Fill height: Fill fit: ImageFit.Smallest downscale_to_drawn_size: true}}
-                                    View{
-                                        width: Fill
-                                        height: Fit
-                                        flow: Down
-                                        spacing: 6
-                                        View{
-                                            width: Fill
-                                            height: Fit
-                                            flow: Right
-                                            spacing: 6
-                                            bag_item_details_7 := BodyLabel{text: "" width: Fill draw_text.color: theme_paper draw_text.text_style.font_size: 12.5}
-                                            bag_item_remove_7 := CloseIconButton{width: 48 height: 48 a11y: {role: Button label: "Remove from bag"} draw_bg.border_radius: 24.0}
-                                        }
-                                        View{
-                                            width: Fill
-                                            height: 48
-                                            flow: Right
-                                            spacing: 6
-                                            align: Align{y: 0.5}
-                                            bag_item_minus_7 := GlassActionButton{text: "-" width: 48 height: 48 padding: Inset{left: 0 right: 0} a11y: {role: Button label: "Decrease quantity"} draw_bg.border_radius: 24.0 draw_text.text_style.font_size: 14.0}
-                                            bag_item_qty_7 := FitLabel{text: "1" draw_text.color: theme_paper draw_text.text_style.font_size: 12.5}
-                                            bag_item_plus_7 := GlassActionButton{text: "+" width: 48 height: 48 padding: Inset{left: 0 right: 0} a11y: {role: Button label: "Increase quantity"} draw_bg.border_radius: 24.0 draw_text.text_style.font_size: 14.0}
-                                            Filler{}
-                                            bag_item_save_7 := GlassActionButton{text: "Save" width: 52 height: 48 padding: Inset{left: 6 right: 6} draw_bg.border_radius: 24.0 draw_text.text_style.font_size: 11.0}
-                                            bag_item_open_7 := GlassActionButton{text: "View" width: 52 height: 48 padding: Inset{left: 6 right: 6} draw_bg.border_radius: 24.0 draw_text.text_style.font_size: 11.0}
-                                        }
-                                    }
-                                }
-                            }
-                            bag_readiness_bar := VaultProgressBar{height: 8}
-                            bag_shipping_hint := BodyLabel{text: "" draw_text.color: theme_steel draw_text.text_style.font_size: 12}
-                            bag_subtotal_label := DisplayLabel{text: "" draw_text.color: theme_signal_price draw_text.text_style.font_size: 20}
-                            bag_status := BodyLabel{text: "" draw_text.color: theme_steel draw_text.text_style.font_size: 12}
-                            View{
-                                width: Fill
-                                height: 48
-                                flow: Right
-                                spacing: 10
-                                bag_checkout_button := PrimaryButton{text: "Continue to Payment" width: Fill height: 48}
-                            }
-                            checkout_back_button := GlassActionButton{text: "Continue Shopping" width: Fill height: 48 draw_bg.border_radius: 24.0}
-                        }
 
-                        wishlist_screen := GlassCardView{
-                            width: Fill
-                            height: Fit
-                            flow: Down
-                            spacing: 12
-                            padding: Inset{top: 24 bottom: 28 left: 16 right: 16}
-                            draw_bg.color: theme_glass_surface
-                            draw_bg.border_radius: 11.0
-                            MonoLabel{text: "SAVED / WISHLIST" draw_text.color: theme_signal draw_text.text_style.font_size: 11.0}
-                            wishlist_heading := DisplayLabel{text: "Your saved pieces." draw_text.color: theme_paper draw_text.text_style.font_size: 24}
-                            wishlist_intro := BodyLabel{
-                                text: "Tap Open on any saved piece to view sizes and details, or tap X to remove it."
-                                draw_text.color: theme_steel
-                                draw_text.text_style.font_size: 14
-                            }
-                            wishlist_empty_state := BodyLabel{text: "No saved pieces yet. Tap Save on any product to keep it here." draw_text.color: theme_steel draw_text.text_style.font_size: 14}
-                            wishlist_items_list := View{
-                                width: Fill
-                                height: Fit
-                                flow: Down
-                                spacing: 10
-                                wishlist_item_row_0 := GlassCardView{
-                                    width: Fill
-                                    height: 102
-                                    flow: Right
-                                    spacing: 8
-                                    padding: Inset{left: 10 right: 10 top: 8 bottom: 8}
-                                    align: Align{y: 0.5}
-                                    draw_bg.color: theme_glass_well
-                                    draw_bg.border_color: theme_glass_border_soft
-                                    draw_bg.border_radius: 8.0
-                                    RoundedView{width: 62 height: 80 align: Align{x: 0.5 y: 0.5} padding: Inset{left: 3 right: 3 top: 3 bottom: 3} show_bg: true draw_bg.color: theme_image_surface draw_bg.border_radius: 7.0 wishlist_item_image_0 := Image{width: Fill height: Fill fit: ImageFit.Smallest downscale_to_drawn_size: true}}
-                                    wishlist_item_details_0 := BodyLabel{text: "" width: Fill draw_text.color: theme_paper draw_text.text_style.font_size: 12}
-                                    wishlist_item_open_0 := GlassActionButton{text: "Open" width: 58 height: 34 padding: Inset{left: 8 right: 8} draw_bg.border_radius: 17.0 draw_text.text_style.font_size: 11.0}
-                                    wishlist_item_remove_0 := CloseIconButton{}
-                                }
-                                wishlist_item_row_1 := GlassCardView{
-                                    width: Fill
-                                    height: 102
-                                    flow: Right
-                                    spacing: 8
-                                    padding: Inset{left: 10 right: 10 top: 8 bottom: 8}
-                                    align: Align{y: 0.5}
-                                    draw_bg.color: theme_glass_well
-                                    draw_bg.border_color: theme_glass_border_soft
-                                    draw_bg.border_radius: 8.0
-                                    RoundedView{width: 62 height: 80 align: Align{x: 0.5 y: 0.5} padding: Inset{left: 3 right: 3 top: 3 bottom: 3} show_bg: true draw_bg.color: theme_image_surface draw_bg.border_radius: 7.0 wishlist_item_image_1 := Image{width: Fill height: Fill fit: ImageFit.Smallest downscale_to_drawn_size: true}}
-                                    wishlist_item_details_1 := BodyLabel{text: "" width: Fill draw_text.color: theme_paper draw_text.text_style.font_size: 12}
-                                    wishlist_item_open_1 := GlassActionButton{text: "Open" width: 58 height: 34 padding: Inset{left: 8 right: 8} draw_bg.border_radius: 17.0 draw_text.text_style.font_size: 11.0}
-                                    wishlist_item_remove_1 := CloseIconButton{}
-                                }
-                                wishlist_item_row_2 := GlassCardView{
-                                    width: Fill
-                                    height: 102
-                                    flow: Right
-                                    spacing: 8
-                                    padding: Inset{left: 10 right: 10 top: 8 bottom: 8}
-                                    align: Align{y: 0.5}
-                                    draw_bg.color: theme_glass_well
-                                    draw_bg.border_color: theme_glass_border_soft
-                                    draw_bg.border_radius: 8.0
-                                    RoundedView{width: 62 height: 80 align: Align{x: 0.5 y: 0.5} padding: Inset{left: 3 right: 3 top: 3 bottom: 3} show_bg: true draw_bg.color: theme_image_surface draw_bg.border_radius: 7.0 wishlist_item_image_2 := Image{width: Fill height: Fill fit: ImageFit.Smallest downscale_to_drawn_size: true}}
-                                    wishlist_item_details_2 := BodyLabel{text: "" width: Fill draw_text.color: theme_paper draw_text.text_style.font_size: 12}
-                                    wishlist_item_open_2 := GlassActionButton{text: "Open" width: 58 height: 34 padding: Inset{left: 8 right: 8} draw_bg.border_radius: 17.0 draw_text.text_style.font_size: 11.0}
-                                    wishlist_item_remove_2 := CloseIconButton{}
-                                }
-                                wishlist_item_row_3 := GlassCardView{
-                                    width: Fill
-                                    height: 102
-                                    flow: Right
-                                    spacing: 8
-                                    padding: Inset{left: 10 right: 10 top: 8 bottom: 8}
-                                    align: Align{y: 0.5}
-                                    draw_bg.color: theme_glass_well
-                                    draw_bg.border_color: theme_glass_border_soft
-                                    draw_bg.border_radius: 8.0
-                                    RoundedView{width: 62 height: 80 align: Align{x: 0.5 y: 0.5} padding: Inset{left: 3 right: 3 top: 3 bottom: 3} show_bg: true draw_bg.color: theme_image_surface draw_bg.border_radius: 7.0 wishlist_item_image_3 := Image{width: Fill height: Fill fit: ImageFit.Smallest downscale_to_drawn_size: true}}
-                                    wishlist_item_details_3 := BodyLabel{text: "" width: Fill draw_text.color: theme_paper draw_text.text_style.font_size: 12}
-                                    wishlist_item_open_3 := GlassActionButton{text: "Open" width: 58 height: 34 padding: Inset{left: 8 right: 8} draw_bg.border_radius: 17.0 draw_text.text_style.font_size: 11.0}
-                                    wishlist_item_remove_3 := CloseIconButton{}
-                                }
-                                wishlist_item_row_4 := GlassCardView{
-                                    width: Fill
-                                    height: 102
-                                    flow: Right
-                                    spacing: 8
-                                    padding: Inset{left: 10 right: 10 top: 8 bottom: 8}
-                                    align: Align{y: 0.5}
-                                    draw_bg.color: theme_glass_well
-                                    draw_bg.border_color: theme_glass_border_soft
-                                    draw_bg.border_radius: 8.0
-                                    RoundedView{width: 62 height: 80 align: Align{x: 0.5 y: 0.5} padding: Inset{left: 3 right: 3 top: 3 bottom: 3} show_bg: true draw_bg.color: theme_image_surface draw_bg.border_radius: 7.0 wishlist_item_image_4 := Image{width: Fill height: Fill fit: ImageFit.Smallest downscale_to_drawn_size: true}}
-                                    wishlist_item_details_4 := BodyLabel{text: "" width: Fill draw_text.color: theme_paper draw_text.text_style.font_size: 12}
-                                    wishlist_item_open_4 := GlassActionButton{text: "Open" width: 58 height: 34 padding: Inset{left: 8 right: 8} draw_bg.border_radius: 17.0 draw_text.text_style.font_size: 11.0}
-                                    wishlist_item_remove_4 := CloseIconButton{}
-                                }
-                                wishlist_item_row_5 := GlassCardView{
-                                    width: Fill
-                                    height: 102
-                                    flow: Right
-                                    spacing: 8
-                                    padding: Inset{left: 10 right: 10 top: 8 bottom: 8}
-                                    align: Align{y: 0.5}
-                                    draw_bg.color: theme_glass_well
-                                    draw_bg.border_color: theme_glass_border_soft
-                                    draw_bg.border_radius: 8.0
-                                    RoundedView{width: 62 height: 80 align: Align{x: 0.5 y: 0.5} padding: Inset{left: 3 right: 3 top: 3 bottom: 3} show_bg: true draw_bg.color: theme_image_surface draw_bg.border_radius: 7.0 wishlist_item_image_5 := Image{width: Fill height: Fill fit: ImageFit.Smallest downscale_to_drawn_size: true}}
-                                    wishlist_item_details_5 := BodyLabel{text: "" width: Fill draw_text.color: theme_paper draw_text.text_style.font_size: 12}
-                                    wishlist_item_open_5 := GlassActionButton{text: "Open" width: 58 height: 34 padding: Inset{left: 8 right: 8} draw_bg.border_radius: 17.0 draw_text.text_style.font_size: 11.0}
-                                    wishlist_item_remove_5 := CloseIconButton{}
-                                }
-                                wishlist_item_row_6 := GlassCardView{
-                                    width: Fill
-                                    height: 102
-                                    flow: Right
-                                    spacing: 8
-                                    padding: Inset{left: 10 right: 10 top: 8 bottom: 8}
-                                    align: Align{y: 0.5}
-                                    draw_bg.color: theme_glass_well
-                                    draw_bg.border_color: theme_glass_border_soft
-                                    draw_bg.border_radius: 8.0
-                                    RoundedView{width: 62 height: 80 align: Align{x: 0.5 y: 0.5} padding: Inset{left: 3 right: 3 top: 3 bottom: 3} show_bg: true draw_bg.color: theme_image_surface draw_bg.border_radius: 7.0 wishlist_item_image_6 := Image{width: Fill height: Fill fit: ImageFit.Smallest downscale_to_drawn_size: true}}
-                                    wishlist_item_details_6 := BodyLabel{text: "" width: Fill draw_text.color: theme_paper draw_text.text_style.font_size: 12}
-                                    wishlist_item_open_6 := GlassActionButton{text: "Open" width: 58 height: 34 padding: Inset{left: 8 right: 8} draw_bg.border_radius: 17.0 draw_text.text_style.font_size: 11.0}
-                                    wishlist_item_remove_6 := CloseIconButton{}
-                                }
-                                wishlist_item_row_7 := GlassCardView{
-                                    width: Fill
-                                    height: 102
-                                    flow: Right
-                                    spacing: 8
-                                    padding: Inset{left: 10 right: 10 top: 8 bottom: 8}
-                                    align: Align{y: 0.5}
-                                    draw_bg.color: theme_glass_well
-                                    draw_bg.border_color: theme_glass_border_soft
-                                    draw_bg.border_radius: 8.0
-                                    RoundedView{width: 62 height: 80 align: Align{x: 0.5 y: 0.5} padding: Inset{left: 3 right: 3 top: 3 bottom: 3} show_bg: true draw_bg.color: theme_image_surface draw_bg.border_radius: 7.0 wishlist_item_image_7 := Image{width: Fill height: Fill fit: ImageFit.Smallest downscale_to_drawn_size: true}}
-                                    wishlist_item_details_7 := BodyLabel{text: "" width: Fill draw_text.color: theme_paper draw_text.text_style.font_size: 12}
-                                    wishlist_item_open_7 := GlassActionButton{text: "Open" width: 58 height: 34 padding: Inset{left: 8 right: 8} draw_bg.border_radius: 17.0 draw_text.text_style.font_size: 11.0}
-                                    wishlist_item_remove_7 := CloseIconButton{}
-                                }
-                                wishlist_item_row_8 := GlassCardView{
-                                    width: Fill
-                                    height: 102
-                                    flow: Right
-                                    spacing: 8
-                                    padding: Inset{left: 10 right: 10 top: 8 bottom: 8}
-                                    align: Align{y: 0.5}
-                                    draw_bg.color: theme_glass_well
-                                    draw_bg.border_color: theme_glass_border_soft
-                                    draw_bg.border_radius: 8.0
-                                    RoundedView{width: 62 height: 80 align: Align{x: 0.5 y: 0.5} padding: Inset{left: 3 right: 3 top: 3 bottom: 3} show_bg: true draw_bg.color: theme_image_surface draw_bg.border_radius: 7.0 wishlist_item_image_8 := Image{width: Fill height: Fill fit: ImageFit.Smallest downscale_to_drawn_size: true}}
-                                    wishlist_item_details_8 := BodyLabel{text: "" width: Fill draw_text.color: theme_paper draw_text.text_style.font_size: 12}
-                                    wishlist_item_open_8 := GlassActionButton{text: "Open" width: 58 height: 34 padding: Inset{left: 8 right: 8} draw_bg.border_radius: 17.0 draw_text.text_style.font_size: 11.0}
-                                    wishlist_item_remove_8 := CloseIconButton{}
-                                }
-                                wishlist_item_row_9 := GlassCardView{
-                                    width: Fill
-                                    height: 102
-                                    flow: Right
-                                    spacing: 8
-                                    padding: Inset{left: 10 right: 10 top: 8 bottom: 8}
-                                    align: Align{y: 0.5}
-                                    draw_bg.color: theme_glass_well
-                                    draw_bg.border_color: theme_glass_border_soft
-                                    draw_bg.border_radius: 8.0
-                                    RoundedView{width: 62 height: 80 align: Align{x: 0.5 y: 0.5} padding: Inset{left: 3 right: 3 top: 3 bottom: 3} show_bg: true draw_bg.color: theme_image_surface draw_bg.border_radius: 7.0 wishlist_item_image_9 := Image{width: Fill height: Fill fit: ImageFit.Smallest downscale_to_drawn_size: true}}
-                                    wishlist_item_details_9 := BodyLabel{text: "" width: Fill draw_text.color: theme_paper draw_text.text_style.font_size: 12}
-                                    wishlist_item_open_9 := GlassActionButton{text: "Open" width: 58 height: 34 padding: Inset{left: 8 right: 8} draw_bg.border_radius: 17.0 draw_text.text_style.font_size: 11.0}
-                                    wishlist_item_remove_9 := CloseIconButton{}
-                                }
-                                wishlist_item_row_10 := GlassCardView{
-                                    width: Fill
-                                    height: 102
-                                    flow: Right
-                                    spacing: 8
-                                    padding: Inset{left: 10 right: 10 top: 8 bottom: 8}
-                                    align: Align{y: 0.5}
-                                    draw_bg.color: theme_glass_well
-                                    draw_bg.border_color: theme_glass_border_soft
-                                    draw_bg.border_radius: 8.0
-                                    RoundedView{width: 62 height: 80 align: Align{x: 0.5 y: 0.5} padding: Inset{left: 3 right: 3 top: 3 bottom: 3} show_bg: true draw_bg.color: theme_image_surface draw_bg.border_radius: 7.0 wishlist_item_image_10 := Image{width: Fill height: Fill fit: ImageFit.Smallest downscale_to_drawn_size: true}}
-                                    wishlist_item_details_10 := BodyLabel{text: "" width: Fill draw_text.color: theme_paper draw_text.text_style.font_size: 12}
-                                    wishlist_item_open_10 := GlassActionButton{text: "Open" width: 58 height: 34 padding: Inset{left: 8 right: 8} draw_bg.border_radius: 17.0 draw_text.text_style.font_size: 11.0}
-                                    wishlist_item_remove_10 := CloseIconButton{}
-                                }
-                                wishlist_item_row_11 := GlassCardView{
-                                    width: Fill
-                                    height: 102
-                                    flow: Right
-                                    spacing: 8
-                                    padding: Inset{left: 10 right: 10 top: 8 bottom: 8}
-                                    align: Align{y: 0.5}
-                                    draw_bg.color: theme_glass_well
-                                    draw_bg.border_color: theme_glass_border_soft
-                                    draw_bg.border_radius: 8.0
-                                    RoundedView{width: 62 height: 80 align: Align{x: 0.5 y: 0.5} padding: Inset{left: 3 right: 3 top: 3 bottom: 3} show_bg: true draw_bg.color: theme_image_surface draw_bg.border_radius: 7.0 wishlist_item_image_11 := Image{width: Fill height: Fill fit: ImageFit.Smallest downscale_to_drawn_size: true}}
-                                    wishlist_item_details_11 := BodyLabel{text: "" width: Fill draw_text.color: theme_paper draw_text.text_style.font_size: 12}
-                                    wishlist_item_open_11 := GlassActionButton{text: "Open" width: 58 height: 34 padding: Inset{left: 8 right: 8} draw_bg.border_radius: 17.0 draw_text.text_style.font_size: 11.0}
-                                    wishlist_item_remove_11 := CloseIconButton{}
-                                }
-                            }
-                            wishlist_status := BodyLabel{text: "" draw_text.color: theme_steel draw_text.text_style.font_size: 12}
-                            wishlist_shop_button := PrimaryButton{text: "Explore Shop" width: Fill height: 48}
-                            wishlist_back_button := GlassActionButton{text: "Continue Browsing" width: Fill height: 48 draw_bg.border_radius: 24.0}
-                        }
 
                         payment_screen := GlassCardView{
                             width: Fill
@@ -3100,6 +1944,7 @@ script_mod! {
                         }
 
                         reality_screen := GlassCardView{
+                            visible: false
                             width: Fill
                             height: Fit
                             flow: Down
@@ -3107,135 +1952,6 @@ script_mod! {
                             padding: Inset{top: 18 bottom: 18 left: 16 right: 16}
                             draw_bg.color: theme_glass_surface
                             draw_bg.border_radius: 11.0
-                            MonoLabel{
-                                text: "REALITY / THE CURIOUS SIDE"
-                                draw_text.color: theme_signal
-                                draw_text.text_style.font_size: 11.0
-                            }
-
-                            DisplayLabel{
-                                text: "Explore how people and the world actually work."
-                                draw_text.color: theme_paper
-                                draw_text.text_style.font_size: 18
-                            }
-                            reality_mascot_art := View{
-                                width: Fill
-                                height: 296
-                                new_batch: true
-                                flow: Overlay
-                                reality_editorial_stage := EditorialStage{
-                                    accent_color: vec4(0.95, 0.42, 0.62, 1.0)
-                                    secondary_color: vec4(0.28, 0.72, 0.98, 1.0)
-                                }
-                                View{
-                                    width: Fill
-                                    height: Fill
-                                    flow: Down
-                                    padding: Inset{top: 12 left: 14 right: 14 bottom: 6}
-                                    View{
-                                        width: Fill
-                                        height: Fit
-                                        flow: Right
-                                        align: Align{y: 0.5}
-                                        MonoFitLabel{text: "● REALITY · TELEMETRY" width: Fit draw_text.color: theme_signal_price draw_text.text_style.font_size: 11.0}
-                                        Filler{}
-                                        MonoFitLabel{text: "LIVE 2.5D RIG" width: Fit draw_text.color: theme_steel draw_text.text_style.font_size: 11.0}
-                                    }
-                                    Filler{}
-                                }
-                                View{
-                                    width: Fill
-                                    height: Fill
-                                    align: Align{x: 0.5 y: 0.5}
-                                    reality_mascot_image := LiveMascot{
-                                        width: 280
-                                        height: 280
-                                        directions_src: crate_resource("self:resources/reality-directions.webp")
-                                        reactions_src: crate_resource("self:resources/reality-reactions.webp")
-                                        accent: vec4(0.95, 0.42, 0.62, 1.0)
-                                    }
-                                }
-                            }
-
-                            reality_status := BodyLabel{text: "Reality topics will appear here." draw_text.color: theme_steel draw_text.text_style.font_size: 12}
-                            KicksNameplate{
-                                draw_bg.color: theme_glass_well
-                                View{
-                                    width: Fill
-                                    height: Fit
-                                    flow: Down
-                                    spacing: 2
-                                    MonoFitLabel{text: "REALITY · SYSTEM MONITOR" width: Fit draw_text.color: theme_signal_price draw_text.text_style.font_size: 11.0}
-                                    reality_mascot_status := BodyLabel{
-                                        text: "The Reality companion is listening."
-                                        width: Fill
-                                        draw_text.color: theme_paper
-                                        draw_text.text_style.font_size: 12
-                                    }
-                                }
-                                reality_boop_button := GhostButton{
-                                    text: "PING ↻"
-                                    width: Fit
-                                    height: 38
-                                    padding: Inset{left: 16 right: 16}
-                                    draw_bg.border_radius: 19.0
-                                }
-                            }
-                            reality_landing := View{
-                                width: Fill
-                                height: Fit
-                                flow: Down
-                                spacing: 8
-                                MonoLabel{text: "PICK A TOPIC" draw_text.color: theme_signal draw_text.text_style.font_size: 11.0}
-                                reality_topic_button_0 := GlassActionButton{text: "" width: Fill height: 52}
-                                reality_topic_button_1 := GlassActionButton{text: "" width: Fill height: 52}
-                                reality_topic_button_2 := GlassActionButton{text: "" width: Fill height: 52}
-                                reality_topic_button_3 := GlassActionButton{text: "" width: Fill height: 52}
-                                reality_topic_button_4 := GlassActionButton{text: "" width: Fill height: 52}
-                                reality_topic_button_5 := GlassActionButton{text: "" width: Fill height: 52}
-                                reality_topic_button_6 := GlassActionButton{text: "" width: Fill height: 52}
-                                reality_topic_button_7 := GlassActionButton{text: "" width: Fill height: 52}
-                                View{
-                                    width: Fill
-                                    height: 44
-                                    flow: Right
-                                    spacing: 8
-                                    topics_previous_button := GlassActionButton{text: "Previous" width: Fill height: 42}
-                                    topics_page_label := MonoLabel{text: "PAGE 1" width: Fill draw_text.color: theme_paper draw_text.text_style.font_size: 11}
-                                    topics_next_button := GlassActionButton{text: "Next" width: Fill height: 42}
-                                }
-                                all_concepts_button := GlassActionButton{text: "Explore All Concepts" width: Fill height: 46}
-                            }
-                            reality_concept_list := View{
-                                width: Fill
-                                height: Fit
-                                flow: Down
-                                spacing: 8
-                                reality_topic_heading := DisplayLabel{text: "TOPIC" draw_text.color: theme_paper draw_text.text_style.font_size: 22}
-                                reality_diff_segment := SegmentedControl{
-                                    width: Fill
-                                    height: 48
-                                }
-                                concept_status := BodyLabel{text: "Loading concepts…" draw_text.color: theme_steel draw_text.text_style.font_size: 12}
-                                concept_button_0 := GlassActionButton{text: "" width: Fill height: 68}
-                                concept_button_1 := GlassActionButton{text: "" width: Fill height: 68}
-                                concept_button_2 := GlassActionButton{text: "" width: Fill height: 68}
-                                concept_button_3 := GlassActionButton{text: "" width: Fill height: 68}
-                                concept_button_4 := GlassActionButton{text: "" width: Fill height: 68}
-                                concept_button_5 := GlassActionButton{text: "" width: Fill height: 68}
-                                concept_button_6 := GlassActionButton{text: "" width: Fill height: 68}
-                                concept_button_7 := GlassActionButton{text: "" width: Fill height: 68}
-                                View{
-                                    width: Fill
-                                    height: 44
-                                    flow: Right
-                                    spacing: 8
-                                    concepts_previous_button := GlassActionButton{text: "Previous" width: Fill height: 42}
-                                    concepts_page_label := MonoLabel{text: "PAGE 1" width: Fill draw_text.color: theme_paper draw_text.text_style.font_size: 11}
-                                    concepts_next_button := GlassActionButton{text: "Next" width: Fill height: 42}
-                                }
-                                reality_back_button := GlassActionButton{text: "Back to Reality" width: Fill height: 46}
-                            }
                             reality_concept_detail := View{
                                 width: Fill
                                 height: Fit
@@ -3260,6 +1976,10 @@ script_mod! {
                             draw_text.color: theme_signal
                             draw_text.text_style.font_size: 11
                         }
+                        shop_category_portal := CategoryStripPortal{
+                            width: Fill
+                            height: 44
+                        }
                         View{
                             width: Fill
                             height: 48
@@ -3268,9 +1988,191 @@ script_mod! {
                             portal_sort_segment := SegmentedControl{width: Fill height: 48}
                             portal_stock_chip := SettingChip{text: "In Stock" width: Fit height: 48 padding: Inset{left: 12 right: 12} draw_bg.border_radius: 24.0}
                         }
+                        shop_portal_clear_search_button := GlassActionButton{
+                            visible: false
+                            text: "Clear Search"
+                            width: Fill
+                            height: 38
+                            draw_bg.border_radius: 19.0
+                            draw_text.text_style.font_size: 11.5
+                        }
+                        shop_portal_retry_button := GlassActionButton{
+                            visible: false
+                            text: "RETRY LOADING PIECES"
+                            width: Fill
+                            height: 44
+                        }
+                        shop_portal_loading_skeleton := View{
+                            visible: false
+                            width: Fill
+                            height: 174
+                            new_batch: true
+                            flow: Right
+                            spacing: 10
+                            shop_skeleton_0 := FireflyField{width: Fill height: 174 shimmer: 1.0}
+                            shop_skeleton_1 := FireflyField{width: Fill height: 174 shimmer: 1.0}
+                        }
                         shop_grid_portal := ShopGridPortal{
                             width: Fill
                             height: Fill
+                        }
+                    }
+
+                    bag_portal_screen := View{
+                        visible: false
+                        width: Fill
+                        height: Fill
+                        flow: Down
+                        spacing: 10
+                        padding: Inset{left: 16 right: 16 top: 76 bottom: 102}
+                        GlassCardView{
+                            width: Fill
+                            height: Fill
+                            flow: Down
+                            spacing: 10
+                            padding: Inset{top: 18 bottom: 16 left: 16 right: 16}
+                            draw_bg.color: theme_glass_surface
+                            draw_bg.border_radius: 14.0
+                            MonoLabel{text: "BAG / CHECKOUT" draw_text.color: theme_signal draw_text.text_style.font_size: 11.0}
+                            bag_heading := DisplayLabel{text: "Your bag is ready when you are." draw_text.color: theme_paper draw_text.text_style.font_size: 22}
+                            bag_intro := BodyLabel{
+                                text: "Your bag uses current catalogue prices. Checkout and payment are not available in the app yet."
+                                draw_text.color: theme_steel
+                                draw_text.text_style.font_size: 13
+                            }
+                            bag_empty_state := BodyLabel{text: "Your bag is empty. Add a piece from the collection to get started." draw_text.color: theme_steel draw_text.text_style.font_size: 14}
+                            bag_undo_bar := GlassCardView{
+                                visible: false
+                                width: Fill
+                                height: 50
+                                flow: Right
+                                spacing: 10
+                                align: Align{y: 0.5}
+                                padding: Inset{left: 14 right: 8}
+                                draw_bg.color: theme_panel_raised
+                                draw_bg.border_radius: 14.0
+                                bag_undo_label := BodyLabel{
+                                    text: "Removed item"
+                                    width: Fill
+                                    draw_text.color: theme_paper
+                                    draw_text.text_style.font_size: 12.5
+                                }
+                                bag_undo_button := PrimaryButton{
+                                    text: "UNDO"
+                                    width: 78
+                                    height: 34
+                                    draw_bg.border_radius: 17.0
+                                }
+                            }
+                            bag_items_portal := BagPortal{
+                                width: Fill
+                                height: Fill
+                            }
+                            bag_readiness_bar := VaultProgressBar{height: 8}
+                            bag_shipping_hint := BodyLabel{text: "" draw_text.color: theme_steel draw_text.text_style.font_size: 12}
+                            bag_subtotal_label := DisplayLabel{text: "" draw_text.color: theme_signal_price draw_text.text_style.font_size: 19}
+                            bag_status := BodyLabel{text: "" draw_text.color: theme_steel draw_text.text_style.font_size: 11.5}
+                            View{
+                                width: Fill
+                                height: 48
+                                flow: Right
+                                spacing: 8
+                                bag_checkout_button := PrimaryButton{text: "Continue to Payment" width: Fill height: 48}
+                                checkout_back_button := GlassActionButton{text: "Shop" width: 88 height: 48 draw_bg.border_radius: 24.0}
+                            }
+                        }
+                    }
+
+                    wishlist_portal_screen := View{
+                        visible: false
+                        width: Fill
+                        height: Fill
+                        flow: Down
+                        spacing: 10
+                        padding: Inset{left: 16 right: 16 top: 76 bottom: 102}
+                        GlassCardView{
+                            width: Fill
+                            height: Fill
+                            flow: Down
+                            spacing: 10
+                            padding: Inset{top: 18 bottom: 16 left: 16 right: 16}
+                            draw_bg.color: theme_glass_surface
+                            draw_bg.border_radius: 14.0
+                            MonoLabel{text: "SAVED / WISHLIST" draw_text.color: theme_signal draw_text.text_style.font_size: 11.0}
+                            wishlist_heading := DisplayLabel{text: "Your saved pieces." draw_text.color: theme_paper draw_text.text_style.font_size: 22}
+                            wishlist_intro := BodyLabel{
+                                text: "Tap Open on any saved piece to view sizes and details, or tap X to remove it."
+                                draw_text.color: theme_steel
+                                draw_text.text_style.font_size: 13
+                            }
+                            wishlist_empty_state := BodyLabel{text: "No saved pieces yet. Tap Save on any product to keep it here." draw_text.color: theme_steel draw_text.text_style.font_size: 14}
+                            wishlist_items_portal := WishlistPortal{
+                                width: Fill
+                                height: Fill
+                            }
+                            wishlist_status := BodyLabel{text: "" draw_text.color: theme_steel draw_text.text_style.font_size: 12}
+                            wishlist_shop_button := PrimaryButton{text: "Explore Shop" width: Fill height: 48}
+                            wishlist_back_button := GlassActionButton{text: "Continue Browsing" width: Fill height: 46 draw_bg.border_radius: 23.0}
+                        }
+                    }
+
+                    shoes_portal_screen := View{
+                        visible: false
+                        width: Fill
+                        height: Fill
+                        flow: Down
+                        padding: Inset{left: 16 right: 16 top: 76 bottom: 102}
+                        shoes_grid_portal_view := ShoesGridPortal{
+                            width: Fill
+                            height: Fill
+                        }
+                    }
+
+                    reality_topics_portal_screen := View{
+                        visible: false
+                        width: Fill
+                        height: Fill
+                        flow: Down
+                        padding: Inset{left: 16 right: 16 top: 76 bottom: 102}
+                        GlassCardView{
+                            width: Fill
+                            height: Fill
+                            flow: Down
+                            padding: Inset{top: 14 bottom: 12 left: 14 right: 14}
+                            draw_bg.color: theme_glass_surface
+                            draw_bg.border_radius: 14.0
+                            reality_topics_portal_view := RealityTopicsPortal{
+                                width: Fill
+                                height: Fill
+                            }
+                        }
+                    }
+
+                    reality_concepts_portal_screen := View{
+                        visible: false
+                        width: Fill
+                        height: Fill
+                        flow: Down
+                        padding: Inset{left: 16 right: 16 top: 76 bottom: 102}
+                        GlassCardView{
+                            width: Fill
+                            height: Fill
+                            flow: Down
+                            spacing: 10
+                            padding: Inset{top: 16 bottom: 14 left: 14 right: 14}
+                            draw_bg.color: theme_glass_surface
+                            draw_bg.border_radius: 14.0
+                            reality_topic_heading := DisplayLabel{text: "TOPIC" draw_text.color: theme_paper draw_text.text_style.font_size: 22}
+                            reality_diff_segment := SegmentedControl{
+                                width: Fill
+                                height: 48
+                            }
+                            concept_status := BodyLabel{text: "Loading concepts…" draw_text.color: theme_steel draw_text.text_style.font_size: 12}
+                            reality_concepts_portal_view := RealityConceptsPortal{
+                                width: Fill
+                                height: Fill
+                            }
+                            reality_back_button := GlassActionButton{text: "Back to Reality" width: Fill height: 46}
                         }
                     }
 
@@ -3761,6 +2663,7 @@ pub(crate) fn register_script_mod(vm: &mut ScriptVm) -> ScriptValue {
     crate::dock::script_mod(vm);
     crate::transitions::script_mod(vm);
     crate::shop_portal::script_mod(vm);
+    crate::list_portals::script_mod(vm);
     crate::controls::script_mod(vm);
     crate::glass::script_mod(vm);
     script_mod(vm)

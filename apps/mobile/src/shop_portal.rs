@@ -1,10 +1,11 @@
-//! Virtualized 2-column Shop grid powered by Makepad `PortalList`.
-//! Removes the old fixed 64-card cap so every product in the catalogue scrolls
-//! with only visible rows (plus Makepad's viewport buffer) instantiated.
+//! Virtualized 2-column Shop grid and category chip strip powered by Makepad `PortalList`.
+//! Removes the old fixed 64-card cap and 7-category button cap so every product
+//! and category in the catalogue scrolls with only visible items instantiated.
 
 use crate::images::ImageLoader;
-use fsociety_api::Product;
+use fsociety_api::{Category, Product};
 use makepad_widgets::*;
+use std::collections::HashMap;
 use std::path::Path;
 
 script_mod! {
@@ -14,10 +15,58 @@ script_mod! {
     let theme_paper = #(ScriptValue::from_color(fsociety_theme::PAPER.to_rgba_u32()))
     let theme_panel = #(ScriptValue::from_color(fsociety_theme::PANEL.to_rgba_u32()))
     let theme_signal_price = #(ScriptValue::from_color(fsociety_theme::SIGNAL_PRICE.to_rgba_u32()))
+    let theme_signal_dim = #(ScriptValue::from_color(fsociety_theme::SIGNAL_DIM.with_alpha(0xdc)))
     let theme_image_surface = #(ScriptValue::from_color(fsociety_theme::IMAGE_SURFACE.to_rgba_u32()))
     let theme_glass_border_soft = #(ScriptValue::from_color(fsociety_theme::GLASS_EDGE_LIGHT.with_alpha(0x1a)))
+    let theme_glass_border_hover = #(ScriptValue::from_color(fsociety_theme::GLASS_EDGE_LIGHT.with_alpha(0x48)))
     let theme_glass_button = #(ScriptValue::from_color(fsociety_theme::GLASS_RAISED.with_alpha(0xc8)))
     let theme_steel = #(ScriptValue::from_color(fsociety_theme::STEEL.to_rgba_u32()))
+
+    mod.widgets.CategoryStripPortalBase = #(CategoryStripPortalWidget::register_widget(vm))
+    mod.widgets.CategoryStripPortal = set_type_default() do mod.widgets.CategoryStripPortalBase{
+        width: Fill
+        height: 44
+        flow: Right
+
+        cat_chip_portal := PortalList{
+            width: Fill
+            height: 44
+            flow: Right
+            bounce_at_start: true
+            bounce_at_end: true
+            fling_decel: 0.996
+            flick_scroll_minimum: 0.2
+            flick_scroll_maximum: 200.0
+
+            CategoryChipItem := View{
+                width: Fit
+                height: 44
+                padding: Inset{right: 6}
+                align: Align{y: 0.5}
+
+                cat_chip_btn := Button{
+                    text: ""
+                    width: Fit
+                    height: 38
+                    padding: Inset{left: 14 right: 14}
+                    a11y: {role: Button label: "Filter by category"}
+                    draw_bg +: {
+                        color: theme_glass_button
+                        color_hover: theme_glass_button
+                        color_down: theme_signal_dim
+                        border_color: theme_glass_border_soft
+                        border_color_hover: theme_glass_border_hover
+                        border_size: 0.5
+                        border_radius: 19.0
+                    }
+                    draw_text +: {
+                        color: theme_paper
+                        text_style: theme.font_bold{font_size: 11.5}
+                    }
+                }
+            }
+        }
+    }
 
     mod.widgets.ShopGridPortalBase = #(ShopGridPortalWidget::register_widget(vm))
     mod.widgets.ShopGridPortal = set_type_default() do mod.widgets.ShopGridPortalBase{
@@ -233,6 +282,14 @@ script_mod! {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
+struct ShopSlotCache {
+    name: String,
+    price: String,
+    meta: String,
+    save_label: &'static str,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub enum ShopPortalAction {
     OpenProduct(String),
     ToggleWishlist(String),
@@ -248,15 +305,26 @@ pub struct ShopGridPortalWidget {
     #[rust]
     saved_ids: Vec<String>,
     #[rust]
+    show_badges: bool,
+    #[rust]
     image_loader: Option<ImageLoader>,
     #[rust]
-    row_urls: std::collections::HashMap<(usize, bool), String>,
+    row_urls: HashMap<(usize, bool), String>,
+    #[rust]
+    row_text_cache: HashMap<(usize, bool), ShopSlotCache>,
 }
 
 impl ShopGridPortalWidget {
-    pub fn set_data(&mut self, cx: &mut Cx, items: Vec<Product>, saved_ids: Vec<String>) {
+    pub fn set_data(
+        &mut self,
+        cx: &mut Cx,
+        items: Vec<Product>,
+        saved_ids: Vec<String>,
+        show_badges: bool,
+    ) {
         self.items = items;
         self.saved_ids = saved_ids;
+        self.show_badges = show_badges;
         self.view.redraw(cx);
     }
 
@@ -336,32 +404,52 @@ impl ShopGridPortalWidget {
             )
         };
         let card = row_item.view(cx, card_id);
+        let key = (row_idx, is_right);
         let Some(product) = product else {
             card.set_visible(cx, false);
             return;
         };
         card.set_visible(cx, true);
-        row_item.label(cx, name_id).set_text(cx, &product.name);
-        row_item
-            .label(cx, price_id)
-            .set_text(cx, &format!("{} {}", product.currency, product.price));
-        let stock_text = match product.stock {
-            0 => "SOLD OUT".to_owned(),
-            1..=3 => format!("ONLY {} LEFT", product.stock),
-            _ => product.category.name.to_uppercase(),
+        let price_text = format!("{} {}", product.currency, product.price);
+        let meta_text = if self.show_badges {
+            match product.stock {
+                0 => "SOLD OUT".to_owned(),
+                1..=3 => format!("ONLY {} LEFT", product.stock),
+                _ => product.category.name.to_uppercase(),
+            }
+        } else {
+            product.category.name.to_uppercase()
         };
-        row_item.label(cx, meta_id).set_text(cx, &stock_text);
         let saved = self.saved_ids.iter().any(|id| id == &product.id);
-        row_item
-            .button(cx, save_id)
-            .set_text(cx, if saved { "Saved" } else { "Save" });
+        let save_label = if saved { "Saved" } else { "Save" };
+        let prev = self.row_text_cache.get(&key);
+        if prev.is_none_or(|c| c.name != product.name) {
+            row_item.label(cx, name_id).set_text(cx, &product.name);
+        }
+        if prev.is_none_or(|c| c.price != price_text) {
+            row_item.label(cx, price_id).set_text(cx, &price_text);
+        }
+        if prev.is_none_or(|c| c.meta != meta_text) {
+            row_item.label(cx, meta_id).set_text(cx, &meta_text);
+        }
+        if prev.is_none_or(|c| c.save_label != save_label) {
+            row_item.button(cx, save_id).set_text(cx, save_label);
+        }
+        self.row_text_cache.insert(
+            key,
+            ShopSlotCache {
+                name: product.name.clone(),
+                price: price_text,
+                meta: meta_text,
+                save_label,
+            },
+        );
         if let Some(url) = product
             .images
             .iter()
             .min_by_key(|img| img.position)
             .map(|img| img.url.as_str())
         {
-            let key = (row_idx, is_right);
             let same_url = self.row_urls.get(&key).map(String::as_str) == Some(url);
             if !same_url {
                 if let Some(loader) = self.image_loader.as_ref() {
@@ -423,14 +511,100 @@ impl Widget for ShopGridPortalWidget {
     }
 }
 
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum CategoryStripAction {
+    Select(Option<String>),
+    None,
+}
+
+#[derive(Script, ScriptHook, Widget)]
+pub struct CategoryStripPortalWidget {
+    #[deref]
+    view: View,
+    #[rust]
+    categories: Vec<Category>,
+    #[rust]
+    selected_slug: Option<String>,
+    #[rust]
+    text_cache: HashMap<usize, String>,
+}
+
+impl CategoryStripPortalWidget {
+    pub fn set_data(&mut self, cx: &mut Cx, categories: Vec<Category>, selected_slug: Option<String>) {
+        self.categories = categories;
+        self.selected_slug = selected_slug;
+        self.view.redraw(cx);
+    }
+
+    pub fn handle_actions(&mut self, cx: &mut Cx, actions: &Actions) -> CategoryStripAction {
+        let list = self.view.portal_list(cx, ids!(cat_chip_portal));
+        for (idx, item) in list.items_with_actions(actions) {
+            if item.button(cx, ids!(cat_chip_btn)).clicked(actions) {
+                if idx == 0 {
+                    return CategoryStripAction::Select(None);
+                }
+                if let Some(cat) = self.categories.get(idx - 1) {
+                    return CategoryStripAction::Select(Some(cat.slug.clone()));
+                }
+            }
+        }
+        CategoryStripAction::None
+    }
+}
+
+impl Widget for CategoryStripPortalWidget {
+    fn draw_walk(&mut self, cx: &mut Cx2d, scope: &mut Scope, walk: Walk) -> DrawStep {
+        let count = self.categories.len() + 1;
+        while let Some(item) = self.view.draw_walk(cx, scope, walk).step() {
+            if let Some(mut list) = item.borrow_mut::<PortalList>() {
+                list.set_item_range(cx, 0, count);
+                while let Some(idx) = list.next_visible_item(cx) {
+                    if idx >= count {
+                        continue;
+                    }
+                    let chip_item = list.item(cx, idx, id!(CategoryChipItem));
+                    let (label, selected) = if idx == 0 {
+                        ("All".to_owned(), self.selected_slug.is_none())
+                    } else {
+                        let cat = &self.categories[idx - 1];
+                        (
+                            cat.name.clone(),
+                            self.selected_slug.as_deref() == Some(cat.slug.as_str()),
+                        )
+                    };
+                    if self.text_cache.get(&idx).map(String::as_str) != Some(label.as_str()) {
+                        chip_item.button(cx, ids!(cat_chip_btn)).set_text(cx, &label);
+                        self.text_cache.insert(idx, label);
+                    }
+                    chip_item
+                        .button(cx, ids!(cat_chip_btn))
+                        .set_open(cx, selected);
+                    chip_item.draw_all(cx, &mut Scope::empty());
+                }
+            }
+        }
+        DrawStep::done()
+    }
+
+    fn semantics(&self, _cx: &Cx, node: &mut makepad_widgets::makepad_platform::a11y_tree::Node) {
+        node.role = makepad_widgets::makepad_platform::a11y_tree::Role::List;
+        makepad_widgets::makepad_platform::a11y::set_string(&mut node.name, "Shop categories");
+    }
+
+    fn handle_event(&mut self, cx: &mut Cx, event: &Event, scope: &mut Scope) {
+        self.view.handle_event(cx, event, scope);
+    }
+}
+
 pub(crate) fn set_shop_portal_data(
     cx: &mut Cx,
     widget: &WidgetRef,
     items: Vec<Product>,
     saved_ids: Vec<String>,
+    show_badges: bool,
 ) {
     if let Some(mut portal) = widget.borrow_mut::<ShopGridPortalWidget>() {
-        portal.set_data(cx, items, saved_ids);
+        portal.set_data(cx, items, saved_ids, show_badges);
     }
 }
 
@@ -456,4 +630,26 @@ pub(crate) fn shop_portal_first_row(cx: &mut Cx, widget: &WidgetRef) -> usize {
         .borrow::<ShopGridPortalWidget>()
         .map(|portal| portal.first_visible_row(cx))
         .unwrap_or(0)
+}
+
+pub(crate) fn set_category_strip_data(
+    cx: &mut Cx,
+    widget: &WidgetRef,
+    categories: Vec<Category>,
+    selected_slug: Option<String>,
+) {
+    if let Some(mut portal) = widget.borrow_mut::<CategoryStripPortalWidget>() {
+        portal.set_data(cx, categories, selected_slug);
+    }
+}
+
+pub(crate) fn handle_category_strip_actions(
+    cx: &mut Cx,
+    widget: &WidgetRef,
+    actions: &Actions,
+) -> CategoryStripAction {
+    widget
+        .borrow_mut::<CategoryStripPortalWidget>()
+        .map(|mut portal| portal.handle_actions(cx, actions))
+        .unwrap_or(CategoryStripAction::None)
 }

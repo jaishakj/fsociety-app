@@ -10,7 +10,7 @@ use std::{
 
 mod formatting;
 mod nav;
-mod screens;
+pub(crate) mod screens;
 
 const MOUSE_POINTER_ID: u64 = u64::MAX;
 pub(in crate::app) const MOTION_DOCK_PILL: fsociety_fx::MotionId = fsociety_fx::MotionId(1);
@@ -200,6 +200,12 @@ pub struct App {
     #[rust]
     shoes_items: Vec<fsociety_api::Product>,
     #[rust]
+    shoes_page: u32,
+    #[rust]
+    shoes_loading_page: Option<u32>,
+    #[rust]
+    shoes_total: u64,
+    #[rust]
     shoes_filter_mode: screens::shoes::ShoesFilterMode,
     #[rust]
     shoes_loading: bool,
@@ -207,6 +213,8 @@ pub struct App {
     shoes_loaded: bool,
     #[rust]
     shoes_error: Option<String>,
+    #[rust]
+    kicks_mascot_status_text: String,
     #[rust]
     launch_seed: u64,
     #[rust]
@@ -228,11 +236,13 @@ pub struct App {
     #[rust]
     reality_topics: Vec<fsociety_api::Domain>,
     #[rust]
-    reality_topic_page: u32,
+    reality_mascot_status_text: String,
     #[rust]
     reality_concepts: Vec<fsociety_api::ConceptSummary>,
     #[rust]
     reality_concept_page: u32,
+    #[rust]
+    reality_concepts_loading_page: Option<u32>,
     #[rust]
     reality_concept_total: u64,
     #[rust]
@@ -396,6 +406,7 @@ impl App {
             &portal,
             self.catalogue_items.clone(),
             saved_ids,
+            self.persistent_state.settings.show_stock_badges,
         );
     }
 
@@ -784,27 +795,8 @@ impl App {
             None
         };
         match self.route.as_ref() {
-            Some(routes::Route::Shop) => {
-                for card in screens::catalogue::catalogue_card_paths() {
-                    if let Some(hit) = check_card(cx, &card.card) {
-                        return Some(hit);
-                    }
-                }
-            }
             Some(routes::Route::Home) => {
                 for card in screens::catalogue::home_dress_card_paths() {
-                    if let Some(hit) = check_card(cx, &card.card) {
-                        return Some(hit);
-                    }
-                }
-            }
-            Some(routes::Route::Shoes) => {
-                for card in screens::shoes::shoes_drop_card_paths() {
-                    if let Some(hit) = check_card(cx, &card.card) {
-                        return Some(hit);
-                    }
-                }
-                for card in screens::shoes::shoes_card_paths() {
                     if let Some(hit) = check_card(cx, &card.card) {
                         return Some(hit);
                     }
@@ -1308,9 +1300,11 @@ impl App {
             .is_some_and(|loader| loader.load(url.to_owned()).is_err())
         {
             self.image_targets.remove(image_id);
-            self.ui
-                .label(cx, ids!(product_status))
-                .set_text(cx, "Product images are temporarily unavailable.");
+            self.set_label_if_changed(
+                cx,
+                ids!(shop_portal_status),
+                "Product images are temporarily unavailable.",
+            );
         }
     }
 
@@ -1346,8 +1340,20 @@ impl App {
                             self.begin_image_fade(cx, image_id);
                         }
                     }
-                    if matches!(&self.route, Some(routes::Route::Shop)) {
-                        self.ui.widget(cx, ids!(shop_grid_portal)).redraw(cx);
+                    match self.route.as_ref() {
+                        Some(routes::Route::Shop) => {
+                            self.ui.widget(cx, ids!(shop_grid_portal)).redraw(cx);
+                        }
+                        Some(routes::Route::Checkout) => {
+                            self.ui.widget(cx, ids!(bag_items_portal)).redraw(cx);
+                        }
+                        Some(routes::Route::Wishlist) => {
+                            self.ui.widget(cx, ids!(wishlist_items_portal)).redraw(cx);
+                        }
+                        Some(routes::Route::Shoes) => {
+                            self.ui.widget(cx, ids!(shoes_grid_portal_view)).redraw(cx);
+                        }
+                        _ => {}
                     }
                 }
                 Err(_) => {
@@ -1362,8 +1368,9 @@ impl App {
                         self.loaded_image_urls.remove(&image_id);
                     }
                     if catalogue_failed {
-                        self.ui.label(cx, ids!(product_status)).set_text(
+                        self.set_label_if_changed(
                             cx,
+                            ids!(shop_portal_status),
                             "Some product images could not load. Check your connection and retry.",
                         );
                     }
@@ -1392,9 +1399,23 @@ impl App {
                     result: Ok(response),
                 } if self.is_shoes_request(&filters) => {
                     self.shoes_loading = false;
+                    self.shoes_loading_page = None;
                     self.shoes_loaded = true;
                     self.shoes_error = None;
-                    self.shoes_items = response.items;
+                    self.shoes_page = response.page.max(1);
+                    self.shoes_total = response.total;
+                    let added = crate::app::screens::catalogue::append_unique_products(
+                        &mut self.shoes_items,
+                        None,
+                        response.items,
+                        false,
+                    );
+                    let fetched_up_to = response.page.max(1) as u64
+                        * crate::app::screens::shoes::SHOES_PAGE_SIZE as u64;
+                    if added == 0 && fetched_up_to < self.shoes_total {
+                        self.request_shoes_page(cx, self.shoes_page.saturating_add(1));
+                        continue;
+                    }
                     self.render_shoes(cx);
                 }
                 data::DataEvent::Products {
@@ -1402,6 +1423,7 @@ impl App {
                     result: Err(error),
                 } if self.is_shoes_request(&filters) => {
                     self.shoes_loading = false;
+                    self.shoes_loading_page = None;
                     self.shoes_loaded = false;
                     self.shoes_error = Some(error);
                     self.render_shoes(cx);
@@ -1422,7 +1444,7 @@ impl App {
                         .items
                         .into_iter()
                         .filter(|product| !hide_sold_out || product.stock > 0)
-                        .take(crate::app::screens::catalogue::HOME_CATEGORY_STRIP_SLOTS)
+                        .take(crate::app::screens::catalogue::HOME_CATEGORY_PREVIEW_COUNT)
                         .collect();
                     self.home_category_loaded = true;
                     if !self.home_category_items.is_empty() {
@@ -1496,27 +1518,17 @@ impl App {
                     self.catalogue_loading_page = None;
                     self.catalogue_retry_page = None;
                     self.ui
-                        .widget(cx, ids!(catalogue_retry_button))
+                        .widget(cx, ids!(shop_portal_retry_button))
                         .set_visible(cx, false);
                     self.catalogue_page = response.page.max(1);
                     self.catalogue_total = response.total;
                     let hide_sold_out = self.persistent_state.settings.hide_out_of_stock;
-                    let mut added = 0usize;
-                    for product in response.items {
-                        if hide_sold_out && product.stock == 0 {
-                            continue;
-                        }
-                        if self
-                            .catalogue_items
-                            .iter()
-                            .any(|loaded| loaded.id == product.id)
-                        {
-                            continue;
-                        }
-                        self.catalogue_products.push(product.slug.clone());
-                        self.catalogue_items.push(product);
-                        added += 1;
-                    }
+                    let added = crate::app::screens::catalogue::append_unique_products(
+                        &mut self.catalogue_items,
+                        Some(&mut self.catalogue_products),
+                        response.items,
+                        hide_sold_out,
+                    );
                     let total = self.catalogue_total as usize;
                     let fetched_up_to = response.page.max(1) as usize
                         * crate::app::screens::catalogue::CATALOGUE_PAGE_SIZE as usize;
@@ -1525,7 +1537,6 @@ impl App {
                         continue;
                     }
                     self.render_catalogue_products(cx);
-                    self.sync_shop_portal(cx);
                     let loaded = self.catalogue_items.len();
                     let active_search = self.active_search_query();
                     let status = if loaded == 0 {
@@ -1550,17 +1561,7 @@ impl App {
                     } else {
                         format!("Showing {loaded} of {total} pieces · scroll to keep exploring")
                     };
-                    self.set_label_if_changed(cx, ids!(product_status), &status);
                     self.set_label_if_changed(cx, ids!(shop_portal_status), &status);
-                    let caught_up = loaded >= total || fetched_up_to >= total;
-                    self.ui.label(cx, ids!(catalogue_page_label)).set_text(
-                        cx,
-                        if caught_up {
-                            "YOU'RE ALL CAUGHT UP"
-                        } else {
-                            "MORE PIECES LOAD AS YOU SCROLL"
-                        },
-                    );
                 }
                 data::DataEvent::Products {
                     filters,
@@ -1568,24 +1569,23 @@ impl App {
                 } if self.is_current_catalogue_request(&filters) => {
                     self.catalogue_loading_page = None;
                     self.ui
-                        .view(cx, ids!(shop_loading_skeleton))
+                        .view(cx, ids!(shop_portal_loading_skeleton))
                         .set_visible(cx, false);
+                    self.ui.widget(cx, ids!(shop_grid_portal)).set_visible(cx, true);
                     for skeleton_id in [ids!(shop_skeleton_0), ids!(shop_skeleton_1)] {
                         let skeleton = self.ui.widget(cx, skeleton_id);
                         crate::ui::set_fireflies_active(cx, &skeleton, false);
                     }
                     self.catalogue_retry_page = Some(filters.page.unwrap_or(1));
                     self.ui
-                        .widget(cx, ids!(catalogue_retry_button))
+                        .widget(cx, ids!(shop_portal_retry_button))
                         .set_visible(cx, matches!(&self.route, Some(routes::Route::Shop)));
                     let status = if self.catalogue_items.is_empty() {
                         format!("Catalogue unavailable: {error}")
                     } else {
                         format!("Could not load more products: {error}. Scroll to retry.")
                     };
-                    self.ui
-                        .label(cx, ids!(product_status))
-                        .set_text(cx, &status);
+                    self.set_label_if_changed(cx, ids!(shop_portal_status), &status);
                 }
                 data::DataEvent::Product {
                     slug,
@@ -1688,43 +1688,58 @@ impl App {
                     self.ui
                         .label(cx, ids!(home_category_subtitle))
                         .set_text(cx, &format!("Category spotlight unavailable: {error}"));
-                    self.ui
-                        .label(cx, ids!(product_status))
-                        .set_text(cx, &format!("Category filters unavailable: {error}"));
+                    self.set_label_if_changed(
+                        cx,
+                        ids!(shop_portal_status),
+                        &format!("Category filters unavailable: {error}"),
+                    );
                 }
                 data::DataEvent::Topics(Ok(topics)) => {
                     self.reality_topics = topics;
-                    self.reality_topic_page = 1;
-                    self.ui.label(cx, ids!(reality_status)).set_text(
-                        cx,
-                        if self.reality_topics.is_empty() {
-                            "No Reality topics are available right now."
-                        } else {
-                            "Choose a topic to explore its concepts."
-                        },
-                    );
-                    self.render_topic_page(cx);
+                    self.sync_reality_topics_portal(cx);
                 }
-                data::DataEvent::Topics(Err(error)) => self
-                    .ui
-                    .label(cx, ids!(reality_status))
-                    .set_text(cx, &format!("Reality topics unavailable: {error}")),
+                data::DataEvent::Topics(Err(error)) => {
+                    let portal = self.ui.widget(cx, ids!(reality_topics_portal_view));
+                    crate::list_portals::set_reality_topics_state(
+                        cx,
+                        &portal,
+                        self.reality_topics.clone(),
+                        format!("Reality topics unavailable: {error}"),
+                        self.reality_mascot_status_text.clone(),
+                        self.persistent_state.settings.mascots_enabled,
+                        self.persistent_state.settings.reduced_motion,
+                        matches!(&self.route, Some(routes::Route::Reality | routes::Route::Topics)),
+                    );
+                }
                 data::DataEvent::Concepts {
                     filters,
                     result: Ok(response),
                 } if self.is_current_concepts_request(&filters) => {
-                    self.reality_concepts = response.items;
+                    self.reality_concepts_loading_page = None;
                     self.reality_concept_page = response.page.max(1);
                     self.reality_concept_total = response.total;
-                    self.render_concept_buttons(cx);
+                    let added = crate::app::screens::reality::append_unique_concepts(
+                        &mut self.reality_concepts,
+                        response.items,
+                    );
+                    let fetched_up_to = response.page.max(1) as u64
+                        * crate::app::screens::reality::CONCEPTS_PAGE_SIZE as u64;
+                    if added == 0 && fetched_up_to < self.reality_concept_total {
+                        self.request_concept_page(cx, self.reality_concept_page.saturating_add(1));
+                        continue;
+                    }
+                    self.sync_reality_concepts_portal(cx);
                 }
                 data::DataEvent::Concepts {
                     filters,
                     result: Err(error),
                 } if self.is_current_concepts_request(&filters) => {
-                    self.ui
-                        .label(cx, ids!(concept_status))
-                        .set_text(cx, &format!("Concepts unavailable: {error}"));
+                    self.reality_concepts_loading_page = None;
+                    self.set_label_if_changed(
+                        cx,
+                        ids!(concept_status),
+                        &format!("Concepts unavailable: {error}"),
+                    );
                 }
                 data::DataEvent::Concept {
                     slug,
@@ -1877,10 +1892,20 @@ impl App {
                     .set_text(cx, &format!("Could not sign out: {error}")),
                 data::DataEvent::WorkerError(error) => match self.route.as_ref() {
                     Some(routes::Route::Home | routes::Route::Shop) => {
-                        self.ui.label(cx, ids!(product_status)).set_text(cx, &error)
+                        self.set_label_if_changed(cx, ids!(shop_portal_status), &error);
                     }
                     Some(routes::Route::Reality | routes::Route::Topics) => {
-                        self.ui.label(cx, ids!(reality_status)).set_text(cx, &error)
+                        let portal = self.ui.widget(cx, ids!(reality_topics_portal_view));
+                        crate::list_portals::set_reality_topics_state(
+                            cx,
+                            &portal,
+                            self.reality_topics.clone(),
+                            error,
+                            self.reality_mascot_status_text.clone(),
+                            self.persistent_state.settings.mascots_enabled,
+                            self.persistent_state.settings.reduced_motion,
+                            true,
+                        );
                     }
                     Some(routes::Route::TopicDetail(_) | routes::Route::Concepts) => {
                         self.ui.label(cx, ids!(concept_status)).set_text(cx, &error)
@@ -2176,7 +2201,7 @@ impl AppMain for App {
             if !self.is_over_floating_chrome(cx, &release) {
                 if let Some(route) = self
                     .catalogue_image_tap(cx, &release)
-                    .or_else(|| self.shoes_card_tap(cx, &release))
+                    .or_else(|| self.catalogue_image_tap(cx, &release))
                 {
                     if let routes::Route::Product(ref slug) = route {
                         if let Some(product) = self.find_cached_product(slug) {
@@ -2236,6 +2261,8 @@ impl AppMain for App {
                 | Event::Signal
         ) {
             self.maybe_load_more_products(cx);
+            self.maybe_load_more_shoes(cx);
+            self.maybe_load_more_concepts(cx);
         }
     }
 }
@@ -2517,5 +2544,244 @@ mod tests {
             let errors = vm.take_errors();
             assert!(errors.is_empty(), "ui script errors: {errors:?}");
         });
+    }
+
+    fn make_test_product(index: usize, category_slug: &str, category_name: &str, price: &str, stock: u32) -> fsociety_api::Product {
+        fsociety_api::Product {
+            id: format!("prod-{index}"),
+            name: format!("Piece {index}"),
+            slug: format!("piece-{index}"),
+            description: None,
+            price: price.parse().unwrap(),
+            currency: "INR".into(),
+            stock,
+            status: "published".into(),
+            category: fsociety_api::Category {
+                id: format!("cat-{category_slug}"),
+                name: category_name.into(),
+                slug: category_slug.into(),
+            },
+            images: Vec::new(),
+        }
+    }
+
+    #[test]
+    fn bag_with_20_line_items_keeps_exact_badge_and_paisa_subtotal() {
+        let mut cart = fsociety_store::Cart::default();
+        for i in 1..=20 {
+            let price = format!("{}.{:02}", 100 + i, (i * 7) % 100);
+            cart.items.push(fsociety_store::CartItem {
+                id: format!("prod-{i}:M"),
+                product_id: format!("prod-{i}"),
+                slug: Some(format!("piece-{i}")),
+                name: format!("Piece {i}"),
+                price,
+                currency: "INR".into(),
+                image: None,
+                quantity: if i % 3 == 0 { 2 } else { 1 },
+                category_slug: "dress".into(),
+                category_name: "Dress".into(),
+                size: Some(fsociety_store::ProductSize::M),
+            });
+        }
+        // 20 lines, 6 of them qty=2 (3,6,9,12,15,18) => 26 pieces total.
+        assert_eq!(cart.items.len(), 20);
+        assert_eq!(cart.total_count(), 26);
+
+        let expected: rust_decimal::Decimal = cart
+            .items
+            .iter()
+            .map(|item| {
+                item.price.parse::<rust_decimal::Decimal>().unwrap()
+                    * rust_decimal::Decimal::from(item.quantity)
+            })
+            .sum();
+        assert_eq!(
+            format_bag_subtotal(&cart.items),
+            format!("INR {expected:.2}")
+        );
+
+        // Line total helper stays exact for an offscreen item past the old 8-slot cap.
+        let line_19 = &cart.items[18];
+        let expected_line_19 = line_19.price.parse::<rust_decimal::Decimal>().unwrap()
+            * rust_decimal::Decimal::from(line_19.quantity);
+        assert_eq!(
+            super::formatting::bag_line_total_text(line_19),
+            format!("INR {expected_line_19:.2}")
+        );
+
+        // Removal by stable line id removes the exact item past slot 8.
+        let removed_id = cart.items[15].id.clone();
+        cart.remove(&removed_id);
+        assert_eq!(cart.items.len(), 19);
+        assert!(!cart.items.iter().any(|item| item.id == removed_id));
+    }
+
+    #[test]
+    fn wishlist_with_30_items_retains_all_and_removes_by_product_id() {
+        let mut wishlist = fsociety_store::Wishlist::default();
+        for i in 1..=30 {
+            let cat_idx = i % 5;
+            wishlist.toggle(fsociety_store::WishlistItem {
+                id: format!("wish-{i}"),
+                slug: format!("wish-slug-{i}"),
+                name: format!("Saved Piece {i}"),
+                price: "999.00".into(),
+                currency: "INR".into(),
+                image: None,
+                category_slug: format!("cat-{cat_idx}"),
+                category_name: format!("Category {cat_idx}"),
+            });
+        }
+        assert_eq!(wishlist.items.len(), 30);
+        assert_eq!(
+            crate::app::screens::wishlist::wishlist_category_count(&wishlist.items),
+            5
+        );
+        // Remove an item well past the old 12-slot cap by stable product id.
+        assert!(wishlist.has("wish-27"));
+        wishlist.remove("wish-27");
+        assert_eq!(wishlist.items.len(), 29);
+        assert!(!wishlist.has("wish-27"));
+    }
+
+    #[test]
+    fn shoes_with_40_products_paginates_without_32_slot_truncation() {
+        let mut loaded = Vec::new();
+        let page_1: Vec<_> = (1..=32)
+            .map(|i| make_test_product(i, "foot-wears", "Foot Wears", &(1000 + i * 10).to_string(), 5))
+            .collect();
+        let page_2: Vec<_> = (30..=40)
+            .map(|i| make_test_product(i, "foot-wears", "Foot Wears", &(1000 + i * 10).to_string(), 5))
+            .collect();
+
+        let added_1 = crate::app::screens::catalogue::append_unique_products(
+            &mut loaded,
+            None,
+            page_1,
+            false,
+        );
+        let added_2 = crate::app::screens::catalogue::append_unique_products(
+            &mut loaded,
+            None,
+            page_2,
+            false,
+        );
+        assert_eq!(added_1, 32);
+        assert_eq!(added_2, 8);
+        assert_eq!(loaded.len(), 40);
+
+        let sorted = crate::app::screens::shoes::apply_shoes_filter_and_sort(
+            &loaded,
+            crate::app::screens::shoes::ShoesFilterMode::PriceDesc,
+            false,
+            42,
+        );
+        assert_eq!(sorted.len(), 40);
+        assert_eq!(sorted[0].id, "prod-40");
+        assert_eq!(sorted[39].id, "prod-1");
+        assert!(
+            crate::app::screens::shoes::SHOES_DROP_PREVIEW_COUNT < sorted.len(),
+            "preview rail count must stay strictly a preview while full list renders all 40"
+        );
+    }
+
+    #[test]
+    fn catalogue_with_150_products_appends_across_pages_without_64_cap_or_dupes() {
+        let page_size = crate::app::screens::catalogue::CATALOGUE_PAGE_SIZE as usize;
+        let total = 150usize;
+        let mut loaded = Vec::new();
+        let mut slugs = Vec::new();
+
+        for page in 0..total.div_ceil(page_size) {
+            let start = page * page_size;
+            let end = (start + page_size).min(total);
+            let mut batch: Vec<_> = (start..end)
+                .map(|i| make_test_product(i, "dress", "Dress", "799.00", if i % 10 == 0 { 0 } else { 4 }))
+                .collect();
+            // Inject an overlapping item from the previous page to test deduplication.
+            if page > 0 {
+                batch.push(make_test_product(start - 1, "dress", "Dress", "799.00", 4));
+            }
+            crate::app::screens::catalogue::append_unique_products(
+                &mut loaded,
+                Some(&mut slugs),
+                batch,
+                false,
+            );
+        }
+
+        assert_eq!(loaded.len(), total);
+        assert_eq!(slugs.len(), total);
+        assert_eq!(loaded.last().unwrap().id, "prod-149");
+
+        // Verify hide_out_of_stock still reaches end without early ceiling.
+        let mut in_stock_only = Vec::new();
+        let batch_all: Vec<_> = (0..total)
+            .map(|i| make_test_product(i, "dress", "Dress", "799.00", if i % 10 == 0 { 0 } else { 4 }))
+            .collect();
+        let added = crate::app::screens::catalogue::append_unique_products(
+            &mut in_stock_only,
+            None,
+            batch_all,
+            true,
+        );
+        assert_eq!(added, 135);
+        assert!(in_stock_only.iter().all(|p| p.stock > 0));
+    }
+
+    #[test]
+    fn reality_loads_all_topics_and_appends_concepts_continuously() {
+        let topics_json = include_str!("../../../crates/api/src/fixtures/topics.json");
+        let topic_slugs: Vec<&str> = topics_json
+            .lines()
+            .filter_map(|line| {
+                let rest = line.trim().strip_prefix("\"slug\": \"")?;
+                rest.strip_suffix("\",")
+                    .or_else(|| rest.strip_suffix('"'))
+            })
+            .collect();
+        assert!(
+            topic_slugs.len() > 8,
+            "fixture must exceed old 8-per-page cap (got {})",
+            topic_slugs.len()
+        );
+
+        let domain = fsociety_api::Domain {
+            id: "topic-0".into(),
+            name: "Beliefs & Philosophy".into(),
+            slug: topic_slugs[0].into(),
+            description: None,
+        };
+        let make_concept = |i: usize| fsociety_api::ConceptSummary {
+            id: format!("concept-{i}"),
+            slug: format!("concept-slug-{i}"),
+            title: format!("Concept {i}"),
+            summary: format!("Summary {i}"),
+            difficulty: "beginner".into(),
+            evidence_level: "well_established".into(),
+            estimated_reading_minutes: 5,
+            domain: domain.clone(),
+        };
+
+        let mut loaded = Vec::new();
+        let page_1: Vec<_> = (0..16).map(make_concept).collect();
+        let page_2: Vec<_> = (14..32).map(make_concept).collect();
+        let page_3: Vec<_> = (32..40).map(make_concept).collect();
+
+        assert_eq!(
+            crate::app::screens::reality::append_unique_concepts(&mut loaded, page_1),
+            16
+        );
+        assert_eq!(
+            crate::app::screens::reality::append_unique_concepts(&mut loaded, page_2),
+            16
+        );
+        assert_eq!(
+            crate::app::screens::reality::append_unique_concepts(&mut loaded, page_3),
+            8
+        );
+        assert_eq!(loaded.len(), 40);
+        assert_eq!(loaded.last().unwrap().slug, "concept-slug-39");
     }
 }

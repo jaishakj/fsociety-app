@@ -2,42 +2,50 @@ use crate::app::App;
 use crate::ids;
 use crate::routes;
 use makepad_widgets::makepad_platform::makepad_live_id::LiveId;
-use makepad_widgets::LabelWidgetRefExt;
 use makepad_widgets::*;
 
-impl App {
-    pub(in crate::app) fn render_topic_page(&mut self, cx: &mut Cx) {
-        const PAGE_SIZE: usize = 8;
-        let pages = self.reality_topics.len().max(1).div_ceil(PAGE_SIZE) as u32;
-        self.reality_topic_page = self.reality_topic_page.clamp(1, pages);
-        let first = (self.reality_topic_page as usize - 1) * PAGE_SIZE;
-        let buttons = [
-            self.ui.widget(cx, ids!(reality_topic_button_0)),
-            self.ui.widget(cx, ids!(reality_topic_button_1)),
-            self.ui.widget(cx, ids!(reality_topic_button_2)),
-            self.ui.widget(cx, ids!(reality_topic_button_3)),
-            self.ui.widget(cx, ids!(reality_topic_button_4)),
-            self.ui.widget(cx, ids!(reality_topic_button_5)),
-            self.ui.widget(cx, ids!(reality_topic_button_6)),
-            self.ui.widget(cx, ids!(reality_topic_button_7)),
-        ];
-        for (slot, button) in buttons.iter().enumerate() {
-            if let Some(topic) = self.reality_topics.get(first + slot) {
-                button.set_text(cx, &topic.name);
-                button.set_visible(cx, true);
-            } else {
-                button.set_visible(cx, false);
-            }
+/// API batch size for paging Reality concepts (appends pages until API `total`).
+pub(in crate::app) const CONCEPTS_PAGE_SIZE: u32 = 16;
+
+/// Appends unseen concepts into `existing` while preserving order and preventing
+/// duplicates across page boundaries. Returns the number of newly appended items.
+pub(in crate::app) fn append_unique_concepts(
+    existing: &mut Vec<fsociety_api::ConceptSummary>,
+    incoming: Vec<fsociety_api::ConceptSummary>,
+) -> usize {
+    let mut added = 0usize;
+    for concept in incoming {
+        if existing.iter().any(|loaded| loaded.id == concept.id) {
+            continue;
         }
-        self.ui
-            .label(cx, ids!(topics_page_label))
-            .set_text(cx, &format!("PAGE {} / {}", self.reality_topic_page, pages));
-        self.ui
-            .widget(cx, ids!(topics_previous_button))
-            .set_disabled(cx, self.reality_topic_page <= 1);
-        self.ui
-            .widget(cx, ids!(topics_next_button))
-            .set_disabled(cx, self.reality_topic_page >= pages);
+        existing.push(concept);
+        added += 1;
+    }
+    added
+}
+
+impl App {
+    pub(in crate::app) fn sync_reality_topics_portal(&mut self, cx: &mut Cx) {
+        let route_active = matches!(&self.route, Some(routes::Route::Reality | routes::Route::Topics));
+        let status_text = if self.reality_topics.is_empty() {
+            "No Reality topics are available right now.".to_owned()
+        } else {
+            format!(
+                "{} topics · scroll to explore everything",
+                self.reality_topics.len()
+            )
+        };
+        let portal = self.ui.widget(cx, ids!(reality_topics_portal_view));
+        crate::list_portals::set_reality_topics_state(
+            cx,
+            &portal,
+            self.reality_topics.clone(),
+            status_text,
+            self.reality_mascot_status_text.clone(),
+            self.persistent_state.settings.mascots_enabled,
+            self.persistent_state.settings.reduced_motion,
+            route_active,
+        );
     }
 
     pub(in crate::app) fn render_concept_difficulty_chips(&mut self, cx: &mut Cx) {
@@ -58,48 +66,39 @@ impl App {
     }
 
     pub(in crate::app) fn request_concept_page(&mut self, cx: &mut Cx, page: u32) {
-        const PAGE_SIZE: u32 = 8;
-        self.reality_concept_page = page.max(1);
-        self.reality_concepts.clear();
-        self.ui
-            .label(cx, ids!(concept_status))
-            .set_text(cx, "Loading concepts…");
-        self.ui
-            .label(cx, ids!(concepts_page_label))
-            .set_text(cx, &format!("PAGE {}", self.reality_concept_page));
-        self.ui
-            .widget(cx, ids!(concepts_previous_button))
-            .set_disabled(cx, true);
-        self.ui
-            .widget(cx, ids!(concepts_next_button))
-            .set_disabled(cx, true);
-        self.ui
-            .widget(cx, ids!(catalogue_content))
-            .set_scroll_pos(cx, Default::default());
-        let buttons = [
-            self.ui.widget(cx, ids!(concept_button_0)),
-            self.ui.widget(cx, ids!(concept_button_1)),
-            self.ui.widget(cx, ids!(concept_button_2)),
-            self.ui.widget(cx, ids!(concept_button_3)),
-            self.ui.widget(cx, ids!(concept_button_4)),
-            self.ui.widget(cx, ids!(concept_button_5)),
-            self.ui.widget(cx, ids!(concept_button_6)),
-            self.ui.widget(cx, ids!(concept_button_7)),
-        ];
-        for button in buttons {
-            button.set_visible(cx, false);
+        if page <= 1 {
+            self.reality_concept_page = 0;
+            self.reality_concept_total = 0;
+            self.reality_concepts.clear();
+            self.reality_concepts_loading_page = None;
+            let portal = self.ui.widget(cx, ids!(reality_concepts_portal_view));
+            crate::list_portals::set_reality_concepts_data(cx, &portal, Vec::new());
         }
+        if self.reality_concepts_loading_page.is_some() {
+            return;
+        }
+        let target_page = page.max(1);
+        self.reality_concepts_loading_page = Some(target_page);
+        let status = if self.reality_concepts.is_empty() {
+            "Loading concepts…"
+        } else {
+            "Loading more concepts…"
+        };
+        self.set_label_if_changed(cx, ids!(concept_status), status);
         if let Some(worker) = self.data.as_ref() {
             if let Err(error) = worker.concepts(fsociety_api::ConceptFilters {
-                page: Some(self.reality_concept_page),
-                page_size: Some(PAGE_SIZE),
+                page: Some(target_page),
+                page_size: Some(CONCEPTS_PAGE_SIZE),
                 domain: self.active_concept_domain.clone(),
                 difficulty: self.active_concept_difficulty.clone(),
                 ..Default::default()
             }) {
-                self.ui
-                    .label(cx, ids!(concept_status))
-                    .set_text(cx, &format!("Concepts unavailable: {error}"));
+                self.reality_concepts_loading_page = None;
+                self.set_label_if_changed(
+                    cx,
+                    ids!(concept_status),
+                    &format!("Concepts unavailable: {error}"),
+                );
             }
         }
     }
@@ -111,56 +110,46 @@ impl App {
         matches!(
             &self.route,
             Some(routes::Route::Concepts | routes::Route::TopicDetail(_))
-        ) && filters.page.unwrap_or(1) == self.reality_concept_page
+        ) && filters.page == self.reality_concepts_loading_page
+            && filters.page_size == Some(CONCEPTS_PAGE_SIZE)
             && filters.domain.as_deref() == self.active_concept_domain.as_deref()
             && filters.difficulty.as_deref() == self.active_concept_difficulty.as_deref()
     }
 
-    pub(in crate::app) fn render_concept_buttons(&mut self, cx: &mut Cx) {
-        const PAGE_SIZE: usize = 8;
-        let pages = self.reality_concept_total.max(1).div_ceil(PAGE_SIZE as u64) as u32;
-        self.reality_concept_page = self.reality_concept_page.clamp(1, pages);
-        let buttons = [
-            self.ui.widget(cx, ids!(concept_button_0)),
-            self.ui.widget(cx, ids!(concept_button_1)),
-            self.ui.widget(cx, ids!(concept_button_2)),
-            self.ui.widget(cx, ids!(concept_button_3)),
-            self.ui.widget(cx, ids!(concept_button_4)),
-            self.ui.widget(cx, ids!(concept_button_5)),
-            self.ui.widget(cx, ids!(concept_button_6)),
-            self.ui.widget(cx, ids!(concept_button_7)),
-        ];
-        for (index, button) in buttons.iter().enumerate() {
-            if let Some(concept) = self.reality_concepts.get(index) {
-                button.set_text(cx, &format!("{}\n{}", concept.title, concept.summary));
-                button.set_visible(cx, true);
-            } else {
-                button.set_visible(cx, false);
-            }
-        }
+    pub(in crate::app) fn sync_reality_concepts_portal(&mut self, cx: &mut Cx) {
+        let portal = self.ui.widget(cx, ids!(reality_concepts_portal_view));
+        crate::list_portals::set_reality_concepts_data(cx, &portal, self.reality_concepts.clone());
         let shown = self.reality_concepts.len();
+        let total = self.reality_concept_total as usize;
+        let fetched_up_to =
+            (self.reality_concept_page as usize).saturating_mul(CONCEPTS_PAGE_SIZE as usize);
         let status = if shown == 0 {
             "No concepts are available for this selection.".to_owned()
+        } else if shown >= total || fetched_up_to >= total {
+            format!("Showing all {shown} concepts")
         } else {
-            format!(
-                "Showing {}–{} of {} concepts",
-                (self.reality_concept_page - 1) as usize * PAGE_SIZE + 1,
-                (self.reality_concept_page - 1) as usize * PAGE_SIZE + shown,
-                self.reality_concept_total,
-            )
+            format!("Showing {shown} of {total} concepts · scroll for more")
         };
-        self.ui
-            .label(cx, ids!(concept_status))
-            .set_text(cx, &status);
-        self.ui.label(cx, ids!(concepts_page_label)).set_text(
-            cx,
-            &format!("PAGE {} / {}", self.reality_concept_page, pages),
-        );
-        self.ui
-            .widget(cx, ids!(concepts_previous_button))
-            .set_disabled(cx, self.reality_concept_page <= 1);
-        self.ui
-            .widget(cx, ids!(concepts_next_button))
-            .set_disabled(cx, self.reality_concept_page >= pages);
+        self.set_label_if_changed(cx, ids!(concept_status), &status);
+    }
+
+    pub(in crate::app) fn maybe_load_more_concepts(&mut self, cx: &mut Cx) {
+        let fetched_up_to =
+            (self.reality_concept_page as u64).saturating_mul(CONCEPTS_PAGE_SIZE as u64);
+        if !matches!(
+            &self.route,
+            Some(routes::Route::Concepts | routes::Route::TopicDetail(_))
+        ) || self.reality_concepts_loading_page.is_some()
+            || self.reality_concept_page == 0
+            || self.reality_concepts.is_empty()
+            || fetched_up_to >= self.reality_concept_total
+        {
+            return;
+        }
+        let portal = self.ui.widget(cx, ids!(reality_concepts_portal_view));
+        let first_row = crate::list_portals::reality_concepts_first_row(cx, &portal);
+        if self.reality_concepts.len().saturating_sub(first_row) <= 5 {
+            self.request_concept_page(cx, self.reality_concept_page.saturating_add(1));
+        }
     }
 }

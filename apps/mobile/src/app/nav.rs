@@ -103,12 +103,41 @@ impl App {
             loader.clear_prefetch();
         }
         let is_shop_portal = matches!(&route, routes::Route::Shop);
+        let is_bag_portal = matches!(&route, routes::Route::Checkout);
+        let is_wishlist_portal = matches!(&route, routes::Route::Wishlist);
+        let is_shoes_portal = matches!(&route, routes::Route::Shoes);
+        let is_reality_topics_portal = matches!(&route, routes::Route::Reality | routes::Route::Topics);
+        let is_reality_concepts_portal = matches!(
+            &route,
+            routes::Route::Concepts | routes::Route::TopicDetail(_)
+        );
+        let is_full_height_portal = is_shop_portal
+            || is_bag_portal
+            || is_wishlist_portal
+            || is_shoes_portal
+            || is_reality_topics_portal
+            || is_reality_concepts_portal;
         self.ui
             .view(cx, ids!(catalogue_content))
-            .set_visible(cx, !is_shop_portal);
+            .set_visible(cx, !is_full_height_portal);
         self.ui
             .view(cx, ids!(shop_portal_screen))
             .set_visible(cx, is_shop_portal);
+        self.ui
+            .view(cx, ids!(bag_portal_screen))
+            .set_visible(cx, is_bag_portal);
+        self.ui
+            .view(cx, ids!(wishlist_portal_screen))
+            .set_visible(cx, is_wishlist_portal);
+        self.ui
+            .view(cx, ids!(shoes_portal_screen))
+            .set_visible(cx, is_shoes_portal);
+        self.ui
+            .view(cx, ids!(reality_topics_portal_screen))
+            .set_visible(cx, is_reality_topics_portal);
+        self.ui
+            .view(cx, ids!(reality_concepts_portal_screen))
+            .set_visible(cx, is_reality_concepts_portal);
         if is_shop_portal {
             self.sync_shop_portal(cx);
         }
@@ -240,9 +269,6 @@ impl App {
         if !matches!(&route, routes::Route::Home) {
             self.deactivate_card_badges(cx, super::screens::catalogue::home_dress_card_paths());
         }
-        if !matches!(&route, routes::Route::Shop) {
-            self.deactivate_card_badges(cx, super::screens::catalogue::catalogue_card_paths());
-        }
         if !matches!(&route, routes::Route::Product(_)) {
             let stock_badge = self.ui.widget(cx, ids!(product_stock_badge));
             crate::kicks_fx::set_urgency_badge(
@@ -258,57 +284,31 @@ impl App {
             );
         }
         self.ui
-            .widget(cx, ids!(product_status))
-            .set_visible(cx, matches!(&route, routes::Route::Shop));
-        self.ui
-            .widget(cx, ids!(catalogue_retry_button))
+            .widget(cx, ids!(shop_portal_retry_button))
             .set_visible(
                 cx,
-                matches!(&route, routes::Route::Shop) && self.catalogue_retry_page.is_some(),
+                is_shop_portal && self.catalogue_retry_page.is_some(),
             );
-        self.ui
-            .widget(cx, ids!(catalogue_page_label))
-            .set_visible(cx, matches!(&route, routes::Route::Shop));
-        for (row_index, row) in super::screens::catalogue::catalogue_row_paths()
-            .iter()
-            .enumerate()
-        {
-            self.ui.view(cx, row).set_visible(
+        if !is_shoes_portal {
+            let portal = self.ui.widget(cx, ids!(shoes_grid_portal_view));
+            crate::list_portals::set_shoes_portal_state(
                 cx,
-                matches!(&route, routes::Route::Shop) && row_index * 2 < self.catalogue_items.len(),
+                &portal,
+                crate::list_portals::ShoesPortalState {
+                    items: self.visible_shoes_items(),
+                    filter_mode: self.shoes_filter_mode,
+                    show_badges: self.persistent_state.settings.show_stock_badges,
+                    mascots_enabled: self.persistent_state.settings.mascots_enabled,
+                    reduced_motion: self.persistent_state.settings.reduced_motion,
+                    route_active: false,
+                    loading: self.shoes_loading,
+                    has_error: self.shoes_error.is_some(),
+                    has_raw_items: !self.shoes_items.is_empty(),
+                    status_text: String::new(),
+                    mascot_status_text: self.kicks_mascot_status_text.clone(),
+                },
             );
         }
-        self.ui
-            .view(cx, ids!(category_filter_section))
-            .set_visible(cx, matches!(&route, routes::Route::Shop));
-        let is_shoes = matches!(&route, routes::Route::Shoes);
-        self.ui
-            .view(cx, ids!(shoes_screen))
-            .set_visible(cx, is_shoes);
-        if !is_shoes {
-            let lead_badge = self.ui.widget(cx, ids!(shoes_lead_badge));
-            crate::kicks_fx::set_urgency_badge(
-                cx,
-                &lead_badge,
-                0.0,
-                false,
-                self.persistent_state.settings.reduced_motion,
-            );
-            self.deactivate_card_badges(cx, super::screens::shoes::shoes_drop_card_paths());
-            self.deactivate_card_badges(cx, super::screens::shoes::shoes_card_paths());
-        }
-        self.ui
-            .view(cx, ids!(kicks_mascot_art))
-            .set_visible(cx, is_shoes && mascots_enabled);
-        self.ui
-            .view(cx, ids!(kicks_mascot_dock))
-            .set_visible(cx, is_shoes && mascots_enabled);
-        self.ui
-            .widget(cx, ids!(kicks_mascot_status))
-            .set_visible(cx, is_shoes && mascots_enabled);
-        self.ui
-            .widget(cx, ids!(kicks_boop_button))
-            .set_visible(cx, is_shoes && mascots_enabled);
         let is_product = matches!(&route, routes::Route::Product(_));
         self.ui
             .view(cx, ids!(product_screen))
@@ -331,12 +331,6 @@ impl App {
                 .view(cx, ids!(product_sticky_buy_bar))
                 .set_visible(cx, false);
         }
-        self.ui
-            .view(cx, ids!(checkout_screen))
-            .set_visible(cx, matches!(&route, routes::Route::Checkout));
-        self.ui
-            .view(cx, ids!(wishlist_screen))
-            .set_visible(cx, matches!(&route, routes::Route::Wishlist));
         self.ui
             .view(cx, ids!(payment_screen))
             .set_visible(cx, matches!(&route, routes::Route::Payment));
@@ -390,37 +384,26 @@ impl App {
                 "CREATE ACCOUNT"
             },
         );
-        let show_reality_landing = matches!(&route, routes::Route::Reality | routes::Route::Topics);
-        let show_reality_concepts = matches!(
-            &route,
-            routes::Route::Concepts | routes::Route::TopicDetail(_)
-        );
         let show_reality_concept_detail = matches!(&route, routes::Route::ConceptDetail(_));
-        self.ui.view(cx, ids!(reality_screen)).set_visible(
-            cx,
-            show_reality_landing || show_reality_concepts || show_reality_concept_detail,
-        );
         self.ui
-            .view(cx, ids!(reality_landing))
-            .set_visible(cx, show_reality_landing);
-        self.ui
-            .view(cx, ids!(reality_concept_list))
-            .set_visible(cx, show_reality_concepts);
+            .view(cx, ids!(reality_screen))
+            .set_visible(cx, show_reality_concept_detail);
         self.ui
             .view(cx, ids!(reality_concept_detail))
             .set_visible(cx, show_reality_concept_detail);
-        self.ui
-            .view(cx, ids!(reality_mascot_art))
-            .set_visible(cx, show_reality_landing && mascots_enabled);
-        self.ui
-            .widget(cx, ids!(reality_status))
-            .set_visible(cx, show_reality_landing);
-        self.ui
-            .widget(cx, ids!(reality_mascot_status))
-            .set_visible(cx, show_reality_landing && mascots_enabled);
-        self.ui
-            .widget(cx, ids!(reality_boop_button))
-            .set_visible(cx, show_reality_landing && mascots_enabled);
+        if !is_reality_topics_portal {
+            let portal = self.ui.widget(cx, ids!(reality_topics_portal_view));
+            crate::list_portals::set_reality_topics_state(
+                cx,
+                &portal,
+                self.reality_topics.clone(),
+                String::new(),
+                self.reality_mascot_status_text.clone(),
+                self.persistent_state.settings.mascots_enabled,
+                self.persistent_state.settings.reduced_motion,
+                false,
+            );
+        }
         let scroll_position = self
             .scroll_positions
             .get(&route)
@@ -455,46 +438,11 @@ impl App {
             mascots_enabled && matches!(&route, routes::Route::Home),
             reduced_motion,
         );
-        let reality_mascot = self.ui.widget(cx, ids!(reality_mascot_image));
-        crate::mascot::set_active_with_motion(
-            cx,
-            &reality_mascot,
-            mascots_enabled && matches!(&route, routes::Route::Reality | routes::Route::Topics),
-            reduced_motion,
-        );
-        let kicks_mascot = self.ui.widget(cx, ids!(kicks_mascot_image));
-        crate::kicks_3d::set_active_with_motion(
-            cx,
-            &kicks_mascot,
-            mascots_enabled && matches!(&route, routes::Route::Shoes),
-            reduced_motion,
-        );
         let home_stage = self.ui.widget(cx, ids!(home_editorial_stage));
         crate::kicks_fx::set_editorial_stage_active(
             cx,
             &home_stage,
             mascots_enabled && matches!(&route, routes::Route::Home),
-            reduced_motion,
-        );
-        let reality_stage = self.ui.widget(cx, ids!(reality_editorial_stage));
-        crate::kicks_fx::set_editorial_stage_active(
-            cx,
-            &reality_stage,
-            mascots_enabled && matches!(&route, routes::Route::Reality | routes::Route::Topics),
-            reduced_motion,
-        );
-        let kicks_stage = self.ui.widget(cx, ids!(kicks_stage_bg));
-        crate::kicks_fx::set_kicks_stage_active(
-            cx,
-            &kicks_stage,
-            matches!(&route, routes::Route::Shoes),
-            reduced_motion,
-        );
-        let kicks_spotlight = self.ui.widget(cx, ids!(kicks_spotlight_bg));
-        crate::kicks_fx::set_kicks_spotlight_active(
-            cx,
-            &kicks_spotlight,
-            matches!(&route, routes::Route::Shoes),
             reduced_motion,
         );
         if !matches!(&route, routes::Route::Checkout) {
@@ -558,8 +506,11 @@ impl App {
             && self.catalogue_items.is_empty()
             && self.catalogue_loading_page.is_some();
         self.ui
-            .view(cx, ids!(shop_loading_skeleton))
+            .view(cx, ids!(shop_portal_loading_skeleton))
             .set_visible(cx, shop_skeleton_visible);
+        self.ui
+            .widget(cx, ids!(shop_grid_portal))
+            .set_visible(cx, !shop_skeleton_visible);
         for skeleton_id in [ids!(shop_skeleton_0), ids!(shop_skeleton_1)] {
             let skeleton = self.ui.widget(cx, skeleton_id);
             crate::ui::set_fireflies_active(cx, &skeleton, shop_skeleton_visible);
@@ -621,17 +572,33 @@ impl App {
             routes::Route::Reality | routes::Route::Topics => {
                 self.active_concept_domain = None;
                 if self.reality_topics.is_empty() {
-                    self.ui
-                        .label(cx, ids!(reality_status))
-                        .set_text(cx, "Loading Reality topics…");
-                    self.render_topic_page(cx);
+                    let portal = self.ui.widget(cx, ids!(reality_topics_portal_view));
+                    crate::list_portals::set_reality_topics_state(
+                        cx,
+                        &portal,
+                        Vec::new(),
+                        "Loading Reality topics…".to_owned(),
+                        self.reality_mascot_status_text.clone(),
+                        self.persistent_state.settings.mascots_enabled,
+                        self.persistent_state.settings.reduced_motion,
+                        true,
+                    );
                     if let Some(worker) = self.data.as_ref() {
                         if let Err(error) = worker.topics() {
-                            self.ui.label(cx, ids!(reality_status)).set_text(cx, &error);
+                            crate::list_portals::set_reality_topics_state(
+                                cx,
+                                &portal,
+                                Vec::new(),
+                                error,
+                                self.reality_mascot_status_text.clone(),
+                                self.persistent_state.settings.mascots_enabled,
+                                self.persistent_state.settings.reduced_motion,
+                                true,
+                            );
                         }
                     }
                 } else {
-                    self.render_topic_page(cx);
+                    self.sync_reality_topics_portal(cx);
                 }
             }
             routes::Route::TopicDetail(slug) => {

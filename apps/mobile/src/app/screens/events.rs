@@ -15,9 +15,18 @@ impl MatchEvent for App {
             .get_data_dir()
             .map(PathBuf::from)
             .unwrap_or_else(|| std::env::temp_dir().join("fsociety-mobile-cache"));
+        self.kicks_mascot_status_text =
+            "Swipe 360° to orbit Kaiyo · Tap to flex sneakers".to_owned();
+        self.reality_mascot_status_text = "The Reality companion is listening.".to_owned();
         let (image_loader, image_events) = images::ImageLoader::new(cache_dir.join("images"));
         let shop_portal = self.ui.widget(cx, ids!(shop_grid_portal));
         crate::shop_portal::set_shop_portal_loader(&shop_portal, image_loader.clone());
+        let bag_portal = self.ui.widget(cx, ids!(bag_items_portal));
+        crate::list_portals::set_bag_portal_loader(&bag_portal, image_loader.clone());
+        let wishlist_portal = self.ui.widget(cx, ids!(wishlist_items_portal));
+        crate::list_portals::set_wishlist_portal_loader(&wishlist_portal, image_loader.clone());
+        let shoes_portal = self.ui.widget(cx, ids!(shoes_grid_portal_view));
+        crate::list_portals::set_shoes_portal_loader(&shoes_portal, image_loader.clone());
         self.image_loader = Some(image_loader);
         self.image_events = Some(image_events);
         self.persistent_state_path = Some(cache_dir.join("storefront-state.json"));
@@ -50,6 +59,8 @@ impl MatchEvent for App {
         self.drain_api_events(cx);
         self.drain_image_events(cx);
         self.maybe_load_more_products(cx);
+        self.maybe_load_more_shoes(cx);
+        self.maybe_load_more_concepts(cx);
     }
 
     fn handle_actions(&mut self, cx: &mut Cx, actions: &Actions) {
@@ -98,9 +109,124 @@ impl MatchEvent for App {
             self.undo_remove_bag_item(cx);
         }
 
+        let bag_portal_widget = self.ui.widget(cx, ids!(bag_items_portal));
+        match crate::list_portals::handle_bag_portal_actions(cx, &bag_portal_widget, actions) {
+            crate::list_portals::BagPortalAction::Remove(line_id) => {
+                self.remove_bag_item(cx, &line_id);
+            }
+            crate::list_portals::BagPortalAction::StepQuantity(line_id, delta) => {
+                self.step_bag_item_quantity(cx, &line_id, delta);
+            }
+            crate::list_portals::BagPortalAction::SaveForLater(line_id) => {
+                self.save_bag_item_for_later(cx, &line_id);
+            }
+            crate::list_portals::BagPortalAction::OpenProduct(line_id) => {
+                self.open_bag_item(cx, &line_id);
+            }
+            crate::list_portals::BagPortalAction::None => {}
+        }
+
+        let wishlist_portal_widget = self.ui.widget(cx, ids!(wishlist_items_portal));
+        match crate::list_portals::handle_wishlist_portal_actions(
+            cx,
+            &wishlist_portal_widget,
+            actions,
+        ) {
+            crate::list_portals::WishlistPortalAction::OpenProduct(product_id) => {
+                self.open_wishlist_item(cx, &product_id);
+            }
+            crate::list_portals::WishlistPortalAction::Remove(product_id) => {
+                self.remove_wishlist_item(cx, &product_id);
+            }
+            crate::list_portals::WishlistPortalAction::None => {}
+        }
+
+        let shoes_portal_widget = self.ui.widget(cx, ids!(shoes_grid_portal_view));
+        match crate::list_portals::handle_shoes_portal_actions(cx, &shoes_portal_widget, actions) {
+            crate::list_portals::ShoesPortalAction::OpenProduct(slug) => {
+                self.navigate_to(cx, routes::Route::Product(slug));
+            }
+            crate::list_portals::ShoesPortalAction::FilterMode(mode) => {
+                if self.shoes_filter_mode != mode {
+                    self.shoes_filter_mode = mode;
+                    self.render_shoes(cx);
+                }
+            }
+            crate::list_portals::ShoesPortalAction::Retry
+            | crate::list_portals::ShoesPortalAction::Refresh => {
+                self.shoes_error = None;
+                self.shoes_loaded = false;
+                self.request_shoes_page(cx, 1);
+            }
+            crate::list_portals::ShoesPortalAction::BrowseShop => {
+                self.select_tab(cx, routes::Tab::Shop);
+            }
+            crate::list_portals::ShoesPortalAction::BoopMascot => {
+                self.update_kicks_mascot_status(cx, 1, false);
+            }
+            crate::list_portals::ShoesPortalAction::MascotBooped(count, dizzy) => {
+                self.update_kicks_mascot_status(cx, count, dizzy);
+            }
+            crate::list_portals::ShoesPortalAction::None => {}
+        }
+
+        let reality_topics_widget = self.ui.widget(cx, ids!(reality_topics_portal_view));
+        match crate::list_portals::handle_reality_topics_actions(
+            cx,
+            &reality_topics_widget,
+            actions,
+        ) {
+            crate::list_portals::RealityTopicsAction::OpenTopic(slug) => {
+                self.navigate_to(cx, routes::Route::TopicDetail(slug));
+            }
+            crate::list_portals::RealityTopicsAction::ExploreAllConcepts => {
+                self.navigate_to(cx, routes::Route::Concepts);
+            }
+            crate::list_portals::RealityTopicsAction::BoopMascot => {
+                self.update_reality_mascot_status(cx, 1, false);
+            }
+            crate::list_portals::RealityTopicsAction::MascotBooped(count, dizzy) => {
+                self.update_reality_mascot_status(cx, count, dizzy);
+            }
+            crate::list_portals::RealityTopicsAction::None => {}
+        }
+
+        let reality_concepts_widget = self.ui.widget(cx, ids!(reality_concepts_portal_view));
+        if let crate::list_portals::RealityConceptsAction::OpenConcept(slug) =
+            crate::list_portals::handle_reality_concepts_actions(
+                cx,
+                &reality_concepts_widget,
+                actions,
+            )
+        {
+            self.navigate_to(cx, routes::Route::ConceptDetail(slug));
+        }
+
+        let category_strip = self.ui.widget(cx, ids!(shop_category_portal));
+        if let crate::shop_portal::CategoryStripAction::Select(slug) =
+            crate::shop_portal::handle_category_strip_actions(cx, &category_strip, actions)
+        {
+            if self.selected_category != slug {
+                self.selected_category = slug;
+                self.render_category_buttons(cx);
+                self.request_catalogue_page(cx, 1);
+            }
+        }
+
         if self
             .ui
-            .button(cx, ids!(catalogue_retry_button))
+            .button(cx, ids!(home_category_see_all_button))
+            .clicked(actions)
+        {
+            self.selected_category = self.home_category_slug.clone();
+            self.render_category_buttons(cx);
+            self.request_catalogue_page(cx, 1);
+            self.select_tab(cx, routes::Tab::Shop);
+        }
+
+        if self
+            .ui
+            .button(cx, ids!(shop_portal_retry_button))
             .clicked(actions)
         {
             if let Some(worker) = self
@@ -114,71 +240,9 @@ impl MatchEvent for App {
                 self.request_catalogue_page(cx, page);
             }
         }
-
-        let category_index = if self
-            .ui
-            .button(cx, ids!(category_all_button))
-            .clicked(actions)
-        {
-            Some(None)
-        } else {
-            let buttons = [
-                self.ui.button(cx, ids!(category_button_0)),
-                self.ui.button(cx, ids!(category_button_1)),
-                self.ui.button(cx, ids!(category_button_2)),
-                self.ui.button(cx, ids!(category_button_3)),
-                self.ui.button(cx, ids!(category_button_4)),
-                self.ui.button(cx, ids!(category_button_5)),
-                self.ui.button(cx, ids!(category_button_6)),
-            ];
-            buttons
-                .iter()
-                .position(|button| button.clicked(actions))
-                .map(Some)
-        };
-        if let Some(category_index) = category_index {
-            self.selected_category = category_index.and_then(|index| {
-                self.catalogue_categories
-                    .get(index)
-                    .map(|category| category.slug.clone())
-            });
-            self.render_category_buttons(cx);
-            self.request_catalogue_page(cx, 1);
-        }
-
-        for (button_id, pref) in [
-            (
-                ids!(shop_sort_newest),
-                fsociety_store::SortPreference::Newest,
-            ),
-            (
-                ids!(shop_sort_price_asc),
-                fsociety_store::SortPreference::PriceAsc,
-            ),
-            (
-                ids!(shop_sort_price_desc),
-                fsociety_store::SortPreference::PriceDesc,
-            ),
-        ] {
-            if self.ui.button(cx, button_id).clicked(actions)
-                && self.persistent_state.settings.default_sort != pref
-            {
-                self.persistent_state.settings.default_sort = pref;
-                self.persist_state();
-                self.render_shop_sort_controls(cx);
-                self.request_catalogue_page(cx, 1);
-            }
-        }
-        if self.ui.button(cx, ids!(shop_stock_chip)).clicked(actions) {
-            let next = !self.persistent_state.settings.hide_out_of_stock;
-            self.persistent_state.settings.hide_out_of_stock = next;
-            self.persist_state();
-            self.render_shop_sort_controls(cx);
-            self.request_catalogue_page(cx, 1);
-        }
         if self
             .ui
-            .button(cx, ids!(shop_clear_search_button))
+            .button(cx, ids!(shop_portal_clear_search_button))
             .clicked(actions)
         {
             self.search_query.clear();
@@ -204,120 +268,6 @@ impl MatchEvent for App {
             }
         }
 
-        if self
-            .ui
-            .button(cx, ids!(topics_previous_button))
-            .clicked(actions)
-            && self.reality_topic_page > 1
-        {
-            self.reality_topic_page -= 1;
-            self.render_topic_page(cx);
-        } else if self
-            .ui
-            .button(cx, ids!(topics_next_button))
-            .clicked(actions)
-        {
-            let pages = self.reality_topics.len().max(1).div_ceil(8) as u32;
-            if self.reality_topic_page < pages {
-                self.reality_topic_page += 1;
-                self.render_topic_page(cx);
-            }
-        }
-
-        if self
-            .ui
-            .button(cx, ids!(concepts_previous_button))
-            .clicked(actions)
-            && self.reality_concept_page > 1
-        {
-            self.request_concept_page(cx, self.reality_concept_page - 1);
-        } else if self
-            .ui
-            .button(cx, ids!(concepts_next_button))
-            .clicked(actions)
-        {
-            let pages = self.reality_concept_total.div_ceil(8) as u32;
-            if self.reality_concept_page < pages {
-                self.request_concept_page(cx, self.reality_concept_page + 1);
-            }
-        }
-
-        let topic_buttons = [
-            self.ui.button(cx, ids!(reality_topic_button_0)),
-            self.ui.button(cx, ids!(reality_topic_button_1)),
-            self.ui.button(cx, ids!(reality_topic_button_2)),
-            self.ui.button(cx, ids!(reality_topic_button_3)),
-            self.ui.button(cx, ids!(reality_topic_button_4)),
-            self.ui.button(cx, ids!(reality_topic_button_5)),
-            self.ui.button(cx, ids!(reality_topic_button_6)),
-            self.ui.button(cx, ids!(reality_topic_button_7)),
-        ];
-        let selected_topic = topic_buttons
-            .iter()
-            .position(|button| button.clicked(actions))
-            .and_then(|slot| {
-                self.reality_topics
-                    .get((self.reality_topic_page as usize - 1) * 8 + slot)
-            })
-            .map(|topic| routes::Route::TopicDetail(topic.slug.clone()));
-
-        let concept_buttons = [
-            self.ui.button(cx, ids!(concept_button_0)),
-            self.ui.button(cx, ids!(concept_button_1)),
-            self.ui.button(cx, ids!(concept_button_2)),
-            self.ui.button(cx, ids!(concept_button_3)),
-            self.ui.button(cx, ids!(concept_button_4)),
-            self.ui.button(cx, ids!(concept_button_5)),
-            self.ui.button(cx, ids!(concept_button_6)),
-            self.ui.button(cx, ids!(concept_button_7)),
-        ];
-        let selected_concept = concept_buttons
-            .iter()
-            .position(|button| button.clicked(actions))
-            .and_then(|index| self.reality_concepts.get(index))
-            .map(|concept| routes::Route::ConceptDetail(concept.slug.clone()));
-
-        if self
-            .ui
-            .button(cx, ids!(shoes_retry_button))
-            .clicked(actions)
-            || self
-                .ui
-                .button(cx, ids!(shoes_empty_refresh_button))
-                .clicked(actions)
-        {
-            self.shoes_error = None;
-            self.shoes_loaded = false;
-            self.request_shoes_products(cx);
-        }
-        if self
-            .ui
-            .button(cx, ids!(shoes_empty_browse_button))
-            .clicked(actions)
-        {
-            self.select_tab(cx, routes::Tab::Shop);
-        }
-        use super::shoes::ShoesFilterMode;
-        for (button_id, mode) in [
-            (ids!(shoes_filter_all), ShoesFilterMode::All),
-            (ids!(shoes_filter_low), ShoesFilterMode::PriceAsc),
-            (ids!(shoes_filter_high), ShoesFilterMode::PriceDesc),
-            (ids!(shoes_filter_stock), ShoesFilterMode::InStockOnly),
-        ] {
-            let clicked = self.ui.button(cx, button_id).clicked(actions);
-            if clicked && self.shoes_filter_mode != mode {
-                self.shoes_filter_mode = mode;
-                self.render_shoes(cx);
-            }
-        }
-
-        let selected_catalogue_product = super::catalogue::catalogue_card_paths()
-            .iter()
-            .enumerate()
-            .find(|(_, card)| self.ui.button(cx, &card.open).clicked(actions))
-            .and_then(|(index, _)| self.catalogue_products.get(index))
-            .cloned()
-            .map(routes::Route::Product);
         let selected_home_dress = super::catalogue::home_dress_card_paths()
             .iter()
             .enumerate()
@@ -331,22 +281,13 @@ impl MatchEvent for App {
             .and_then(|(index, _)| self.related_products.get(index))
             .map(|product| routes::Route::Product(product.slug.clone()));
 
-        let toggled_card_wishlist = super::catalogue::catalogue_card_paths()
+        let toggled_card_wishlist = super::catalogue::home_dress_card_paths()
             .iter()
             .enumerate()
             .find(|(_, card)| {
                 !card.save.is_empty() && self.ui.button(cx, &card.save).clicked(actions)
             })
-            .and_then(|(index, _)| self.catalogue_items.get(index).cloned())
-            .or_else(|| {
-                super::catalogue::home_dress_card_paths()
-                    .iter()
-                    .enumerate()
-                    .find(|(_, card)| {
-                        !card.save.is_empty() && self.ui.button(cx, &card.save).clicked(actions)
-                    })
-                    .and_then(|(index, _)| self.home_dress_items.get(index).cloned())
-            })
+            .and_then(|(index, _)| self.home_dress_items.get(index).cloned())
             .or_else(|| {
                 super::catalogue::related_product_card_paths()
                     .iter()
@@ -425,10 +366,7 @@ impl MatchEvent for App {
             .clicked(actions)
         {
             self.featured_slug.clone().map(routes::Route::Product)
-        } else if let Some(route) = selected_catalogue_product
-            .or(selected_home_dress)
-            .or(selected_related_product)
-        {
+        } else if let Some(route) = selected_home_dress.or(selected_related_product) {
             Some(route)
         } else if self.ui.button(cx, ids!(saved_button)).clicked(actions) {
             Some(routes::Route::Wishlist)
@@ -458,20 +396,10 @@ impl MatchEvent for App {
                 .clicked(actions)
         {
             Some(routes::Route::Settings)
-        } else if self
-            .ui
-            .button(cx, ids!(all_concepts_button))
-            .clicked(actions)
-        {
-            Some(routes::Route::Concepts)
         } else {
             None
         };
-        if let Some(route) = selected_topic
-            .or(selected_concept)
-            .or(next_route)
-            .or_else(|| self.handle_settings_actions(cx, actions))
-        {
+        if let Some(route) = next_route.or_else(|| self.handle_settings_actions(cx, actions)) {
             self.navigate_to(cx, route);
         }
 
@@ -659,48 +587,6 @@ impl MatchEvent for App {
         {
             self.navigate_to(cx, routes::Route::Checkout);
         }
-        if let Some(slot_index) = super::bag::bag_remove_button_ids()
-            .iter()
-            .position(|button_id| self.ui.button(cx, button_id).clicked(actions))
-        {
-            self.remove_bag_item(cx, slot_index);
-        }
-        if let Some(slot_index) = super::bag::bag_minus_button_ids()
-            .iter()
-            .position(|button_id| self.ui.button(cx, button_id).clicked(actions))
-        {
-            self.step_bag_item_quantity(cx, slot_index, -1);
-        }
-        if let Some(slot_index) = super::bag::bag_plus_button_ids()
-            .iter()
-            .position(|button_id| self.ui.button(cx, button_id).clicked(actions))
-        {
-            self.step_bag_item_quantity(cx, slot_index, 1);
-        }
-        if let Some(slot_index) = super::bag::bag_save_button_ids()
-            .iter()
-            .position(|button_id| self.ui.button(cx, button_id).clicked(actions))
-        {
-            self.save_bag_item_for_later(cx, slot_index);
-        }
-        if let Some(slot_index) = super::bag::bag_open_button_ids()
-            .iter()
-            .position(|button_id| self.ui.button(cx, button_id).clicked(actions))
-        {
-            self.open_bag_item(cx, slot_index);
-        }
-        if let Some(slot_index) = super::wishlist::wishlist_open_button_ids()
-            .iter()
-            .position(|button_id| self.ui.button(cx, button_id).clicked(actions))
-        {
-            self.open_wishlist_item(cx, slot_index);
-        }
-        if let Some(slot_index) = super::wishlist::wishlist_remove_button_ids()
-            .iter()
-            .position(|button_id| self.ui.button(cx, button_id).clicked(actions))
-        {
-            self.remove_wishlist_item(cx, slot_index);
-        }
 
         if self
             .ui
@@ -833,46 +719,11 @@ impl MatchEvent for App {
             crate::kicks_fx::trigger_editorial_stage_pulse(cx, &stage);
             self.update_hero_mascot_status(cx, count, dizzy);
         }
-
-        if self
-            .ui
-            .button(cx, ids!(reality_boop_button))
-            .clicked(actions)
-        {
-            let mascot = self.ui.widget(cx, ids!(reality_mascot_image));
-            if let Some((count, dizzy)) = crate::mascot::trigger_boop(cx, &mascot) {
-                let stage = self.ui.widget(cx, ids!(reality_editorial_stage));
-                crate::kicks_fx::trigger_editorial_stage_pulse(cx, &stage);
-                self.update_reality_mascot_status(cx, count, dizzy);
-            }
-        } else if let Some((count, dizzy)) =
-            crate::mascot::booped_action(&self.ui.widget(cx, ids!(reality_mascot_image)), actions)
-        {
-            let stage = self.ui.widget(cx, ids!(reality_editorial_stage));
-            crate::kicks_fx::trigger_editorial_stage_pulse(cx, &stage);
-            self.update_reality_mascot_status(cx, count, dizzy);
-        }
-
-        let mask_ok = self.ui.button(cx, ids!(kicks_boop_button)).clicked(actions);
-        if mask_ok {
-            let mascot = self.ui.widget(cx, ids!(kicks_mascot_image));
-            if let Some((count, dizzy)) = crate::mascot::trigger_boop(cx, &mascot) {
-                let stage = self.ui.widget(cx, ids!(kicks_stage_bg));
-                crate::kicks_fx::trigger_kicks_stage_pulse(cx, &stage);
-                self.update_kicks_mascot_status(cx, count, dizzy);
-            }
-        } else if let Some((count, dizzy)) =
-            crate::mascot::booped_action(&self.ui.widget(cx, ids!(kicks_mascot_image)), actions)
-        {
-            let stage = self.ui.widget(cx, ids!(kicks_stage_bg));
-            crate::kicks_fx::trigger_kicks_stage_pulse(cx, &stage);
-            self.update_kicks_mascot_status(cx, count, dizzy);
-        }
     }
 }
 
 impl App {
-    fn update_kicks_mascot_status(&self, cx: &mut Cx, count: u32, dizzy: bool) {
+    fn update_kicks_mascot_status(&mut self, cx: &mut Cx, count: u32, dizzy: bool) {
         let message = if dizzy {
             "Whoa — Kaiyo pulled a 720° sneaker spin! Catching breath…"
         } else {
@@ -883,9 +734,9 @@ impl App {
                 _ => "Air-walk 360° spin unlocked — drag to orbit Kaiyo.",
             }
         };
-        self.ui
-            .label(cx, ids!(kicks_mascot_status))
-            .set_text(cx, message);
+        self.kicks_mascot_status_text = message.to_owned();
+        let portal = self.ui.widget(cx, ids!(shoes_grid_portal_view));
+        crate::list_portals::set_shoes_portal_mascot_status(cx, &portal, message.to_owned());
     }
     fn update_hero_mascot_status(&self, cx: &mut Cx, count: u32, dizzy: bool) {
         let message = if dizzy {
@@ -900,7 +751,7 @@ impl App {
         self.ui.label(cx, ids!(mascot_status)).set_text(cx, message);
     }
 
-    fn update_reality_mascot_status(&self, cx: &mut Cx, count: u32, dizzy: bool) {
+    fn update_reality_mascot_status(&mut self, cx: &mut Cx, count: u32, dizzy: bool) {
         let message = if dizzy {
             "System overheat! Reality is spinning."
         } else if count.is_multiple_of(3) {
@@ -908,9 +759,9 @@ impl App {
         } else {
             "A little more reality, a little less autopilot."
         };
-        self.ui
-            .label(cx, ids!(reality_mascot_status))
-            .set_text(cx, message);
+        self.reality_mascot_status_text = message.to_owned();
+        let portal = self.ui.widget(cx, ids!(reality_topics_portal_view));
+        crate::list_portals::set_reality_topics_mascot_status(cx, &portal, message.to_owned());
     }
     pub(in crate::app) fn render_recent_searches(&mut self, cx: &mut Cx) {
         let recent = &self.persistent_state.recent_searches;

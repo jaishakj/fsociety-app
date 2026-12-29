@@ -50,6 +50,12 @@ def main() -> int:
             "ScrimQuad",
             "SheetSurface",
             "ShopGridPortal",
+            "CategoryStripPortal",
+            "BagPortal",
+            "WishlistPortal",
+            "ShoesGridPortal",
+            "RealityTopicsPortal",
+            "RealityConceptsPortal",
             "MotionSwitch",
             "SegmentedControl",
             "WaterDropGlass",
@@ -62,6 +68,41 @@ def main() -> int:
         r"(?m)^\s*[A-Za-z0-9_-]+(?:\.[A-Za-z0-9_-]+)?\s*=\s*(?:true|\{[^}\n]*\bworkspace\s*=\s*true)",
         manifest,
     )
+
+    # Guard against regression of fixed-slot caps sizing user lists.
+    # Documented design-preview constants (horizontal rails with full-list routes)
+    # are allowlisted explicitly by name.
+    allowlisted_preview_consts = {
+        "HOME_CATEGORY_PREVIEW_COUNT",
+        "HOME_RECENT_PREVIEW_COUNT",
+        "SHOES_DROP_PREVIEW_COUNT",
+    }
+    forbidden_slot_patterns = [
+        (r"\b[A-Z0-9_]*_SLOTS\b", "fixed *_SLOTS constant"),
+        (r"\bCATALOGUE_CAPACITY\b", "CATALOGUE_CAPACITY constant"),
+        (r"\bbag_remove_button_ids\b", "fixed bag_remove_button_ids array"),
+        (r"\bwishlist_open_button_ids\b", "fixed wishlist_open_button_ids array"),
+        (r"\breality_topic_page\b", "Reality topic pagination state"),
+        (r"\btopics_(?:previous|next)_button\b", "Reality topic prev/next pagination"),
+        (r"\bconcepts_(?:previous|next)_button\b", "Reality concept prev/next pagination"),
+        (r"\[&'static\s*\[LiveId\];\s*[A-Z0-9_]+\]", "fixed-size LiveId path array"),
+        (
+            r"\b(?:bag_item_row|wishlist_item_row|catalogue_card|catalogue_row|shoes_card|shoes_row|reality_topic_button|concept_button|category_button)_\d+\b",
+            "numbered fixed-slot user-list widget id",
+        ),
+    ]
+    fixed_slot_hits = []
+    for path in source_files:
+        rel = path.relative_to(ROOT)
+        for line_number, line in enumerate(path.read_text(encoding="utf-8").splitlines(), start=1):
+            stripped = line.lstrip()
+            if stripped.startswith("//"):
+                continue
+            if any(name in line for name in allowlisted_preview_consts):
+                continue
+            for pattern, label in forbidden_slot_patterns:
+                for match in re.finditer(pattern, line):
+                    fixed_slot_hits.append(f"{rel}:{line_number}: {label} ({match.group(0)})")
 
     if stale:
         print("Use crate_resource(\"self:resources/…\") for bundled Makepad images:", file=sys.stderr)
@@ -95,12 +136,25 @@ def main() -> int:
         )
         for field in workspace_inheritance:
             print(f"  {field.strip()}", file=sys.stderr)
-    if stale or raw_colors or missing or duplicate_ids or unassigned_ids or missing_widget_imports or workspace_inheritance:
+    if fixed_slot_hits:
+        print("Forbidden fixed-slot caps detected in apps/mobile/src:", file=sys.stderr)
+        for hit in fixed_slot_hits:
+            print(f"  {hit}", file=sys.stderr)
+    if (
+        stale
+        or raw_colors
+        or missing
+        or duplicate_ids
+        or unassigned_ids
+        or missing_widget_imports
+        or workspace_inheritance
+        or fixed_slot_hits
+    ):
         return 1
 
     print(
         f"Validated {len(references)} Makepad resources, {len(ids)} unique live UI ids, "
-        "no inline colors, and no workspace-inherited mobile manifest fields:"
+        "no inline colors, no fixed-slot caps, and no workspace-inherited mobile manifest fields:"
     )
     for name in references:
         print(f"  apps/mobile/resources/{name}")
