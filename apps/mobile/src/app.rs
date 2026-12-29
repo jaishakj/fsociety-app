@@ -1571,7 +1571,9 @@ impl App {
                     self.ui
                         .view(cx, ids!(shop_portal_loading_skeleton))
                         .set_visible(cx, false);
-                    self.ui.widget(cx, ids!(shop_grid_portal)).set_visible(cx, true);
+                    self.ui
+                        .widget(cx, ids!(shop_grid_portal))
+                        .set_visible(cx, true);
                     for skeleton_id in [ids!(shop_skeleton_0), ids!(shop_skeleton_1)] {
                         let skeleton = self.ui.widget(cx, skeleton_id);
                         crate::ui::set_fireflies_active(cx, &skeleton, false);
@@ -1708,7 +1710,10 @@ impl App {
                         self.reality_mascot_status_text.clone(),
                         self.persistent_state.settings.mascots_enabled,
                         self.persistent_state.settings.reduced_motion,
-                        matches!(&self.route, Some(routes::Route::Reality | routes::Route::Topics)),
+                        matches!(
+                            &self.route,
+                            Some(routes::Route::Reality | routes::Route::Topics)
+                        ),
                     );
                 }
                 data::DataEvent::Concepts {
@@ -2656,12 +2661,24 @@ mod tests {
         let mut loaded = Vec::new();
         let page_1: Vec<_> = (1..=32)
             .map(|i| {
-                make_test_product(i, "foot-wears", "Foot Wears", &(1000 + i * 10).to_string(), 5)
+                make_test_product(
+                    i,
+                    "foot-wears",
+                    "Foot Wears",
+                    &(1000 + i * 10).to_string(),
+                    5,
+                )
             })
             .collect();
         let page_2: Vec<_> = (30..=40)
             .map(|i| {
-                make_test_product(i, "foot-wears", "Foot Wears", &(1000 + i * 10).to_string(), 5)
+                make_test_product(
+                    i,
+                    "foot-wears",
+                    "Foot Wears",
+                    &(1000 + i * 10).to_string(),
+                    5,
+                )
             })
             .collect();
 
@@ -2737,7 +2754,13 @@ mod tests {
         let mut in_stock_only = Vec::new();
         let batch_all: Vec<_> = (0..total)
             .map(|i| {
-                make_test_product(i, "dress", "Dress", "799.00", if i % 10 == 0 { 0 } else { 4 })
+                make_test_product(
+                    i,
+                    "dress",
+                    "Dress",
+                    "799.00",
+                    if i % 10 == 0 { 0 } else { 4 },
+                )
             })
             .collect();
         let added = crate::app::screens::catalogue::append_unique_products(
