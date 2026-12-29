@@ -52,6 +52,7 @@ def main() -> int:
             "ShopGridPortal",
             "MotionSwitch",
             "SegmentedControl",
+            "WaterDropGlass",
         )
         if re.search(rf"\b{w}\s*\{{", ui_source)
     ]

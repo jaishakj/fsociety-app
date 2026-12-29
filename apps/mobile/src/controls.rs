@@ -649,19 +649,6 @@ pub(crate) fn segmented_changed(widget: &WidgetRef, actions: &Actions) -> Option
     None
 }
 
-/// Switch a `GaussRoundedView` glass bar between live backdrop blur and its
-/// identical-geometry solid fallback surface (used for reduced motion).
-pub(crate) fn set_glass_opaque_surface(cx: &mut Cx, widget: &WidgetRef, opaque: bool) {
-    let val = if opaque { 1.0_f32 } else { 0.0_f32 };
-    if let Some(mut glass) = widget.borrow_mut::<GaussRoundedView>() {
-        glass
-            .draw_bg
-            .draw_vars
-            .set_uniform(cx, live_id!(opaque_surface), &[val]);
-        glass.redraw(cx);
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::{

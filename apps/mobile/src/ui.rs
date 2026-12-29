@@ -20,6 +20,7 @@ script_mod! {
     use mod.widgets.SegmentedControl
     use mod.widgets.PerfGraph
     use mod.widgets.GaussRoundedView
+    use mod.widgets.WaterDropGlass
 
     let theme_void = #(ScriptValue::from_color(fsociety_theme::VOID.to_rgba_u32()))
     let theme_panel = #(ScriptValue::from_color(fsociety_theme::PANEL.to_rgba_u32()))
@@ -102,29 +103,18 @@ script_mod! {
     let MonoLabel = Label{width: Fill draw_text +: {text_style: font_mono_data{font_size: 11.0}}}
     let MonoFitLabel = Label{width: Fit draw_text +: {text_style: font_mono_data{font_size: 11.0}}}
 
-    // Real backdrop-blurred glass capsule reserved strictly for floating chrome
-    // (header, search bubble/strips, sticky buy bar). Cards stay opaque.
-    // Falls back cleanly to solid `fallback_color` under reduced motion or
-    // `MAKEPAD_NO_GAUSS=1` with identical geometry.
-    let FloatingGlassBar = GaussRoundedView{
+    // Water-drop Liquid Glass capsule reserved strictly for floating chrome
+    // (header, search bubble/strips, sticky buy bar, dock shell, sheets).
+    // Blur = 0.00, White tint = 0.00, Refraction = 6.50, Edge = 26.0, Split = 0.030.
+    // Cards stay opaque. Falls back cleanly to solid `fallback_color` under
+    // Reduced Motion or `MAKEPAD_NO_GAUSS=1` with identical geometry.
+    let FloatingGlassBar = WaterDropGlass{
         width: Fill
         height: Fit
         show_bg: true
         draw_bg +: {
             corner_radius: 13.0
-            blur_level: 3.0
-            edge_blur_level: 0.5
-            lensing_effect: 0.0
-            tint_color: theme_glass_tint
-            tint_alpha: 0.72
-            fallback_color: theme_panel
-            border_color: theme_glass_rim
-            border_alpha: 0.12
-            border_width: 0.5
-            rim_alpha: 0.22
-            rim_width: 0.75
-            inner_shadow_alpha: 0.08
-            shadow_alpha: 0.55
+            refraction_scale: 0.35
             opaque_surface: 0.0
         }
     }
@@ -3470,23 +3460,29 @@ script_mod! {
                             spacing: 10
                             align: Align{y: 0.5}
 
-                            floating_navbar_bar := FloatingDock{
+                            dock_glass_shell := WaterDropGlass{
                                 width: Fill
                                 height: 62
-                                icon_home +: {
-                                    svg: crate_resource("self:resources/icon-home.svg")
-                                }
-                                icon_shop +: {
-                                    svg: crate_resource("self:resources/icon-shop.svg")
-                                }
-                                icon_shoes +: {
-                                    svg: crate_resource("self:resources/icon-shoes.svg")
-                                }
-                                icon_reality +: {
-                                    svg: crate_resource("self:resources/icon-reality.svg")
-                                }
-                                icon_account +: {
-                                    svg: crate_resource("self:resources/icon-account.svg")
+                                draw_bg.corner_radius: 15.5
+                                draw_bg.refraction_scale: 0.25
+                                floating_navbar_bar := FloatingDock{
+                                    width: Fill
+                                    height: 62
+                                    icon_home +: {
+                                        svg: crate_resource("self:resources/icon-home.svg")
+                                    }
+                                    icon_shop +: {
+                                        svg: crate_resource("self:resources/icon-shop.svg")
+                                    }
+                                    icon_shoes +: {
+                                        svg: crate_resource("self:resources/icon-shoes.svg")
+                                    }
+                                    icon_reality +: {
+                                        svg: crate_resource("self:resources/icon-reality.svg")
+                                    }
+                                    icon_account +: {
+                                        svg: crate_resource("self:resources/icon-account.svg")
+                                    }
                                 }
                             }
 
@@ -3494,9 +3490,22 @@ script_mod! {
                                 width: 62
                                 height: 62
                                 new_batch: true
+                                flow: Overlay
+                                search_glass_shell := WaterDropGlass{
+                                    width: 62
+                                    height: 62
+                                    draw_bg.corner_radius: 15.5
+                                    draw_bg.refraction_scale: 1.0
+                                }
                                 search_button := SearchGlassBubble{
                                     width: 62
                                     height: 62
+                                    draw_bg.color: theme_glass_tab_idle
+                                    draw_bg.color_hover: theme_glass_tab_idle
+                                    draw_bg.color_down: theme_glass_tab_idle
+                                    draw_bg.border_color: theme_glass_border_none
+                                    draw_bg.border_color_hover: theme_glass_border_none
+                                    draw_bg.border_color_down: theme_glass_border_none
                                     draw_bg.border_radius: 31.0
                                     a11y: {role: Button label: "Search catalogue"}
                                     draw_icon +: {
@@ -3550,9 +3559,16 @@ script_mod! {
                                 height: 340
                                 new_batch: true
                                 flow: Overlay
+                                sheet_glass_shell := WaterDropGlass{
+                                    width: Fill
+                                    height: Fill
+                                    draw_bg.corner_radius: 13.0
+                                    draw_bg.refraction_scale: 0.55
+                                }
                                 SheetSurface{
                                     width: Fill
                                     height: Fill
+                                    draw_bg.color: theme_glass_tab_idle
                                 }
                                 View{
                                     width: Fill
@@ -3719,5 +3735,6 @@ pub(crate) fn register_script_mod(vm: &mut ScriptVm) -> ScriptValue {
     crate::transitions::script_mod(vm);
     crate::shop_portal::script_mod(vm);
     crate::controls::script_mod(vm);
+    crate::glass::script_mod(vm);
     script_mod(vm)
 }

@@ -37,6 +37,13 @@ pub fn liquid_stretch(animated_pos: f32, target_pos: f32) -> (f32, f32) {
     (sx, sy)
 }
 
+/// Droplet lift derived purely from lag: adds up to +5dp width/height while
+/// travelling or dragged, strictly `0.0` at rest.
+pub fn droplet_lift_px(animated_pos: f32, target_pos: f32) -> f64 {
+    let lag = (target_pos - animated_pos).abs().clamp(0.0, 1.0) as f64;
+    lag * 5.0
+}
+
 /// Icon scale synchronized to the exact same spring as the sliding pill.
 pub fn icon_scale_for_tab(animated_pos: f32, tab_index: usize) -> f32 {
     let proximity = (1.0 - (animated_pos - tab_index as f32).abs()).clamp(0.0, 1.0);
@@ -358,8 +365,9 @@ impl Widget for FloatingDockWidget {
         cx.begin_turtle(walk, self.layout);
         let rect = cx.turtle().rect();
         if rect.size.x > 10.0 && rect.size.y > 10.0 {
-            self.draw_bg.color = theme_vec4(fsociety_theme::GLASS_TINT, 0.92);
-            self.draw_bg.border_color = theme_vec4(fsociety_theme::GLASS_EDGE_LIGHT, 0.10);
+            // Clear rim shell over the parent `WaterDropGlass` live backdrop.
+            self.draw_bg.color = theme_vec4(fsociety_theme::GLASS_TINT, 0.06);
+            self.draw_bg.border_color = theme_vec4(fsociety_theme::GLASS_EDGE_LIGHT, 0.22);
             self.draw_bg.border_size = 0.5;
             self.draw_bg.border_radius = (rect.size.y * 0.5) as f32;
             self.draw_bg.draw_abs(cx, rect);
@@ -367,8 +375,9 @@ impl Widget for FloatingDockWidget {
             let step = tab_step_px(rect);
             let pill_h_base = (rect.size.y - DOCK_PAD_Y * 2.0).max(1.0);
             let (sx, sy) = liquid_stretch(self.animated_pos, self.target_pos);
-            let pill_w = step * sx as f64;
-            let pill_h = pill_h_base * sy as f64;
+            let lift = droplet_lift_px(self.animated_pos, self.target_pos);
+            let pill_w = step * sx as f64 + lift;
+            let pill_h = (pill_h_base * sy as f64 + lift * 0.8).min(rect.size.y + 4.0);
             let pill_cx = rect.pos.x + DOCK_PAD_X + step * (self.animated_pos as f64 + 0.5);
             let pill_cy = rect.pos.y + rect.size.y * 0.5;
             let pill_rect = Rect {
@@ -376,12 +385,17 @@ impl Widget for FloatingDockWidget {
                 size: dvec2(pill_w, pill_h),
             };
             let kicks_mix = tab_proximity(self.animated_pos, 2);
-            let pill_fill_default = theme_vec4(fsociety_theme::GLASS_EDGE_LIGHT, 0.18);
-            let pill_fill_kicks = theme_vec4(fsociety_theme::KICKS_VOLT, 0.18);
-            let pill_edge_default = theme_vec4(fsociety_theme::GLASS_EDGE_LIGHT, 0.34);
-            let pill_edge_kicks = theme_vec4(fsociety_theme::KICKS_VOLT, 0.52);
+            // Clear droplet highlight (zero milky wash); stronger rim when lifted.
+            let lift_norm = (lift / 5.0) as f32;
+            let pill_fill_default =
+                theme_vec4(fsociety_theme::GLASS_EDGE_LIGHT, 0.07 + 0.05 * lift_norm);
+            let pill_fill_kicks = theme_vec4(fsociety_theme::KICKS_VOLT, 0.09 + 0.06 * lift_norm);
+            let pill_edge_default =
+                theme_vec4(fsociety_theme::GLASS_EDGE_LIGHT, 0.32 + 0.20 * lift_norm);
+            let pill_edge_kicks = theme_vec4(fsociety_theme::KICKS_VOLT, 0.48 + 0.22 * lift_norm);
             self.draw_pill.color = lerp_vec4(pill_fill_default, pill_fill_kicks, kicks_mix);
             self.draw_pill.border_color = lerp_vec4(pill_edge_default, pill_edge_kicks, kicks_mix);
+            self.draw_pill.border_size = 0.5 + 0.25 * lift_norm;
             self.draw_pill.border_radius = (pill_h * 0.5) as f32;
             self.draw_pill.draw_abs(cx, pill_rect);
 
@@ -484,7 +498,10 @@ mod tests {
         assert!((sx - 1.16).abs() < 1e-6);
         assert!((sy - 0.92).abs() < 1e-6);
         let (sx_big, sy_big) = liquid_stretch(0.0, 4.0);
+        assert!((sx_big - sx).abs() < 1e-6);
         assert_eq!((sx_big, sy_big), (sx, sy));
+        assert_eq!(droplet_lift_px(2.0, 2.0), 0.0);
+        assert!((droplet_lift_px(1.0, 2.0) - 5.0).abs() < 1e-6);
     }
 
     #[test]

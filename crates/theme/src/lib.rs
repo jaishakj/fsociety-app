@@ -81,6 +81,19 @@ pub const ACCENT_PRESSED: Rgb = SIGNAL_PRESSED;
 pub const SUCCESS: Rgb = KICKS_MINT;
 pub const WARNING: Rgb = KICKS_VOLT;
 
+// Water-drop Liquid Glass material tokens (single source of truth; blur = 0.0)
+pub const GLASS_REFRACTION: f32 = 6.5;
+pub const GLASS_EDGE_THICKNESS: f32 = 26.0;
+pub const GLASS_COLOUR_SPLIT: f32 = 0.030;
+pub const GLASS_BLUR: f32 = 0.0;
+pub const GLASS_TINT_ALPHA: f32 = 0.0;
+pub const GLASS_SATURATION: f32 = 1.16;
+
+// iOS-exact toggle & destructive colour tokens (swap TOGGLE_ON to switch accent)
+pub const TOGGLE_ON: Rgb = Rgb(0x34, 0xc7, 0x59);
+pub const TOGGLE_OFF: Rgb = Rgb(0x39, 0x39, 0x3d);
+pub const DESTRUCTIVE: Rgb = Rgb(0xff, 0x45, 0x3a);
+
 // Bundled open-licensed fonts (SIL OFL 1.1; see apps/mobile/resources/Inter-OFL.txt)
 pub const FONT_DISPLAY: &str = "Inter";
 pub const FONT_BODY: &str = "Inter";
@@ -167,5 +180,16 @@ mod tests {
         assert_eq!(RADIUS_CARD, 16.0);
         assert_eq!(RADIUS_THUMBNAIL, 12.0);
         assert_eq!(RADIUS_SHEET_TOP, 26.0);
+    }
+
+    #[test]
+    fn water_drop_glass_tokens_match_spec() {
+        const {
+            assert!(super::GLASS_BLUR == 0.0);
+            assert!(super::GLASS_TINT_ALPHA == 0.0);
+            assert!(super::GLASS_REFRACTION > 0.0);
+            assert!(super::GLASS_EDGE_THICKNESS == 26.0);
+            assert!(super::GLASS_COLOUR_SPLIT == 0.030);
+        }
     }
 }

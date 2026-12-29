@@ -509,9 +509,12 @@ impl App {
             ids!(search_recent_bar),
             ids!(search_trending_bar),
             ids!(product_sticky_buy_glass),
+            ids!(dock_glass_shell),
+            ids!(search_glass_shell),
+            ids!(sheet_glass_shell),
         ] {
             let widget = self.ui.widget(cx, id);
-            crate::controls::set_glass_opaque_surface(cx, &widget, opaque);
+            crate::glass::set_glass_opaque_surface(cx, &widget, opaque);
         }
     }
 
@@ -745,17 +748,19 @@ impl App {
     }
 
     fn find_pressable_target(&self, cx: &mut Cx, abs: Vec2d) -> Option<(DrawListId, Rect, f32)> {
-        // Check floating chrome buttons first (0.96 scale on SPRING_PRESS).
-        for wrap_id in [
-            ids!(saved_button_wrap),
-            ids!(bag_button_wrap),
-            ids!(search_button_wrap),
+        // Check floating chrome buttons first (glass search droplet grows 1.04).
+        for (wrap_id, press_target_scale) in [
+            (ids!(saved_button_wrap), 0.96_f32),
+            (ids!(bag_button_wrap), 0.96_f32),
+            (ids!(search_button_wrap), 1.04_f32),
         ] {
             let wrap = self.ui.view(cx, wrap_id);
             let hit = wrap.borrow().and_then(|inner| {
                 let rect = inner.area().rect(cx);
                 if rect.size.x > 0.0 && rect.size.y > 0.0 && rect.contains(abs) {
-                    inner.draw_list_id().map(|dl| (dl, rect, 0.96))
+                    inner
+                        .draw_list_id()
+                        .map(|dl| (dl, rect, press_target_scale))
                 } else {
                     None
                 }
@@ -877,6 +882,10 @@ impl App {
             if bar_rect.size.x > 10.0 && bar_rect.size.y > 10.0 && bar_rect.contains(abs) {
                 let pos = crate::dock::pos_from_x(abs.x, bar_rect);
                 let rounded = crate::dock::tab_index_from_pos(pos);
+                // Start droplet pill travel on finger-down (never wait for release).
+                if this.motion.retarget(MOTION_DOCK_PILL, rounded as f32) {
+                    this.request_motion_frame(cx);
+                }
                 this.dock_drag = Some(DockDragState {
                     uid,
                     start_x: abs.x,
@@ -902,6 +911,10 @@ impl App {
                     this.request_motion_frame(cx);
                 } else if let Some(target) = this.press_target.as_ref() {
                     this.apply_press_scale(cx, target, scale_down);
+                }
+                if scale_down > 1.0 {
+                    let shell = this.ui.widget(cx, ids!(search_glass_shell));
+                    crate::glass::set_glass_refraction_scale(cx, &shell, 1.25);
                 }
             }
         };
@@ -988,6 +1001,8 @@ impl App {
                 } else if let Some(target) = this.press_target.take() {
                     this.apply_press_scale(cx, &target, 1.0);
                 }
+                let shell = this.ui.widget(cx, ids!(search_glass_shell));
+                crate::glass::set_glass_refraction_scale(cx, &shell, 1.0);
             }
         };
 
@@ -1121,6 +1136,8 @@ impl App {
                 } else if let Some(target) = this.press_target.take() {
                     this.apply_press_scale(cx, &target, 1.0);
                 }
+                let shell = this.ui.widget(cx, ids!(search_glass_shell));
+                crate::glass::set_glass_refraction_scale(cx, &shell, 1.0);
             }
         };
 

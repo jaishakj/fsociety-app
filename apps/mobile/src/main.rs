@@ -6,6 +6,7 @@ mod controls;
 mod data;
 mod dock;
 mod gallery;
+mod glass;
 mod images;
 mod kicks_3d;
 mod kicks_fx;
