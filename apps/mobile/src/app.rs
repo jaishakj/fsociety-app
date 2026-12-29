@@ -72,6 +72,10 @@ pub struct App {
     #[rust]
     next_frame: NextFrame,
     #[rust]
+    motion: fsociety_fx::MotionScheduler,
+    #[rust]
+    motion_last_time: Option<f64>,
+    #[rust]
     hero_title_target: String,
     #[rust]
     hero_decrypt_started: Option<f64>,
@@ -947,6 +951,24 @@ impl AppMain for App {
                 Some(routes::Route::Home | routes::Route::Shop | routes::Route::Shoes)
             );
             let mut animation_active = false;
+
+            self.motion
+                .set_reduced_motion(self.persistent_state.settings.reduced_motion);
+            if !self.motion.is_idle() {
+                let dt = self
+                    .motion_last_time
+                    .map(|prev| (next.time - prev) as f32)
+                    .unwrap_or(1.0 / 60.0)
+                    .clamp(0.0, fsociety_fx::MAX_FRAME_DT);
+                self.motion_last_time = Some(next.time);
+                if self.motion.tick(dt) {
+                    animation_active = true;
+                } else {
+                    self.motion_last_time = None;
+                }
+            } else {
+                self.motion_last_time = None;
+            }
 
             if home_visible {
                 if self.hero_decrypt_pending {

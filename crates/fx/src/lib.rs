@@ -2,6 +2,14 @@
 
 use chrono::{DateTime, FixedOffset};
 
+pub mod motion;
+pub use motion::{
+    fast_out_slow_in, is_global_reduced_motion, set_global_reduced_motion, tokens, MotionId,
+    MotionScheduler, MotionSpec, MotionValue, SpringSpec, TweenSpec, DEFAULT_VALUE_EPSILON,
+    DEFAULT_VELOCITY_EPSILON, MAX_FRAME_DT, MAX_SPRING_SUBSTEP_DT, UNIT_VALUE_EPSILON,
+    UNIT_VELOCITY_EPSILON,
+};
+
 pub fn clamp01(value: f32) -> f32 {
     value.clamp(0.0, 1.0)
 }
@@ -65,6 +73,7 @@ pub enum Ease {
     Power2InOut,
     CssEaseInOut,
     OutSoft,
+    FastOutSlowIn,
 }
 
 impl Ease {
@@ -77,6 +86,7 @@ impl Ease {
             Self::Power2InOut => power2_in_out(progress),
             Self::CssEaseInOut => cubic_bezier(progress, 0.42, 0.0, 0.58, 1.0),
             Self::OutSoft => ease_out_soft(progress),
+            Self::FastOutSlowIn => fast_out_slow_in(progress),
         }
     }
 }
