@@ -8,7 +8,7 @@ use std::{
     sync::{mpsc, Arc},
 };
 
-mod formatting;
+pub(crate) mod formatting;
 mod nav;
 pub(crate) mod screens;
 
