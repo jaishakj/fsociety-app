@@ -158,19 +158,19 @@ impl App {
             .set_text(cx, &cache_summary);
 
         let clear_cache_label = if cached_files == 0 {
-            "IMAGE CACHE EMPTY".to_owned()
+            "Image Cache Empty".to_owned()
         } else {
-            format!("CLEAR IMAGE CACHE ({cached_files})")
+            format!("Clear Image Cache ({cached_files})")
         };
         let clear_bag_label = if bag_count == 0 {
-            "BAG EMPTY".to_owned()
+            "Bag Empty".to_owned()
         } else {
-            format!("CLEAR BAG ({bag_count})")
+            format!("Clear Bag ({bag_count})")
         };
         let clear_saved_label = if saved_count == 0 {
-            "SAVED EMPTY".to_owned()
+            "Saved Empty".to_owned()
         } else {
-            format!("CLEAR SAVED ({saved_count})")
+            format!("Clear Saved ({saved_count})")
         };
         self.ui
             .widget(cx, ids!(settings_clear_cache_button))

@@ -1,9 +1,12 @@
-//! Phase 6 interactive design-system controls:
-//! - `MotionSwitch`: 64x28 pill switch inside a 48dp touch row, thumb spring
-//!   (0.78 / 700), press stretch 1.18 anchored at the edge being left, haptic
-//!   `VirtualKey` on value change, full TalkBack `Role::Switch` semantics.
+//! iOS-exact interactive design-system controls:
+//! - `MotionSwitch`: 51x31 capsule track, 27dp white thumb (2dp inset, soft
+//!   shadow, zero hard outline) inside a 48dp touch row; 17sp label left;
+//!   `TOGGLE_ON` / `TOGGLE_OFF` track interpolated directly with thumb position;
+//!   press-hold stretch 1.18 anchored at edge being left; 1:1 drag + flick
+//!   release velocity into `SPRING_SWITCH` (0.78 / 700); `VirtualKey` haptic
+//!   strictly on value change; TalkBack `Role::Switch` semantics.
 //! - `SegmentedControl`: sliding pill on `SPRING_SEGMENT` (0.8 / 400),
-//!   draw-phase position read, label tint crossfade, `HapticFeedback::Tick`.
+//!   draw-phase position read, label tint crossfade, press stretch, `Tick`.
 
 use fsociety_fx::motion::tokens::{SPRING_SEGMENT, SPRING_SWITCH};
 use fsociety_fx::MotionValue;
@@ -14,11 +17,13 @@ use makepad_widgets::makepad_platform::a11y_tree::{
 use makepad_widgets::makepad_platform::event::TouchState;
 use makepad_widgets::*;
 
-pub const SWITCH_TRACK_W: f64 = 64.0;
-pub const SWITCH_TRACK_H: f64 = 28.0;
-pub const SWITCH_THUMB_PAD: f64 = 3.0;
+pub const SWITCH_TRACK_W: f64 = 51.0;
+pub const SWITCH_TRACK_H: f64 = 31.0;
+pub const SWITCH_THUMB_PAD: f64 = 2.0;
 pub const SWITCH_THUMB_PRESS_STRETCH: f32 = 1.18;
 pub const SWITCH_ROW_MIN_H: f64 = 48.0;
+pub const SWITCH_DRAG_SLOP_PX: f64 = 4.0;
+pub const SWITCH_FLICK_VEL: f32 = 1.8;
 pub const SEGMENT_HEIGHT: f64 = 48.0;
 
 #[derive(Clone, Debug, Default)]
@@ -53,8 +58,9 @@ fn lerp_vec4(a: Vec4f, b: Vec4f, t: f32) -> Vec4f {
     )
 }
 
-/// Compute the thumb rect for progress `0.0..=1.0` inside `track`.
-/// While pressed, stretches horizontally by `1.18` anchored at the edge being left.
+/// Compute the thumb rect for progress `0.0..=1.0` inside the 51x31 `track`.
+/// While pressed (and not reduced motion), stretches horizontally by `1.18`
+/// anchored at the edge being left.
 pub fn compute_switch_thumb_rect(
     track: Rect,
     progress: f32,
@@ -72,10 +78,8 @@ pub fn compute_switch_thumb_rect(
     let travel = (track.size.x - SWITCH_THUMB_PAD * 2.0 - base_d).max(0.0);
     let base_x = track.pos.x + SWITCH_THUMB_PAD + travel * p;
     let x = if pressed && target_on {
-        // Leaving left edge: keep left edge anchored, grow rightward.
         base_x
     } else if pressed && !target_on {
-        // Leaving right edge: keep right edge anchored, grow leftward.
         base_x + base_d - w
     } else {
         base_x
@@ -84,6 +88,35 @@ pub fn compute_switch_thumb_rect(
         pos: dvec2(x, track.pos.y + SWITCH_THUMB_PAD),
         size: dvec2(w, base_d),
     }
+}
+
+/// Decide the final boolean state on drag release using flick velocity or half travel.
+pub fn switch_release_target(progress: f32, velocity_units_per_sec: f32) -> bool {
+    if velocity_units_per_sec.abs() >= SWITCH_FLICK_VEL {
+        velocity_units_per_sec > 0.0
+    } else {
+        progress >= 0.5
+    }
+}
+
+/// Compute release velocity in normalized switch units/s from recent `(x, time)` samples.
+fn release_velocity_units(samples: &[(f64, f64)], travel_px: f64) -> f32 {
+    if samples.len() < 2 || travel_px <= 1.0 {
+        return 0.0;
+    }
+    let Some(&(last_x, last_t)) = samples.last() else {
+        return 0.0;
+    };
+    let start = samples
+        .iter()
+        .find(|(_, t)| last_t - *t <= 0.1)
+        .copied()
+        .unwrap_or(samples[0]);
+    let dt = last_t - start.1;
+    if dt <= 0.008 {
+        return 0.0;
+    }
+    (((last_x - start.0) / dt) / travel_px).clamp(-14.0, 14.0) as f32
 }
 
 /// Hit-test a segment index (`0..count`) inside `bar`.
@@ -109,7 +142,7 @@ script_mod! {
         color: uniform(vec4(0.14, 0.145, 0.165, 1.0))
         border_color: uniform(vec4(0.96, 0.96, 0.97, 0.12))
         border_size: uniform(0.5)
-        border_radius: uniform(14.0)
+        border_radius: uniform(15.5)
 
         pixel: fn() {
             let sdf = Sdf2d.viewport(self.pos * self.rect_size)
@@ -131,7 +164,7 @@ script_mod! {
         width: Fill
         height: 48
         draw_label +: {
-            text_style: theme.font_regular{font_size: 14.0}
+            text_style: theme.font_regular{font_size: 17.0}
             color: #(ScriptValue::from_color(fsociety_theme::PAPER.to_rgba_u32()))
         }
     }
@@ -141,7 +174,7 @@ script_mod! {
         width: Fill
         height: 48
         draw_label +: {
-            text_style: theme.font_bold{font_size: 12.0}
+            text_style: theme.font_bold{font_size: 13.0}
             color: #(ScriptValue::from_color(fsociety_theme::PAPER.to_rgba_u32()))
         }
     }
@@ -176,6 +209,8 @@ pub struct MotionSwitchWidget {
     #[live]
     draw_track: DrawControlPill,
     #[live]
+    draw_thumb_shadow: DrawControlPill,
+    #[live]
     draw_thumb: DrawControlPill,
     #[live]
     draw_label: DrawText,
@@ -190,6 +225,14 @@ pub struct MotionSwitchWidget {
     #[rust]
     pressed: bool,
     #[rust]
+    dragging: bool,
+    #[rust]
+    drag_start_x: f64,
+    #[rust]
+    drag_start_progress: f32,
+    #[rust]
+    drag_samples: Vec<(f64, f64)>,
+    #[rust]
     pointer_id: Option<u64>,
     #[rust]
     reduced_motion: bool,
@@ -203,6 +246,11 @@ impl MotionSwitchWidget {
         self.thumb.get_or_insert_with(|| {
             MotionValue::unit_spring(if checked { 1.0 } else { 0.0 }, SPRING_SWITCH)
         })
+    }
+
+    fn travel_px(&self) -> f64 {
+        let base_d = (SWITCH_TRACK_H - SWITCH_THUMB_PAD * 2.0).max(1.0);
+        (SWITCH_TRACK_W - SWITCH_THUMB_PAD * 2.0 - base_d).max(1.0)
     }
 
     pub fn set_state(&mut self, cx: &mut Cx, checked: bool, label: &str, reduced_motion: bool) {
@@ -230,9 +278,10 @@ impl MotionSwitchWidget {
         }
     }
 
-    fn toggle_from_user(&mut self, cx: &mut Cx) {
-        self.checked = !self.checked;
-        let target = if self.checked { 1.0 } else { 0.0 };
+    fn commit_value(&mut self, cx: &mut Cx, next: bool, release_vel: f32) {
+        let changed = self.checked != next;
+        self.checked = next;
+        let target = if next { 1.0 } else { 0.0 };
         let reduced = self.reduced_motion;
         let mv = self.ensure_motion();
         if reduced {
@@ -240,12 +289,86 @@ impl MotionSwitchWidget {
             self.next_frame = NextFrame::default();
             self.last_time = None;
         } else {
-            mv.set_target(target);
+            mv.release(target, release_vel, SPRING_SWITCH);
             self.next_frame = cx.new_next_frame();
         }
-        cx.haptic_feedback(HapticFeedback::VirtualKey);
-        cx.widget_action(self.widget_uid(), MotionSwitchAction::Changed(self.checked));
+        if changed {
+            cx.haptic_feedback(HapticFeedback::VirtualKey);
+            cx.widget_action(self.widget_uid(), MotionSwitchAction::Changed(self.checked));
+        }
         self.area.redraw(cx);
+    }
+
+    fn toggle_from_user(&mut self, cx: &mut Cx) {
+        self.commit_value(cx, !self.checked, 0.0);
+    }
+
+    fn start_pointer(&mut self, cx: &mut Cx, uid: u64, abs: Vec2d) {
+        if self.area.is_valid(cx) && self.area.clipped_rect(cx).contains(abs) {
+            let now = Cx::monotonic_now();
+            self.pointer_id = Some(uid);
+            self.pressed = true;
+            self.dragging = false;
+            self.drag_start_x = abs.x;
+            self.drag_start_progress = self
+                .thumb
+                .as_ref()
+                .map_or(if self.checked { 1.0 } else { 0.0 }, MotionValue::value);
+            self.drag_samples.clear();
+            self.drag_samples.push((abs.x, now));
+            self.area.redraw(cx);
+        }
+    }
+
+    fn move_pointer(&mut self, cx: &mut Cx, abs: Vec2d) {
+        if !self.pressed {
+            return;
+        }
+        let now = Cx::monotonic_now();
+        let dx = abs.x - self.drag_start_x;
+        if !self.dragging && dx.abs() >= SWITCH_DRAG_SLOP_PX {
+            self.dragging = true;
+        }
+        if self.dragging {
+            let travel = self.travel_px();
+            let p = (self.drag_start_progress + (dx / travel) as f32).clamp(0.0, 1.0);
+            self.drag_samples.push((abs.x, now));
+            if self.drag_samples.len() > 10 {
+                self.drag_samples.remove(0);
+            }
+            let mv = self.ensure_motion();
+            mv.set_immediate(p);
+            self.area.redraw(cx);
+        }
+    }
+
+    fn finish_pointer(&mut self, cx: &mut Cx, abs: Vec2d, canceled: bool) {
+        let was_pressed = self.pressed;
+        let was_dragging = self.dragging;
+        self.pressed = false;
+        self.dragging = false;
+        self.pointer_id = None;
+        if !was_pressed {
+            return;
+        }
+        if canceled {
+            let keep = self.checked;
+            self.commit_value(cx, keep, 0.0);
+            return;
+        }
+        if was_dragging {
+            let progress = self
+                .thumb
+                .as_ref()
+                .map_or(if self.checked { 1.0 } else { 0.0 }, MotionValue::value);
+            let vel = release_velocity_units(&self.drag_samples, self.travel_px());
+            let next = switch_release_target(progress, vel);
+            self.commit_value(cx, next, vel);
+        } else if self.area.is_valid(cx) && self.area.clipped_rect(cx).contains(abs) {
+            self.toggle_from_user(cx);
+        } else {
+            self.area.redraw(cx);
+        }
     }
 }
 
@@ -300,54 +423,28 @@ impl Widget for MotionSwitchWidget {
             Event::TouchUpdate(e) => {
                 for touch in &e.touches {
                     match touch.state {
-                        TouchState::Start => {
-                            if self.area.is_valid(cx)
-                                && self.area.clipped_rect(cx).contains(touch.abs)
-                            {
-                                self.pointer_id = Some(touch.uid);
-                                self.pressed = true;
-                                self.area.redraw(cx);
-                            }
+                        TouchState::Start => self.start_pointer(cx, touch.uid, touch.abs),
+                        TouchState::Move if self.pointer_id == Some(touch.uid) => {
+                            self.move_pointer(cx, touch.abs);
                         }
                         TouchState::Stop if self.pointer_id == Some(touch.uid) => {
-                            self.pointer_id = None;
-                            let was_pressed = self.pressed;
-                            self.pressed = false;
-                            if was_pressed
-                                && self.area.is_valid(cx)
-                                && self.area.clipped_rect(cx).contains(touch.abs)
-                            {
-                                self.toggle_from_user(cx);
-                            } else {
-                                self.area.redraw(cx);
-                            }
+                            self.finish_pointer(cx, touch.abs, false);
                         }
                         TouchState::Cancel if self.pointer_id == Some(touch.uid) => {
-                            self.pointer_id = None;
-                            self.pressed = false;
-                            self.area.redraw(cx);
+                            self.finish_pointer(cx, touch.abs, true);
                         }
                         _ => {}
                     }
                 }
             }
             Event::MouseDown(e) if e.button.is_primary() => {
-                if self.area.is_valid(cx) && self.area.clipped_rect(cx).contains(e.abs) {
-                    self.pressed = true;
-                    self.area.redraw(cx);
-                }
+                self.start_pointer(cx, 0, e.abs);
+            }
+            Event::MouseMove(e) if self.pressed => {
+                self.move_pointer(cx, e.abs);
             }
             Event::MouseUp(e) if e.button.is_primary() => {
-                let was_pressed = self.pressed;
-                self.pressed = false;
-                if was_pressed
-                    && self.area.is_valid(cx)
-                    && self.area.clipped_rect(cx).contains(e.abs)
-                {
-                    self.toggle_from_user(cx);
-                } else if was_pressed {
-                    self.area.redraw(cx);
-                }
+                self.finish_pointer(cx, e.abs, false);
             }
             _ => {}
         }
@@ -384,21 +481,28 @@ impl Widget for MotionSwitchWidget {
                 .as_ref()
                 .map_or(if self.checked { 1.0 } else { 0.0 }, MotionValue::value);
             let p_clamped = progress.clamp(0.0, 1.0);
-            let off_track = theme_vec4(fsociety_theme::PANEL_RAISED, 1.0);
-            let on_track = theme_vec4(fsociety_theme::SIGNAL, 1.0);
-            let off_border = theme_vec4(fsociety_theme::GLASS_EDGE_LIGHT, 0.14);
-            let on_border = theme_vec4(fsociety_theme::SIGNAL_HOVER, 0.55);
+            let off_track = theme_vec4(fsociety_theme::TOGGLE_OFF, 1.0);
+            let on_track = theme_vec4(fsociety_theme::TOGGLE_ON, 1.0);
             self.draw_track.color = lerp_vec4(off_track, on_track, p_clamped);
-            self.draw_track.border_color = lerp_vec4(off_border, on_border, p_clamped);
-            self.draw_track.border_size = 0.75;
+            self.draw_track.border_size = 0.0;
             self.draw_track.border_radius = (SWITCH_TRACK_H * 0.5) as f32;
             self.draw_track.draw_abs(cx, track_rect);
 
+            let stretch = self.pressed && !self.reduced_motion;
             let thumb_rect =
-                compute_switch_thumb_rect(track_rect, progress, self.pressed, !self.checked);
-            self.draw_thumb.color = theme_vec4(fsociety_theme::PAPER, 1.0);
-            self.draw_thumb.border_color = vec4(0.0, 0.0, 0.0, 0.12);
-            self.draw_thumb.border_size = 0.5;
+                compute_switch_thumb_rect(track_rect, progress, stretch, !self.checked);
+            // Soft iOS thumb drop shadow, zero hard outline.
+            let shadow_rect = Rect {
+                pos: dvec2(thumb_rect.pos.x, thumb_rect.pos.y + 1.5),
+                size: thumb_rect.size,
+            };
+            self.draw_thumb_shadow.color = vec4(0.0, 0.0, 0.0, 0.24);
+            self.draw_thumb_shadow.border_size = 0.0;
+            self.draw_thumb_shadow.border_radius = (thumb_rect.size.y * 0.5) as f32;
+            self.draw_thumb_shadow.draw_abs(cx, shadow_rect);
+
+            self.draw_thumb.color = vec4(1.0, 1.0, 1.0, 1.0);
+            self.draw_thumb.border_size = 0.0;
             self.draw_thumb.border_radius = (thumb_rect.size.y * 0.5) as f32;
             self.draw_thumb.draw_abs(cx, thumb_rect);
         }
@@ -432,6 +536,8 @@ pub struct SegmentedControlWidget {
     labels: Vec<String>,
     #[rust]
     selected: usize,
+    #[rust]
+    pressed: bool,
     #[rust]
     reduced_motion: bool,
     #[rust]
@@ -538,15 +644,42 @@ impl Widget for SegmentedControlWidget {
         match event {
             Event::TouchUpdate(e) => {
                 for touch in &e.touches {
-                    if touch.state == TouchState::Stop && rect.contains(touch.abs) {
-                        let idx = segment_index_at_x(touch.abs.x, rect, self.labels.len());
-                        self.select_index(cx, idx);
+                    match touch.state {
+                        TouchState::Start if rect.contains(touch.abs) => {
+                            self.pressed = true;
+                            self.area.redraw(cx);
+                        }
+                        TouchState::Stop => {
+                            let was_pressed = self.pressed;
+                            self.pressed = false;
+                            if was_pressed && rect.contains(touch.abs) {
+                                let idx = segment_index_at_x(touch.abs.x, rect, self.labels.len());
+                                self.select_index(cx, idx);
+                            } else if was_pressed {
+                                self.area.redraw(cx);
+                            }
+                        }
+                        TouchState::Cancel if self.pressed => {
+                            self.pressed = false;
+                            self.area.redraw(cx);
+                        }
+                        _ => {}
                     }
                 }
             }
-            Event::MouseUp(e) if e.button.is_primary() && rect.contains(e.abs) => {
-                let idx = segment_index_at_x(e.abs.x, rect, self.labels.len());
-                self.select_index(cx, idx);
+            Event::MouseDown(e) if e.button.is_primary() && rect.contains(e.abs) => {
+                self.pressed = true;
+                self.area.redraw(cx);
+            }
+            Event::MouseUp(e) if e.button.is_primary() => {
+                let was_pressed = self.pressed;
+                self.pressed = false;
+                if was_pressed && rect.contains(e.abs) {
+                    let idx = segment_index_at_x(e.abs.x, rect, self.labels.len());
+                    self.select_index(cx, idx);
+                } else if was_pressed {
+                    self.area.redraw(cx);
+                }
             }
             _ => {}
         }
@@ -574,12 +707,24 @@ impl Widget for SegmentedControlWidget {
                 .as_ref()
                 .map_or(self.selected as f32, MotionValue::value)
                 .clamp(0.0, (count - 1) as f32);
+            let sx = if self.pressed && !self.reduced_motion {
+                1.05
+            } else {
+                1.0
+            };
+            let sy = if self.pressed && !self.reduced_motion {
+                0.95
+            } else {
+                1.0
+            };
+            let pill_h_base = (rect.size.y - pad * 2.0).max(1.0);
+            let pill_w = step * sx;
+            let pill_h = pill_h_base * sy;
+            let cx_mid = rect.pos.x + pad + step * (f64::from(animated) + 0.5);
+            let cy_mid = rect.pos.y + rect.size.y * 0.5;
             let pill_rect = Rect {
-                pos: dvec2(
-                    rect.pos.x + pad + step * f64::from(animated),
-                    rect.pos.y + pad,
-                ),
-                size: dvec2(step, (rect.size.y - pad * 2.0).max(1.0)),
+                pos: dvec2(cx_mid - pill_w * 0.5, cy_mid - pill_h * 0.5),
+                size: dvec2(pill_w, pill_h),
             };
             self.draw_pill.color = theme_vec4(fsociety_theme::PANEL_RAISED, 1.0);
             self.draw_pill.border_color = theme_vec4(fsociety_theme::GLASS_EDGE_LIGHT, 0.18);
@@ -652,18 +797,20 @@ pub(crate) fn segmented_changed(widget: &WidgetRef, actions: &Actions) -> Option
 #[cfg(test)]
 mod tests {
     use super::{
-        compute_switch_thumb_rect, segment_index_at_x, segment_proximity,
-        SWITCH_THUMB_PRESS_STRETCH,
+        compute_switch_thumb_rect, segment_index_at_x, segment_proximity, switch_release_target,
+        SWITCH_THUMB_PRESS_STRETCH, SWITCH_TRACK_H, SWITCH_TRACK_W,
     };
     use makepad_widgets::{dvec2, Rect};
 
     #[test]
-    fn switch_thumb_press_stretch_anchors_edge_being_left() {
+    fn switch_thumb_is_27dp_inside_51x31_and_stretches_from_left_edge() {
         let track = Rect {
             pos: dvec2(0.0, 0.0),
-            size: dvec2(64.0, 28.0),
+            size: dvec2(SWITCH_TRACK_W, SWITCH_TRACK_H),
         };
         let rest_off = compute_switch_thumb_rect(track, 0.0, false, true);
+        assert!((rest_off.size.x - 27.0).abs() < 1e-6);
+        assert!((rest_off.size.y - 27.0).abs() < 1e-6);
         let press_off = compute_switch_thumb_rect(track, 0.0, true, true);
         assert!((press_off.pos.x - rest_off.pos.x).abs() < 1e-6);
         assert!(
@@ -676,6 +823,14 @@ mod tests {
         let rest_right = rest_on.pos.x + rest_on.size.x;
         let press_right = press_on.pos.x + press_on.size.x;
         assert!((press_right - rest_right).abs() < 1e-6);
+    }
+
+    #[test]
+    fn switch_release_uses_flick_velocity_or_half_position() {
+        assert!(switch_release_target(0.2, 3.0));
+        assert!(!switch_release_target(0.8, -3.0));
+        assert!(switch_release_target(0.55, 0.0));
+        assert!(!switch_release_target(0.45, 0.0));
     }
 
     #[test]

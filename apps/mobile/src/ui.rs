@@ -283,7 +283,8 @@ script_mod! {
     }
 
     let PrimaryButton = LiquidGlassButton{
-        height: 48
+        height: 50
+        padding: Inset{left: 20 right: 20}
         draw_bg +: {
             color: theme_glass_primary
             color_hover: theme_glass_primary_hover
@@ -291,20 +292,21 @@ script_mod! {
             border_color: theme_glass_border
             border_color_hover: theme_glass_border_hover
             border_color_down: theme_glass_border_soft
-            border_radius: 24.0
-            glass_rim_strength: 0.28
-            glass_dome_strength: 0.08
+            border_radius: 25.0
+            glass_rim_strength: 0.24
+            glass_dome_strength: 0.06
         }
         draw_text +: {
             color: theme_paper
             color_hover: theme_paper
             color_down: theme_paper
-            text_style: theme.font_bold{font_size: 13.0}
+            text_style: font_inter_bold{font_size: 16.0}
         }
     }
 
     let GhostButton = LiquidGlassButton{
         height: 48
+        padding: Inset{left: 16 right: 16}
         draw_bg +: {
             color: theme_glass_button
             color_hover: theme_glass_button_hover
@@ -313,22 +315,35 @@ script_mod! {
             border_color_hover: theme_glass_border_hover
             border_color_down: theme_glass_border_soft
             border_radius: 24.0
-            glass_rim_strength: 0.18
-            glass_dome_strength: 0.05
+            glass_rim_strength: 0.14
+            glass_dome_strength: 0.04
         }
         draw_text +: {
             color: theme_paper
-            text_style +: {font_size: 13.0}
+            text_style: font_inter_bold{font_size: 15.0}
         }
     }
 
     let GlassActionButton = GhostButton{
         height: 44
+        padding: Inset{left: 16 right: 16}
         draw_bg +: {
-            border_radius: 8.0
+            border_radius: 22.0
         }
         draw_text +: {
-            text_style +: {font_size: 12.0}
+            text_style: font_inter_bold{font_size: 14.0}
+        }
+    }
+
+    let SettingSeparator = View{
+        width: Fill
+        height: 1
+        padding: Inset{left: 16 right: 0}
+        View{
+            width: Fill
+            height: 0.5
+            show_bg: true
+            draw_bg.color: theme_glass_border_soft
         }
     }
 
@@ -354,7 +369,6 @@ script_mod! {
             show_bg: true
             draw_bg.color: theme_image_surface
             draw_bg.border_radius: 12.0
-            draw_bg.border_radius: 6.0
             catalogue_image := Image{
                 width: Fill
                 height: Fill
@@ -708,15 +722,19 @@ script_mod! {
         }
     }
 
-    let SettingGroupCard = GlassCardView{
+    let SettingGroupCard = RoundedView{
         width: Fill
         height: Fit
+        show_bg: true
         flow: Down
-        spacing: 8
-        padding: Inset{top: 14 bottom: 14 left: 14 right: 14}
-        draw_bg.color: theme_glass_well
-        draw_bg.border_color: theme_glass_border_soft
-        draw_bg.border_radius: 10.0
+        spacing: 2
+        padding: Inset{top: 10 bottom: 10 left: 16 right: 16}
+        draw_bg +: {
+            color: theme_panel
+            border_color: theme_glass_border_soft
+            border_size: 0.5
+            border_radius: 16.0
+        }
     }
 
     let HeaderIconButton = GhostButton{
@@ -3004,41 +3022,50 @@ script_mod! {
                                     settings_size_xxl := SettingChip{text: "XXL" width: Fill}
                                 }
                                 settings_stock_toggle := MotionSwitch{text: "Hide Sold-Out Pieces"}
+                                SettingSeparator{}
                                 settings_badges_toggle := MotionSwitch{text: "Show Stock Badges"}
+                                SettingSeparator{}
                                 settings_restock_toggle := MotionSwitch{text: "Saved Stock & Restock Notes"}
+                                SettingSeparator{}
                                 settings_auto_bag_toggle := MotionSwitch{text: "Jump to Bag on Add"}
                             }
 
                             SettingGroupCard{
                                 MonoLabel{text: "HOME, MASCOTS & MOTION" draw_text.color: theme_signal draw_text.text_style.font_size: 11}
-                                settings_rotation_toggle := MotionSwitch{text: "Rotate Home Category Each Launch"}
-                                settings_recent_toggle := MotionSwitch{text: "Show Recently Viewed Shelf"}
+                                settings_rotation_toggle := MotionSwitch{text: "Rotate Home Category"}
+                                SettingSeparator{}
+                                settings_recent_toggle := MotionSwitch{text: "Show Recently Viewed"}
+                                SettingSeparator{}
                                 settings_mascots_toggle := MotionSwitch{text: "Interactive Live Mascots"}
+                                SettingSeparator{}
                                 settings_fireflies_toggle := MotionSwitch{text: "Ambient Fireflies & Glow"}
+                                SettingSeparator{}
                                 settings_motion_toggle := MotionSwitch{text: "Reduced Motion & Solid Glass"}
                             }
 
                             SettingGroupCard{
                                 MonoLabel{text: "ACCOUNT & SHARING" draw_text.color: theme_signal draw_text.text_style.font_size: 11}
                                 settings_greeting_toggle := MotionSwitch{text: "Time-of-Day Greeting"}
-                                settings_milestones_toggle := MotionSwitch{text: "Collector Milestones on Account"}
-                                settings_share_price_toggle := MotionSwitch{text: "Include Price in Share Links"}
+                                SettingSeparator{}
+                                settings_milestones_toggle := MotionSwitch{text: "Collector Milestones"}
+                                SettingSeparator{}
+                                settings_share_price_toggle := MotionSwitch{text: "Include Price in Shares"}
                             }
 
                             SettingGroupCard{
                                 MonoLabel{text: "STORAGE, CACHE & DATA" draw_text.color: theme_signal draw_text.text_style.font_size: 11.0}
                                 settings_cache_info := BodyLabel{text: "Image cache: calculating…" draw_text.color: theme_steel draw_text.text_style.font_size: 12}
-                                settings_clear_cache_button := GlassActionButton{text: "CLEAR IMAGE CACHE" width: Fill height: 44 draw_bg.border_radius: 22.0}
-                                settings_clear_history_button := GlassActionButton{text: "CLEAR VIEWED & SEARCH HISTORY" width: Fill height: 44 draw_bg.border_radius: 22.0}
+                                settings_clear_cache_button := GlassActionButton{text: "Clear Image Cache" width: Fill height: 48 draw_bg.border_radius: 24.0}
+                                settings_clear_history_button := GlassActionButton{text: "Clear Viewed & Search History" width: Fill height: 48 draw_bg.border_radius: 24.0}
                                 View{
                                     width: Fill
-                                    height: 46
+                                    height: 48
                                     flow: Right
                                     spacing: 8
-                                    settings_clear_bag_button := GlassActionButton{text: "CLEAR BAG" width: Fill height: 44 draw_bg.border_radius: 22.0}
-                                    settings_clear_wishlist_button := GlassActionButton{text: "CLEAR SAVED" width: Fill height: 44 draw_bg.border_radius: 22.0}
+                                    settings_clear_bag_button := GlassActionButton{text: "Clear Bag" width: Fill height: 48 draw_bg.border_radius: 24.0}
+                                    settings_clear_wishlist_button := GlassActionButton{text: "Clear Saved" width: Fill height: 48 draw_bg.border_radius: 24.0}
                                 }
-                                settings_reset_button := GlassActionButton{text: "RESET ALL SETTINGS TO DEFAULTS" width: Fill height: 44 draw_bg.border_radius: 22.0}
+                                settings_reset_button := GlassActionButton{text: "Reset All Settings" width: Fill height: 48 draw_bg.border_radius: 24.0}
                             }
 
                             SettingGroupCard{
@@ -3046,16 +3073,16 @@ script_mod! {
                                 settings_system_info := BodyLabel{text: "" draw_text.color: theme_steel draw_text.text_style.font_size: 12}
                                 View{
                                     width: Fill
-                                    height: 46
+                                    height: 48
                                     flow: Right
                                     spacing: 8
-                                    settings_privacy_button := GlassActionButton{text: "PRIVACY POLICY" width: Fill height: 44 draw_bg.border_radius: 22.0}
-                                    settings_terms_button := GlassActionButton{text: "TERMS OF SERVICE" width: Fill height: 44 draw_bg.border_radius: 22.0}
+                                    settings_privacy_button := GlassActionButton{text: "Privacy Policy" width: Fill height: 48 draw_bg.border_radius: 24.0}
+                                    settings_terms_button := GlassActionButton{text: "Terms of Service" width: Fill height: 48 draw_bg.border_radius: 24.0}
                                 }
                             }
 
                             settings_status := BodyLabel{text: "" draw_text.color: theme_signal_price draw_text.text_style.font_size: 12}
-                            settings_back_button := PrimaryButton{text: "BACK TO ACCOUNT" width: Fill height: 48}
+                            settings_back_button := PrimaryButton{text: "Back to Account" width: Fill height: 50}
                         }
 
                         legal_screen := GlassCardView{
@@ -3065,11 +3092,11 @@ script_mod! {
                             spacing: 12
                             padding: Inset{top: 24 bottom: 28 left: 18 right: 18}
                             draw_bg.color: theme_glass_surface
-                            draw_bg.border_radius: 11.0
+                            draw_bg.border_radius: 16.0
                             legal_eyebrow := MonoLabel{text: "LEGAL / POLICY" draw_text.color: theme_signal draw_text.text_style.font_size: 11.0}
                             legal_heading := DisplayLabel{text: "Privacy Policy" draw_text.color: theme_paper draw_text.text_style.font_size: 26}
-                            legal_body := BodyLabel{text: "" draw_text.color: theme_steel draw_text.text_style.font_size: 13}
-                            legal_back_button := GlassActionButton{text: "BACK TO SETTINGS" width: Fill height: 48 draw_bg.border_radius: 24.0}
+                            legal_body := BodyLabel{text: "" draw_text.color: theme_steel draw_text.text_style.font_size: 14}
+                            legal_back_button := GlassActionButton{text: "Back to Settings" width: Fill height: 48 draw_bg.border_radius: 24.0}
                         }
 
                         reality_screen := GlassCardView{
@@ -3449,7 +3476,7 @@ script_mod! {
                                 padding: Inset{left: 18 right: 8 top: 6 bottom: 6}
                                 draw_bg.corner_radius: 15.0
                                 product_sticky_price := DisplayLabel{text: "LIVE PRICE · —" draw_text.color: theme_signal_price draw_text.text_style.font_size: 15}
-                                product_sticky_add_button := PrimaryButton{text: "ADD TO BAG" width: 156 height: 48}
+                                product_sticky_add_button := PrimaryButton{text: "Add to Bag" width: 156 height: 48}
                             }
                         }
 
