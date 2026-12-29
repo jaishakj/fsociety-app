@@ -1579,9 +1579,10 @@ impl ShoesGridPortalWidget {
                     crate::kicks_fx::trigger_kicks_stage_pulse(cx, &stage);
                     return ShoesPortalAction::BoopMascot;
                 }
-                if let Some((count, dizzy)) =
-                    crate::mascot::booped_action(&row_item.widget(cx, ids!(kicks_mascot_image)), actions)
-                {
+                if let Some((count, dizzy)) = crate::mascot::booped_action(
+                    &row_item.widget(cx, ids!(kicks_mascot_image)),
+                    actions,
+                ) {
                     let stage = row_item.widget(cx, ids!(kicks_stage_bg));
                     crate::kicks_fx::trigger_kicks_stage_pulse(cx, &stage);
                     return ShoesPortalAction::MascotBooped(count, dizzy);
@@ -2174,8 +2175,7 @@ impl Widget for RealityTopicsPortalWidget {
                             header
                                 .label(cx, ids!(reality_mascot_status))
                                 .set_text(cx, &self.mascot_status_text);
-                            self.header_cache
-                                .insert(1, self.mascot_status_text.clone());
+                            self.header_cache.insert(1, self.mascot_status_text.clone());
                         }
                         header.draw_all(cx, &mut Scope::empty());
                         continue;
@@ -2187,7 +2187,8 @@ impl Widget for RealityTopicsPortalWidget {
                     }
                     let topic = &self.topics[row_idx - 1];
                     let row_item = list.item(cx, row_idx, id!(RealityTopicRow));
-                    if self.text_cache.get(&row_idx).map(String::as_str) != Some(topic.name.as_str())
+                    if self.text_cache.get(&row_idx).map(String::as_str)
+                        != Some(topic.name.as_str())
                     {
                         row_item
                             .button(cx, ids!(reality_topic_row_btn))

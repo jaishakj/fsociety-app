@@ -106,7 +106,8 @@ impl App {
         let is_bag_portal = matches!(&route, routes::Route::Checkout);
         let is_wishlist_portal = matches!(&route, routes::Route::Wishlist);
         let is_shoes_portal = matches!(&route, routes::Route::Shoes);
-        let is_reality_topics_portal = matches!(&route, routes::Route::Reality | routes::Route::Topics);
+        let is_reality_topics_portal =
+            matches!(&route, routes::Route::Reality | routes::Route::Topics);
         let is_reality_concepts_portal = matches!(
             &route,
             routes::Route::Concepts | routes::Route::TopicDetail(_)
@@ -285,10 +286,7 @@ impl App {
         }
         self.ui
             .widget(cx, ids!(shop_portal_retry_button))
-            .set_visible(
-                cx,
-                is_shop_portal && self.catalogue_retry_page.is_some(),
-            );
+            .set_visible(cx, is_shop_portal && self.catalogue_retry_page.is_some());
         if !is_shoes_portal {
             let portal = self.ui.widget(cx, ids!(shoes_grid_portal_view));
             crate::list_portals::set_shoes_portal_state(

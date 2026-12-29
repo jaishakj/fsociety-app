@@ -207,9 +207,7 @@ impl App {
                 "All pairs match Sold Out filter. Tap ALL to view archived editions.".to_owned()
             }
         } else if api_total > 0 && fetched_up_to < api_total {
-            format!(
-                "Showing {total_visible} of {api_total} live pairs · scroll to load more"
-            )
+            format!("Showing {total_visible} of {api_total} live pairs · scroll to load more")
         } else {
             format!(
                 "{total_visible} live pair{} in vault · tap any sneaker to inspect",

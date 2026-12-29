@@ -530,7 +530,12 @@ pub struct CategoryStripPortalWidget {
 }
 
 impl CategoryStripPortalWidget {
-    pub fn set_data(&mut self, cx: &mut Cx, categories: Vec<Category>, selected_slug: Option<String>) {
+    pub fn set_data(
+        &mut self,
+        cx: &mut Cx,
+        categories: Vec<Category>,
+        selected_slug: Option<String>,
+    ) {
         self.categories = categories;
         self.selected_slug = selected_slug;
         self.view.redraw(cx);

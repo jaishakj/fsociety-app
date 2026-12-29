@@ -2546,7 +2546,13 @@ mod tests {
         });
     }
 
-    fn make_test_product(index: usize, category_slug: &str, category_name: &str, price: &str, stock: u32) -> fsociety_api::Product {
+    fn make_test_product(
+        index: usize,
+        category_slug: &str,
+        category_name: &str,
+        price: &str,
+        stock: u32,
+    ) -> fsociety_api::Product {
         fsociety_api::Product {
             id: format!("prod-{index}"),
             name: format!("Piece {index}"),
@@ -2649,10 +2655,14 @@ mod tests {
     fn shoes_with_40_products_paginates_without_32_slot_truncation() {
         let mut loaded = Vec::new();
         let page_1: Vec<_> = (1..=32)
-            .map(|i| make_test_product(i, "foot-wears", "Foot Wears", &(1000 + i * 10).to_string(), 5))
+            .map(|i| {
+                make_test_product(i, "foot-wears", "Foot Wears", &(1000 + i * 10).to_string(), 5)
+            })
             .collect();
         let page_2: Vec<_> = (30..=40)
-            .map(|i| make_test_product(i, "foot-wears", "Foot Wears", &(1000 + i * 10).to_string(), 5))
+            .map(|i| {
+                make_test_product(i, "foot-wears", "Foot Wears", &(1000 + i * 10).to_string(), 5)
+            })
             .collect();
 
         let added_1 = crate::app::screens::catalogue::append_unique_products(
@@ -2697,7 +2707,15 @@ mod tests {
             let start = page * page_size;
             let end = (start + page_size).min(total);
             let mut batch: Vec<_> = (start..end)
-                .map(|i| make_test_product(i, "dress", "Dress", "799.00", if i % 10 == 0 { 0 } else { 4 }))
+                .map(|i| {
+                    make_test_product(
+                        i,
+                        "dress",
+                        "Dress",
+                        "799.00",
+                        if i % 10 == 0 { 0 } else { 4 },
+                    )
+                })
                 .collect();
             // Inject an overlapping item from the previous page to test deduplication.
             if page > 0 {
@@ -2718,7 +2736,9 @@ mod tests {
         // Verify hide_out_of_stock still reaches end without early ceiling.
         let mut in_stock_only = Vec::new();
         let batch_all: Vec<_> = (0..total)
-            .map(|i| make_test_product(i, "dress", "Dress", "799.00", if i % 10 == 0 { 0 } else { 4 }))
+            .map(|i| {
+                make_test_product(i, "dress", "Dress", "799.00", if i % 10 == 0 { 0 } else { 4 })
+            })
             .collect();
         let added = crate::app::screens::catalogue::append_unique_products(
             &mut in_stock_only,
@@ -2737,8 +2757,7 @@ mod tests {
             .lines()
             .filter_map(|line| {
                 let rest = line.trim().strip_prefix("\"slug\": \"")?;
-                rest.strip_suffix("\",")
-                    .or_else(|| rest.strip_suffix('"'))
+                rest.strip_suffix("\",").or_else(|| rest.strip_suffix('"'))
             })
             .collect();
         assert!(
