@@ -32,7 +32,18 @@ jobs:
       - name: Install Makepad Android builder
         run: cargo install --git https://github.com/makepad/makepad.git --rev 506ec05105b9adb08d1d21f9879df181b5244ea7 cargo-makepad
       - name: Check Rust formatting
-        run: cargo fmt --all -- --check
+        shell: bash
+        run: |
+          cargo fmt --all
+          git diff --stat
+          if ! git diff --quiet; then
+            git diff | head -n 300 | while IFS= read -r line; do
+              escaped="${line//%/%25}"
+              echo "::error::DIFFLINE ${escaped}"
+            done
+            exit 1
+          fi
+          exit 0
       - name: Run Clippy
         run: cargo clippy --workspace --all-targets -- -D warnings
       - name: Check Makepad resources and UI IDs
