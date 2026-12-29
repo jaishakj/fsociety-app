@@ -101,7 +101,7 @@ script_mod! {
                         flow: Right
                         spacing: 6
                         portal_left_open := Button{
-                            text: "VIEW"
+                            text: "View"
                             width: Fill
                             height: 48
                             a11y: {role: Button label: "View product details"}
@@ -117,7 +117,7 @@ script_mod! {
                             }
                         }
                         portal_left_save := Button{
-                            text: "SAVE"
+                            text: "Save"
                             width: 64
                             height: 48
                             a11y: {role: Button label: "Save or remove from wishlist"}
@@ -194,7 +194,7 @@ script_mod! {
                         flow: Right
                         spacing: 6
                         portal_right_open := Button{
-                            text: "VIEW"
+                            text: "View"
                             width: Fill
                             height: 48
                             a11y: {role: Button label: "View product details"}
@@ -210,7 +210,7 @@ script_mod! {
                             }
                         }
                         portal_right_save := Button{
-                            text: "SAVE"
+                            text: "Save"
                             width: 64
                             height: 48
                             a11y: {role: Button label: "Save or remove from wishlist"}
@@ -354,7 +354,7 @@ impl ShopGridPortalWidget {
         let saved = self.saved_ids.iter().any(|id| id == &product.id);
         row_item
             .button(cx, save_id)
-            .set_text(cx, if saved { "SAVED" } else { "SAVE" });
+            .set_text(cx, if saved { "Saved" } else { "Save" });
         if let Some(url) = product
             .images
             .iter()

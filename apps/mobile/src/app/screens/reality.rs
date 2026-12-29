@@ -51,7 +51,7 @@ impl App {
         crate::controls::set_segmented_items(
             cx,
             &seg,
-            &["ALL", "BEGINNER", "MID", "DEEP"],
+            &["All", "Beginner", "Mid", "Deep"],
             idx,
             self.persistent_state.settings.reduced_motion,
         );

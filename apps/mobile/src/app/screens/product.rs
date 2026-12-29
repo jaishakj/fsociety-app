@@ -193,12 +193,12 @@ impl App {
         } else if needs_size && self.selected_product_size.is_none() {
             "CHOOSE SIZE"
         } else {
-            "ADD TO BAG"
+            "Add to Bag"
         };
         let cop_label = if cop_active {
             "ADDED ✓"
         } else {
-            "ADD TO BAG"
+            "Add to Bag"
         };
         self.ui
             .widget(cx, ids!(product_add_to_bag_button))
@@ -223,7 +223,7 @@ impl App {
         let saved = self.persistent_state.wishlist.has(&product.id);
         self.ui
             .widget(cx, ids!(product_save_button))
-            .set_text(cx, if saved { "SAVED" } else { "SAVE" });
+            .set_text(cx, if saved { "Saved" } else { "Save" });
         self.ui
             .widget(cx, ids!(product_save_button))
             .set_disabled(cx, false);

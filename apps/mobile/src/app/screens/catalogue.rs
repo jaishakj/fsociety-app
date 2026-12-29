@@ -347,7 +347,7 @@ impl App {
         }
         self.ui
             .widget(cx, ids!(category_all_button))
-            .set_text(cx, "ALL");
+            .set_text(cx, "All");
         self.ui
             .button(cx, ids!(category_all_button))
             .set_open(cx, self.selected_category.is_none());
@@ -381,7 +381,7 @@ impl App {
         crate::controls::set_segmented_items(
             cx,
             &seg,
-            &["NEWEST", "LOW → HIGH", "HIGH → LOW"],
+            &["Newest", "Low → High", "High → Low"],
             sort_idx,
             self.persistent_state.settings.reduced_motion,
         );
@@ -488,7 +488,7 @@ impl App {
         }
         if !card.save.is_empty() {
             let is_saved = self.persistent_state.wishlist.has(&product.id);
-            let save_label = if is_saved { "SAVED" } else { "SAVE" };
+            let save_label = if is_saved { "Saved" } else { "Save" };
             self.ui.widget(cx, &card.save).set_text(cx, save_label);
             self.ui.button(cx, &card.save).set_open(cx, is_saved);
         }
