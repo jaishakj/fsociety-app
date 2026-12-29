@@ -32,6 +32,11 @@ impl MatchEvent for App {
         self.render_recently_viewed(cx);
         self.render_recent_searches(cx);
         self.set_search_panel_open(cx, false);
+        self.sync_glass_surface_mode(cx);
+        #[cfg(debug_assertions)]
+        self.ui
+            .widget(cx, ids!(debug_perf_graph))
+            .set_visible(cx, true);
         if let Some(worker) = self.data.as_ref() {
             let _ = worker.categories();
             // Load an existing Android Keystore session so the account and
@@ -66,23 +71,16 @@ impl MatchEvent for App {
             }
             crate::shop_portal::ShopPortalAction::None => {}
         }
-        for (button_id, pref) in [
-            (
-                ids!(portal_sort_newest),
-                fsociety_store::SortPreference::Newest,
-            ),
-            (
-                ids!(portal_sort_low),
-                fsociety_store::SortPreference::PriceAsc,
-            ),
-            (
-                ids!(portal_sort_high),
-                fsociety_store::SortPreference::PriceDesc,
-            ),
-        ] {
-            if self.ui.button(cx, button_id).clicked(actions)
-                && self.persistent_state.settings.default_sort != pref
-            {
+        if let Some(idx) = crate::controls::segmented_changed(
+            &self.ui.widget(cx, ids!(portal_sort_segment)),
+            actions,
+        ) {
+            let pref = match idx {
+                1 => fsociety_store::SortPreference::PriceAsc,
+                2 => fsociety_store::SortPreference::PriceDesc,
+                _ => fsociety_store::SortPreference::Newest,
+            };
+            if self.persistent_state.settings.default_sort != pref {
                 self.persistent_state.settings.default_sort = pref;
                 self.persist_state();
                 self.render_shop_sort_controls(cx);
@@ -189,15 +187,17 @@ impl MatchEvent for App {
             self.request_catalogue_page(cx, 1);
         }
 
-        for (button_id, difficulty) in [
-            (ids!(reality_diff_all), None),
-            (ids!(reality_diff_beginner), Some("beginner")),
-            (ids!(reality_diff_intermediate), Some("intermediate")),
-            (ids!(reality_diff_advanced), Some("advanced")),
-        ] {
-            if self.ui.button(cx, button_id).clicked(actions)
-                && self.active_concept_difficulty.as_deref() != difficulty
-            {
+        if let Some(idx) = crate::controls::segmented_changed(
+            &self.ui.widget(cx, ids!(reality_diff_segment)),
+            actions,
+        ) {
+            let difficulty = match idx {
+                1 => Some("beginner"),
+                2 => Some("intermediate"),
+                3 => Some("advanced"),
+                _ => None,
+            };
+            if self.active_concept_difficulty.as_deref() != difficulty {
                 self.active_concept_difficulty = difficulty.map(str::to_owned);
                 self.render_concept_difficulty_chips(cx);
                 self.request_concept_page(cx, 1);

@@ -41,15 +41,20 @@ impl App {
     }
 
     pub(in crate::app) fn render_concept_difficulty_chips(&mut self, cx: &mut Cx) {
-        for (button_id, difficulty) in [
-            (ids!(reality_diff_all), None),
-            (ids!(reality_diff_beginner), Some("beginner")),
-            (ids!(reality_diff_intermediate), Some("intermediate")),
-            (ids!(reality_diff_advanced), Some("advanced")),
-        ] {
-            let active = self.active_concept_difficulty.as_deref() == difficulty;
-            self.ui.button(cx, button_id).set_open(cx, active);
-        }
+        let idx = match self.active_concept_difficulty.as_deref() {
+            Some("beginner") => 1,
+            Some("intermediate") => 2,
+            Some("advanced") => 3,
+            _ => 0,
+        };
+        let seg = self.ui.widget(cx, ids!(reality_diff_segment));
+        crate::controls::set_segmented_items(
+            cx,
+            &seg,
+            &["ALL", "BEGINNER", "MID", "DEEP"],
+            idx,
+            self.persistent_state.settings.reduced_motion,
+        );
     }
 
     pub(in crate::app) fn request_concept_page(&mut self, cx: &mut Cx, page: u32) {

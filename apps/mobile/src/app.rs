@@ -501,6 +501,20 @@ impl App {
         }
     }
 
+    pub(in crate::app) fn sync_glass_surface_mode(&self, cx: &mut Cx) {
+        let opaque = self.persistent_state.settings.reduced_motion;
+        for id in [
+            ids!(floating_header_bar),
+            ids!(search_input_bar),
+            ids!(search_recent_bar),
+            ids!(search_trending_bar),
+            ids!(product_sticky_buy_glass),
+        ] {
+            let widget = self.ui.widget(cx, id);
+            crate::controls::set_glass_opaque_surface(cx, &widget, opaque);
+        }
+    }
+
     pub(in crate::app) fn maybe_reverse_product_flight(&mut self, cx: &mut Cx) -> bool {
         if self.persistent_state.settings.reduced_motion {
             return false;

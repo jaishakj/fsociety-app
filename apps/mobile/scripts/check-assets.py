@@ -50,6 +50,8 @@ def main() -> int:
             "ScrimQuad",
             "SheetSurface",
             "ShopGridPortal",
+            "MotionSwitch",
+            "SegmentedControl",
         )
         if re.search(rf"\b{w}\s*\{{", ui_source)
     ]

@@ -701,6 +701,36 @@ impl LiveMascotWidget {
 }
 
 impl Widget for LiveMascotWidget {
+    fn semantics(&self, _cx: &Cx, node: &mut makepad_widgets::makepad_platform::a11y_tree::Node) {
+        node.role = makepad_widgets::makepad_platform::a11y_tree::Role::Button;
+        let label = if self.kicks_mode {
+            "Kaiyo mascot, tap to react"
+        } else {
+            "HOPE mascot, tap to react"
+        };
+        makepad_widgets::makepad_platform::a11y::set_string(&mut node.name, label);
+        node.actions
+            .insert(makepad_widgets::makepad_platform::a11y_tree::Actions::PRESS);
+    }
+
+    fn handle_action(
+        &mut self,
+        cx: &mut Cx,
+        action: &makepad_widgets::makepad_platform::a11y_tree::ActionRequest,
+        _scope: &mut Scope,
+    ) -> makepad_widgets::makepad_platform::a11y_tree::ActionResult {
+        if action
+            .action
+            .contains(makepad_widgets::makepad_platform::a11y_tree::Actions::PRESS)
+        {
+            let (count, dizzy) = self.trigger_boop(cx);
+            cx.widget_action(self.widget_uid(), LiveMascotAction::Booped { count, dizzy });
+            makepad_widgets::makepad_platform::a11y_tree::ActionResult::Handled
+        } else {
+            makepad_widgets::makepad_platform::a11y_tree::ActionResult::Unhandled
+        }
+    }
+
     fn handle_event(&mut self, cx: &mut Cx, event: &Event, _scope: &mut Scope) {
         let now = Cx::monotonic_now();
         match event {

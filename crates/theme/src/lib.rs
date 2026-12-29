@@ -1,4 +1,6 @@
-//! Native design tokens transcribed from the current web palette.
+//! Native design tokens transcribed from the current dark storefront palette.
+//! Note: the web storefront moved to a cream/orange palette in Dec 2026; the app
+//! intentionally keeps this dark SIGNAL + kicks volt palette until owner sign-off.
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Rgb(pub u8, pub u8, pub u8);
@@ -68,16 +70,58 @@ pub const KICKS_MINT: Rgb = Rgb(0x2c, 0xe6, 0xa8);
 pub const KICKS_VIOLET: Rgb = Rgb(0x8b, 0x5c, 0xf6);
 pub const KICKS_MAGENTA: Rgb = Rgb(0xff, 0x2e, 0x93);
 
-pub const FONT_DISPLAY: &str = "Clash Display";
-pub const FONT_BODY: &str = "General Sans";
+// Semantic colour roles (Phase 6 design system)
+pub const SURFACE: Rgb = PANEL;
+pub const SURFACE_RAISED: Rgb = PANEL_RAISED;
+pub const ON_SURFACE: Rgb = PAPER;
+pub const ON_SURFACE_MUTED: Rgb = STEEL;
+pub const OUTLINE: Rgb = PANEL_BORDER_SOFT;
+pub const ACCENT: Rgb = SIGNAL;
+pub const ACCENT_PRESSED: Rgb = SIGNAL_PRESSED;
+pub const SUCCESS: Rgb = KICKS_MINT;
+pub const WARNING: Rgb = KICKS_VOLT;
+
+// Bundled open-licensed fonts (SIL OFL 1.1; see apps/mobile/resources/Inter-OFL.txt)
+pub const FONT_DISPLAY: &str = "Inter";
+pub const FONT_BODY: &str = "Inter";
 pub const FONT_MONO: &str = "JetBrains Mono";
 pub const EASE_OUT_SOFT: [f32; 4] = [0.16, 1.0, 0.3, 1.0];
+
+// Type scale tokens (sp) — minimum readable size is 11.0 sp.
+pub const TYPE_DISPLAY: f32 = 34.0;
+pub const TYPE_HEADLINE_LG: f32 = 30.0;
+pub const TYPE_HEADLINE: f32 = 22.0;
+pub const TYPE_TITLE_LG: f32 = 20.0;
+pub const TYPE_TITLE: f32 = 16.0;
+pub const TYPE_BODY_LG: f32 = 16.0;
+pub const TYPE_BODY: f32 = 14.0;
+pub const TYPE_LABEL: f32 = 12.0;
+pub const TYPE_LABEL_MIN: f32 = 11.0;
+pub const TYPE_MIN_READABLE: f32 = 11.0;
+
+// 4dp spacing grid & shared shape tokens
+pub const SPACE_1: f32 = 4.0;
+pub const SPACE_2: f32 = 8.0;
+pub const SPACE_3: f32 = 12.0;
+pub const SPACE_4: f32 = 16.0;
+pub const SPACE_5: f32 = 20.0;
+pub const SPACE_6: f32 = 24.0;
+pub const PAGE_GUTTER: f32 = SPACE_4;
+
+pub const RADIUS_CARD: f32 = 16.0;
+pub const RADIUS_THUMBNAIL: f32 = 12.0;
+pub const RADIUS_SHEET_TOP: f32 = 26.0;
+pub const RADIUS_PILL: f32 = 999.0;
+pub const HAIRLINE: f32 = 0.5;
+pub const MIN_TOUCH_TARGET: f32 = 48.0;
 
 #[cfg(test)]
 mod tests {
     use super::{
-        Rgb, KICKS_SURFACE, KICKS_VOID, KICKS_VOLT, KICKS_VOLT_DIM, PANEL, PAPER, SIGNAL,
-        SIGNAL_APPLE_CTA, SIGNAL_DIM, STEEL, VOID,
+        Rgb, ACCENT, KICKS_SURFACE, KICKS_VOID, KICKS_VOLT, KICKS_VOLT_DIM, MIN_TOUCH_TARGET,
+        ON_SURFACE, ON_SURFACE_MUTED, PAGE_GUTTER, PANEL, PAPER, RADIUS_CARD, RADIUS_SHEET_TOP,
+        RADIUS_THUMBNAIL, SIGNAL, SIGNAL_APPLE_CTA, SIGNAL_DIM, SPACE_1, STEEL, SURFACE,
+        TYPE_MIN_READABLE, VOID,
     };
 
     #[test]
@@ -100,6 +144,9 @@ mod tests {
             (KICKS_VOLT, KICKS_VOID),
             (KICKS_VOLT, KICKS_SURFACE),
             (PAPER, KICKS_VOLT_DIM),
+            (ON_SURFACE, SURFACE),
+            (ON_SURFACE_MUTED, SURFACE),
+            (ACCENT, VOID),
         ] {
             assert!(
                 foreground.contrast_ratio(background) >= 4.5,
@@ -107,5 +154,18 @@ mod tests {
                 foreground.contrast_ratio(background)
             );
         }
+    }
+
+    #[test]
+    fn design_system_metrics_meet_floor_and_grid() {
+        const {
+            assert!(TYPE_MIN_READABLE >= 11.0);
+            assert!(MIN_TOUCH_TARGET >= 48.0);
+        }
+        assert_eq!(SPACE_1, 4.0);
+        assert_eq!(PAGE_GUTTER, 16.0);
+        assert_eq!(RADIUS_CARD, 16.0);
+        assert_eq!(RADIUS_THUMBNAIL, 12.0);
+        assert_eq!(RADIUS_SHEET_TOP, 26.0);
     }
 }

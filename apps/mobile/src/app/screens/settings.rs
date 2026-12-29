@@ -17,10 +17,6 @@ fn format_bytes(bytes: u64) -> String {
     }
 }
 
-fn toggle_text(label: &str, enabled: bool) -> String {
-    format!("{label}: {}", if enabled { "ON" } else { "OFF" })
-}
-
 fn to_api_size(size: &ProductSize) -> fsociety_api::ProductSize {
     match size {
         ProductSize::Xs => fsociety_api::ProductSize::Xs,
@@ -73,85 +69,69 @@ impl App {
         let toggles = [
             (
                 ids!(settings_stock_toggle),
-                toggle_text("Hide Sold-Out Pieces", settings.hide_out_of_stock),
+                "Hide Sold-Out Pieces",
                 settings.hide_out_of_stock,
             ),
             (
                 ids!(settings_badges_toggle),
-                toggle_text("Show Stock Badges", settings.show_stock_badges),
+                "Show Stock Badges",
                 settings.show_stock_badges,
             ),
             (
                 ids!(settings_restock_toggle),
-                toggle_text("Saved Stock & Restock Notes", settings.restock_watch_alerts),
+                "Saved Stock & Restock Notes",
                 settings.restock_watch_alerts,
             ),
             (
                 ids!(settings_auto_bag_toggle),
-                toggle_text("Jump to Bag on Add", settings.auto_open_bag_on_add),
+                "Jump to Bag on Add",
                 settings.auto_open_bag_on_add,
             ),
             (
                 ids!(settings_rotation_toggle),
-                format!(
-                    "Home Category Rotation: {}",
-                    if settings.rotate_home_category {
-                        "EACH LAUNCH"
-                    } else {
-                        "DRESS ONLY"
-                    }
-                ),
+                "Rotate Home Category Each Launch",
                 settings.rotate_home_category,
             ),
             (
                 ids!(settings_recent_toggle),
-                toggle_text("Show Recently Viewed Shelf", settings.show_recently_viewed),
+                "Show Recently Viewed Shelf",
                 settings.show_recently_viewed,
             ),
             (
                 ids!(settings_mascots_toggle),
-                toggle_text(
-                    "Interactive Live Mascots (HOPE, Kaiyo & Reality)",
-                    settings.mascots_enabled,
-                ),
+                "Interactive Live Mascots",
                 settings.mascots_enabled,
             ),
             (
                 ids!(settings_fireflies_toggle),
-                toggle_text("Ambient Fireflies & Glow", settings.ambient_fireflies),
+                "Ambient Fireflies & Glow",
                 settings.ambient_fireflies,
             ),
             (
                 ids!(settings_motion_toggle),
-                toggle_text("Reduced Motion & Scramble", settings.reduced_motion),
+                "Reduced Motion & Solid Glass",
                 settings.reduced_motion,
             ),
             (
                 ids!(settings_greeting_toggle),
-                toggle_text("Time-of-Day Greeting", settings.show_greeting),
+                "Time-of-Day Greeting",
                 settings.show_greeting,
             ),
             (
                 ids!(settings_milestones_toggle),
-                toggle_text(
-                    "Collector Milestones on Account",
-                    settings.show_style_milestones,
-                ),
+                "Collector Milestones on Account",
                 settings.show_style_milestones,
             ),
             (
                 ids!(settings_share_price_toggle),
-                toggle_text(
-                    "Include Price in Share Links",
-                    settings.include_price_in_share,
-                ),
+                "Include Price in Share Links",
                 settings.include_price_in_share,
             ),
         ];
 
-        for (button_id, text, active) in toggles {
-            self.ui.widget(cx, button_id).set_text(cx, &text);
-            self.ui.button(cx, button_id).set_open(cx, active);
+        for (switch_id, label, active) in toggles {
+            let widget = self.ui.widget(cx, switch_id);
+            crate::controls::set_switch_state(cx, &widget, active, label, settings.reduced_motion);
         }
 
         let (cached_files, cached_bytes) = self
@@ -346,12 +326,10 @@ impl App {
             }
         }
 
-        if self
-            .ui
-            .button(cx, ids!(settings_stock_toggle))
-            .clicked(actions)
-        {
-            let next = !self.persistent_state.settings.hide_out_of_stock;
+        if let Some(next) = crate::controls::switch_changed(
+            &self.ui.widget(cx, ids!(settings_stock_toggle)),
+            actions,
+        ) {
             self.persistent_state.settings.hide_out_of_stock = next;
             self.invalidate_catalogue_for_filter_change();
             self.home_category_loaded = false;
@@ -367,12 +345,10 @@ impl App {
             return None;
         }
 
-        if self
-            .ui
-            .button(cx, ids!(settings_badges_toggle))
-            .clicked(actions)
-        {
-            let next = !self.persistent_state.settings.show_stock_badges;
+        if let Some(next) = crate::controls::switch_changed(
+            &self.ui.widget(cx, ids!(settings_badges_toggle)),
+            actions,
+        ) {
             self.persistent_state.settings.show_stock_badges = next;
             self.render_catalogue_products(cx);
             self.render_home_dress_products(cx);
@@ -388,12 +364,10 @@ impl App {
             return None;
         }
 
-        if self
-            .ui
-            .button(cx, ids!(settings_restock_toggle))
-            .clicked(actions)
-        {
-            let next = !self.persistent_state.settings.restock_watch_alerts;
+        if let Some(next) = crate::controls::switch_changed(
+            &self.ui.widget(cx, ids!(settings_restock_toggle)),
+            actions,
+        ) {
             self.persistent_state.settings.restock_watch_alerts = next;
             self.render_wishlist(cx);
             self.save_settings_with_status(
@@ -407,12 +381,10 @@ impl App {
             return None;
         }
 
-        if self
-            .ui
-            .button(cx, ids!(settings_auto_bag_toggle))
-            .clicked(actions)
-        {
-            let next = !self.persistent_state.settings.auto_open_bag_on_add;
+        if let Some(next) = crate::controls::switch_changed(
+            &self.ui.widget(cx, ids!(settings_auto_bag_toggle)),
+            actions,
+        ) {
             self.persistent_state.settings.auto_open_bag_on_add = next;
             self.save_settings_with_status(
                 cx,
@@ -425,12 +397,10 @@ impl App {
             return None;
         }
 
-        if self
-            .ui
-            .button(cx, ids!(settings_rotation_toggle))
-            .clicked(actions)
-        {
-            let next = !self.persistent_state.settings.rotate_home_category;
+        if let Some(next) = crate::controls::switch_changed(
+            &self.ui.widget(cx, ids!(settings_rotation_toggle)),
+            actions,
+        ) {
             self.persistent_state.settings.rotate_home_category = next;
             self.home_category_loaded = false;
             self.home_category_tried_slugs.clear();
@@ -445,12 +415,10 @@ impl App {
             return None;
         }
 
-        if self
-            .ui
-            .button(cx, ids!(settings_recent_toggle))
-            .clicked(actions)
-        {
-            let next = !self.persistent_state.settings.show_recently_viewed;
+        if let Some(next) = crate::controls::switch_changed(
+            &self.ui.widget(cx, ids!(settings_recent_toggle)),
+            actions,
+        ) {
             self.persistent_state.settings.show_recently_viewed = next;
             self.render_recently_viewed(cx);
             self.save_settings_with_status(
@@ -464,12 +432,10 @@ impl App {
             return None;
         }
 
-        if self
-            .ui
-            .button(cx, ids!(settings_mascots_toggle))
-            .clicked(actions)
-        {
-            let next = !self.persistent_state.settings.mascots_enabled;
+        if let Some(next) = crate::controls::switch_changed(
+            &self.ui.widget(cx, ids!(settings_mascots_toggle)),
+            actions,
+        ) {
             self.persistent_state.settings.mascots_enabled = next;
             self.save_settings_with_status(
                 cx,
@@ -482,12 +448,10 @@ impl App {
             return None;
         }
 
-        if self
-            .ui
-            .button(cx, ids!(settings_fireflies_toggle))
-            .clicked(actions)
-        {
-            let next = !self.persistent_state.settings.ambient_fireflies;
+        if let Some(next) = crate::controls::switch_changed(
+            &self.ui.widget(cx, ids!(settings_fireflies_toggle)),
+            actions,
+        ) {
             self.persistent_state.settings.ambient_fireflies = next;
             self.save_settings_with_status(
                 cx,
@@ -500,30 +464,27 @@ impl App {
             return None;
         }
 
-        if self
-            .ui
-            .button(cx, ids!(settings_motion_toggle))
-            .clicked(actions)
-        {
-            let next = !self.persistent_state.settings.reduced_motion;
+        if let Some(next) = crate::controls::switch_changed(
+            &self.ui.widget(cx, ids!(settings_motion_toggle)),
+            actions,
+        ) {
             self.persistent_state.settings.reduced_motion = next;
+            self.sync_glass_surface_mode(cx);
             self.save_settings_with_status(
                 cx,
                 if next {
-                    "Reduced motion enabled."
+                    "Reduced motion and solid chrome enabled."
                 } else {
-                    "Full animations enabled."
+                    "Full animations and glass chrome enabled."
                 },
             );
             return None;
         }
 
-        if self
-            .ui
-            .button(cx, ids!(settings_greeting_toggle))
-            .clicked(actions)
-        {
-            let next = !self.persistent_state.settings.show_greeting;
+        if let Some(next) = crate::controls::switch_changed(
+            &self.ui.widget(cx, ids!(settings_greeting_toggle)),
+            actions,
+        ) {
             self.persistent_state.settings.show_greeting = next;
             self.save_settings_with_status(
                 cx,
@@ -536,12 +497,10 @@ impl App {
             return None;
         }
 
-        if self
-            .ui
-            .button(cx, ids!(settings_milestones_toggle))
-            .clicked(actions)
-        {
-            let next = !self.persistent_state.settings.show_style_milestones;
+        if let Some(next) = crate::controls::switch_changed(
+            &self.ui.widget(cx, ids!(settings_milestones_toggle)),
+            actions,
+        ) {
             self.persistent_state.settings.show_style_milestones = next;
             self.render_account_milestones(cx);
             self.save_settings_with_status(
@@ -555,12 +514,10 @@ impl App {
             return None;
         }
 
-        if self
-            .ui
-            .button(cx, ids!(settings_share_price_toggle))
-            .clicked(actions)
-        {
-            let next = !self.persistent_state.settings.include_price_in_share;
+        if let Some(next) = crate::controls::switch_changed(
+            &self.ui.widget(cx, ids!(settings_share_price_toggle)),
+            actions,
+        ) {
             self.persistent_state.settings.include_price_in_share = next;
             self.save_settings_with_status(
                 cx,

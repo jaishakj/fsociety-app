@@ -37,14 +37,14 @@ script_mod! {
 
             ShopRow := View{
                 width: Fill
-                height: 396
+                height: 404
                 flow: Right
                 spacing: 10
                 padding: Inset{bottom: 10}
 
                 portal_left_card := RoundedView{
                     width: Fill
-                    height: 386
+                    height: 394
                     new_batch: true
                     show_bg: true
                     flow: Down
@@ -92,23 +92,24 @@ script_mod! {
                         height: 18
                         draw_text +: {
                             color: theme_steel
-                            text_style: theme.font_code{font_size: 10.5}
+                            text_style: theme.font_code{font_size: 11.0}
                         }
                     }
                     View{
                         width: Fill
-                        height: 40
+                        height: 48
                         flow: Right
                         spacing: 6
                         portal_left_open := Button{
                             text: "VIEW"
                             width: Fill
-                            height: 40
+                            height: 48
+                            a11y: {role: Button label: "View product details"}
                             draw_bg +: {
                                 color: theme_glass_button
                                 border_color: theme_glass_border_soft
                                 border_size: 0.5
-                                border_radius: 20.0
+                                border_radius: 24.0
                             }
                             draw_text +: {
                                 color: theme_paper
@@ -118,12 +119,13 @@ script_mod! {
                         portal_left_save := Button{
                             text: "SAVE"
                             width: 64
-                            height: 40
+                            height: 48
+                            a11y: {role: Button label: "Save or remove from wishlist"}
                             draw_bg +: {
                                 color: theme_glass_button
                                 border_color: theme_glass_border_soft
                                 border_size: 0.5
-                                border_radius: 20.0
+                                border_radius: 24.0
                             }
                             draw_text +: {
                                 color: theme_paper
@@ -135,7 +137,7 @@ script_mod! {
 
                 portal_right_card := RoundedView{
                     width: Fill
-                    height: 386
+                    height: 394
                     new_batch: true
                     show_bg: true
                     flow: Down
@@ -183,23 +185,24 @@ script_mod! {
                         height: 18
                         draw_text +: {
                             color: theme_steel
-                            text_style: theme.font_code{font_size: 10.5}
+                            text_style: theme.font_code{font_size: 11.0}
                         }
                     }
                     View{
                         width: Fill
-                        height: 40
+                        height: 48
                         flow: Right
                         spacing: 6
                         portal_right_open := Button{
                             text: "VIEW"
                             width: Fill
-                            height: 40
+                            height: 48
+                            a11y: {role: Button label: "View product details"}
                             draw_bg +: {
                                 color: theme_glass_button
                                 border_color: theme_glass_border_soft
                                 border_size: 0.5
-                                border_radius: 20.0
+                                border_radius: 24.0
                             }
                             draw_text +: {
                                 color: theme_paper
@@ -209,12 +212,13 @@ script_mod! {
                         portal_right_save := Button{
                             text: "SAVE"
                             width: 64
-                            height: 40
+                            height: 48
+                            a11y: {role: Button label: "Save or remove from wishlist"}
                             draw_bg +: {
                                 color: theme_glass_button
                                 border_color: theme_glass_border_soft
                                 border_size: 0.5
-                                border_radius: 20.0
+                                border_radius: 24.0
                             }
                             draw_text +: {
                                 color: theme_paper
@@ -404,6 +408,14 @@ impl Widget for ShopGridPortalWidget {
             }
         }
         DrawStep::done()
+    }
+
+    fn semantics(&self, _cx: &Cx, node: &mut makepad_widgets::makepad_platform::a11y_tree::Node) {
+        node.role = makepad_widgets::makepad_platform::a11y_tree::Role::List;
+        makepad_widgets::makepad_platform::a11y::set_string(
+            &mut node.name,
+            "Shop product catalogue",
+        );
     }
 
     fn handle_event(&mut self, cx: &mut Cx, event: &Event, scope: &mut Scope) {

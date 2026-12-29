@@ -362,28 +362,29 @@ impl App {
                 fsociety_store::SortPreference::Newest,
             ),
             (
-                ids!(portal_sort_newest),
-                fsociety_store::SortPreference::Newest,
-            ),
-            (
                 ids!(shop_sort_price_asc),
-                fsociety_store::SortPreference::PriceAsc,
-            ),
-            (
-                ids!(portal_sort_low),
                 fsociety_store::SortPreference::PriceAsc,
             ),
             (
                 ids!(shop_sort_price_desc),
                 fsociety_store::SortPreference::PriceDesc,
             ),
-            (
-                ids!(portal_sort_high),
-                fsociety_store::SortPreference::PriceDesc,
-            ),
         ] {
             self.ui.button(cx, button_id).set_open(cx, sort == pref);
         }
+        let sort_idx = match sort {
+            fsociety_store::SortPreference::Newest => 0,
+            fsociety_store::SortPreference::PriceAsc => 1,
+            fsociety_store::SortPreference::PriceDesc => 2,
+        };
+        let seg = self.ui.widget(cx, ids!(portal_sort_segment));
+        crate::controls::set_segmented_items(
+            cx,
+            &seg,
+            &["NEWEST", "LOW → HIGH", "HIGH → LOW"],
+            sort_idx,
+            self.persistent_state.settings.reduced_motion,
+        );
         let hide_sold_out = self.persistent_state.settings.hide_out_of_stock;
         self.ui
             .button(cx, ids!(portal_stock_chip))
