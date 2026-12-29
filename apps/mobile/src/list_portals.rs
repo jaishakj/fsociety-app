@@ -2058,6 +2058,7 @@ pub struct RealityTopicsPortalWidget {
 }
 
 impl RealityTopicsPortalWidget {
+    #[allow(clippy::too_many_arguments)]
     pub fn set_state(
         &mut self,
         cx: &mut Cx,
