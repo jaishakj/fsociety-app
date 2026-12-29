@@ -167,6 +167,12 @@ impl App {
         self.ui
             .widget(cx, ids!(bag_button))
             .set_text(cx, &count_label);
+        if count != self.last_bag_count {
+            self.last_bag_count = count;
+            if count > 0 {
+                self.pop_bag_badge(cx);
+            }
+        }
         self.ui
             .widget(cx, ids!(account_bag_chip))
             .set_text(cx, &format!("BAG ({count})"));

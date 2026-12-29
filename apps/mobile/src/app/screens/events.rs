@@ -222,23 +222,6 @@ impl MatchEvent for App {
             .and_then(|index| self.reality_concepts.get(index))
             .map(|concept| routes::Route::ConceptDetail(concept.slug.clone()));
 
-        let selected_tab = if self.ui.button(cx, ids!(home_button)).clicked(actions) {
-            Some(routes::Tab::Home)
-        } else if self.ui.button(cx, ids!(shop_button)).clicked(actions) {
-            Some(routes::Tab::Shop)
-        } else if self.ui.button(cx, ids!(shoes_button)).clicked(actions) {
-            Some(routes::Tab::Shoes)
-        } else if self.ui.button(cx, ids!(reality_button)).clicked(actions) {
-            Some(routes::Tab::Reality)
-        } else if self.ui.button(cx, ids!(account_button)).clicked(actions) {
-            Some(routes::Tab::Account)
-        } else {
-            None
-        };
-        if let Some(tab) = selected_tab {
-            self.select_tab(cx, tab);
-        }
-
         if self
             .ui
             .button(cx, ids!(shoes_retry_button))

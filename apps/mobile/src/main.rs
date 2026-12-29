@@ -3,6 +3,7 @@ use makepad_widgets::*;
 mod app;
 #[expect(dead_code, reason = "worker API operations are wired by WS6")]
 mod data;
+mod dock;
 mod images;
 mod kicks_3d;
 mod kicks_fx;

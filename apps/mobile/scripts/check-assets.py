@@ -46,6 +46,7 @@ def main() -> int:
             "VaultProgressBar",
             "LiveMascot",
             "KicksMascot3d",
+            "FloatingDock",
         )
         if re.search(rf"\b{w}\s*\{{", ui_source)
     ]

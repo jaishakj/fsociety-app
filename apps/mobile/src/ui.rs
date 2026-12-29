@@ -12,6 +12,7 @@ script_mod! {
     use mod.widgets.UrgencyBadge
     use mod.widgets.LiveMascot
     use mod.widgets.KicksMascot3d
+    use mod.widgets.FloatingDock
 
     let theme_void = #(ScriptValue::from_color(fsociety_theme::VOID.to_rgba_u32()))
     let theme_panel = #(ScriptValue::from_color(fsociety_theme::PANEL.to_rgba_u32()))
@@ -203,6 +204,14 @@ script_mod! {
             glass_rim_strength: uniform(0.22)
             glass_dome_strength: uniform(0.06)
 
+            vertex: fn() {
+                let center = self.rect_pos + self.rect_size * 0.5
+                let press_s = 1.0 - 0.03 * self.down
+                let scaled_pos = center + (self.rect_pos - center) * press_s
+                let scaled_size = self.rect_size * press_s
+                self.vertex_pos = self.clip_and_transform_vertex(scaled_pos, scaled_size)
+            }
+
             pixel: fn() {
                 let sdf = Sdf2d.viewport(self.pos * self.rect_size)
                 let inset = self.border_size
@@ -325,6 +334,7 @@ script_mod! {
     let CatalogueCard = GlassCardView{
         width: Fill
         height: 406
+        new_batch: true
         flow: Down
         spacing: 5
         padding: Inset{left: 7 right: 7 top: 7 bottom: 8}
@@ -537,6 +547,7 @@ script_mod! {
     let KicksDropCard = RoundedView{
         width: 204
         height: 264
+        new_batch: true
         show_bg: true
         flow: Down
         spacing: 8
@@ -619,6 +630,7 @@ script_mod! {
     let KicksCard = RoundedView{
         width: Fill
         height: 288
+        new_batch: true
         show_bg: true
         flow: Down
         spacing: 8
@@ -785,7 +797,7 @@ script_mod! {
     }
 
     let HeaderIconButton = GhostButton{
-        height: 40
+        height: 48
         spacing: 0.
         text: ""
         padding: Inset{left: 0 right: 0}
@@ -793,7 +805,7 @@ script_mod! {
         draw_bg +: {
             color: theme_glass_icon
             border_color: theme_glass_border_soft
-            border_radius: 20.0
+            border_radius: 24.0
             glass_rim_strength: 0.22
         }
         draw_icon +: {color: theme_paper}
@@ -3288,32 +3300,44 @@ script_mod! {
                                 draw_text.text_style.font_size: 17
                             }
                             Filler{}
-                            saved_button := HeaderIconButton{
+                            saved_button_wrap := View{
                                 width: Fit
-                                height: 40
-                                spacing: 5
-                                padding: Inset{left: 10 right: 10}
-                                draw_icon +: {
-                                    svg: crate_resource("self:resources/icon-saved.svg")
-                                    color: theme_paper
-                                }
-                                draw_text +: {
-                                    color: theme_paper
-                                    text_style +: {font_size: 12.0}
+                                height: Fit
+                                new_batch: true
+                                saved_button := HeaderIconButton{
+                                    width: Fit
+                                    height: 48
+                                    spacing: 5
+                                    padding: Inset{left: 14 right: 14}
+                                    a11y: {role: Button label: "Saved pieces"}
+                                    draw_icon +: {
+                                        svg: crate_resource("self:resources/icon-saved.svg")
+                                        color: theme_paper
+                                    }
+                                    draw_text +: {
+                                        color: theme_paper
+                                        text_style +: {font_size: 12.0}
+                                    }
                                 }
                             }
-                            bag_button := HeaderIconButton{
+                            bag_button_wrap := View{
                                 width: Fit
-                                height: 40
-                                spacing: 5
-                                padding: Inset{left: 10 right: 10}
-                                draw_icon +: {
-                                    svg: crate_resource("self:resources/icon-bag.svg")
-                                    color: theme_paper
-                                }
-                                draw_text +: {
-                                    color: theme_paper
-                                    text_style +: {font_size: 12.0}
+                                height: Fit
+                                new_batch: true
+                                bag_button := HeaderIconButton{
+                                    width: Fit
+                                    height: 48
+                                    spacing: 5
+                                    padding: Inset{left: 14 right: 14}
+                                    a11y: {role: Button label: "Shopping bag"}
+                                    draw_icon +: {
+                                        svg: crate_resource("self:resources/icon-bag.svg")
+                                        color: theme_paper
+                                    }
+                                    draw_text +: {
+                                        color: theme_paper
+                                        text_style +: {font_size: 12.0}
+                                    }
                                 }
                             }
                         }
@@ -3448,62 +3472,39 @@ script_mod! {
                             spacing: 10
                             align: Align{y: 0.5}
 
-                            floating_navbar_bar := FloatingGlassBar{
+                            floating_navbar_bar := FloatingDock{
                                 width: Fill
-                                height: 60
-                                flow: Right
-                                align: Align{y: 0.5}
-                                spacing: 4
-                                padding: Inset{left: 5 right: 5 top: 5 bottom: 5}
-                                draw_bg.border_radius: 30.0
-                                home_button := BottomTabButton{
-                                    width: Fill
-                                    height: 50
-                                    draw_icon +: {
-                                        svg: crate_resource("self:resources/icon-home.svg")
-                                        color: theme_glass_tab_icon_active
-                                    }
+                                height: 62
+                                icon_home +: {
+                                    svg: crate_resource("self:resources/icon-home.svg")
                                 }
-                                shop_button := BottomTabButton{
-                                    width: Fill
-                                    height: 50
-                                    draw_icon +: {
-                                        svg: crate_resource("self:resources/icon-shop.svg")
-                                        color: theme_glass_tab_icon_idle
-                                    }
+                                icon_shop +: {
+                                    svg: crate_resource("self:resources/icon-shop.svg")
                                 }
-                                shoes_button := BottomTabButton{
-                                    width: Fill
-                                    height: 50
-                                    draw_icon +: {
-                                        svg: crate_resource("self:resources/icon-shoes.svg")
-                                        color: theme_glass_tab_icon_idle
-                                    }
+                                icon_shoes +: {
+                                    svg: crate_resource("self:resources/icon-shoes.svg")
                                 }
-                                reality_button := BottomTabButton{
-                                    width: Fill
-                                    height: 50
-                                    draw_icon +: {
-                                        svg: crate_resource("self:resources/icon-reality.svg")
-                                        color: theme_glass_tab_icon_idle
-                                    }
+                                icon_reality +: {
+                                    svg: crate_resource("self:resources/icon-reality.svg")
                                 }
-                                account_button := BottomTabButton{
-                                    width: Fill
-                                    height: 50
-                                    draw_icon +: {
-                                        svg: crate_resource("self:resources/icon-account.svg")
-                                        color: theme_glass_tab_icon_idle
-                                    }
+                                icon_account +: {
+                                    svg: crate_resource("self:resources/icon-account.svg")
                                 }
                             }
 
-                            search_button := SearchGlassBubble{
-                                width: 60
-                                height: 60
-                                draw_icon +: {
-                                    svg: crate_resource("self:resources/icon-search.svg")
-                                    color: theme_glass_tab_icon_active
+                            search_button_wrap := View{
+                                width: 62
+                                height: 62
+                                new_batch: true
+                                search_button := SearchGlassBubble{
+                                    width: 62
+                                    height: 62
+                                    draw_bg.border_radius: 31.0
+                                    a11y: {role: Button label: "Search catalogue"}
+                                    draw_icon +: {
+                                        svg: crate_resource("self:resources/icon-search.svg")
+                                        color: theme_glass_tab_icon_active
+                                    }
                                 }
                             }
                         }
@@ -3601,5 +3602,6 @@ pub(crate) fn register_script_mod(vm: &mut ScriptVm) -> ScriptValue {
     crate::mascot::script_mod(vm);
     crate::kicks_fx::script_mod(vm);
     crate::kicks_3d::script_mod(vm);
+    crate::dock::script_mod(vm);
     script_mod(vm)
 }

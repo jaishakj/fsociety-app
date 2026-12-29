@@ -13,6 +13,29 @@ mod nav;
 mod screens;
 
 const MOUSE_POINTER_ID: u64 = u64::MAX;
+pub(in crate::app) const MOTION_DOCK_PILL: fsociety_fx::MotionId = fsociety_fx::MotionId(1);
+pub(in crate::app) const MOTION_BAG_BADGE: fsociety_fx::MotionId = fsociety_fx::MotionId(2);
+pub(in crate::app) const MOTION_PRESS_SCALE: fsociety_fx::MotionId = fsociety_fx::MotionId(3);
+pub(in crate::app) const MOTION_SCROLL_TOP: fsociety_fx::MotionId = fsociety_fx::MotionId(4);
+
+#[derive(Clone, Debug)]
+struct DockDragState {
+    uid: u64,
+    start_x: f64,
+    bar_rect: Rect,
+    dragging: bool,
+    last_rounded: usize,
+    samples: Vec<(f64, f64)>,
+}
+
+#[derive(Clone, Debug)]
+struct PressTarget {
+    uid: u64,
+    start: Vec2d,
+    draw_list_id: DrawListId,
+    rect: Rect,
+    canceled: bool,
+}
 
 #[derive(Clone, Copy, Debug)]
 struct PointerTrack {
@@ -75,6 +98,16 @@ pub struct App {
     motion: fsociety_fx::MotionScheduler,
     #[rust]
     motion_last_time: Option<f64>,
+    #[rust]
+    motion_initialized: bool,
+    #[rust]
+    dock_drag: Option<DockDragState>,
+    #[rust]
+    press_target: Option<PressTarget>,
+    #[rust]
+    scroll_top_x: Option<f64>,
+    #[rust]
+    last_bag_count: u32,
     #[rust]
     hero_title_target: String,
     #[rust]
@@ -186,6 +219,322 @@ impl App {
             0x9E37_79B9_7F4A_7C15
         } else {
             folded
+        }
+    }
+
+    pub(in crate::app) fn ensure_motion_values(&mut self) {
+        if self.motion_initialized {
+            return;
+        }
+        self.motion_initialized = true;
+        let initial_tab = crate::dock::tab_to_index(self.navigation.active_tab()) as f32;
+        self.motion.insert(
+            MOTION_DOCK_PILL,
+            fsociety_fx::MotionValue::unit_spring(initial_tab, fsociety_fx::tokens::SPRING_SELECT),
+        );
+        self.motion.insert(
+            MOTION_BAG_BADGE,
+            fsociety_fx::MotionValue::unit_spring(1.0, fsociety_fx::tokens::SPRING_SELECT),
+        );
+        self.motion.insert(
+            MOTION_PRESS_SCALE,
+            fsociety_fx::MotionValue::unit_spring(1.0, fsociety_fx::tokens::SPRING_PRESS),
+        );
+        self.motion.insert(
+            MOTION_SCROLL_TOP,
+            fsociety_fx::MotionValue::spring(0.0, fsociety_fx::tokens::SPRING_SETTLE),
+        );
+    }
+
+    pub(in crate::app) fn request_motion_frame(&mut self, cx: &mut Cx) {
+        if self.next_frame.0 == 0 {
+            self.next_frame = cx.new_next_frame();
+        }
+    }
+
+    pub(in crate::app) fn pop_bag_badge(&mut self, cx: &mut Cx) {
+        self.ensure_motion_values();
+        self.motion.insert(
+            MOTION_BAG_BADGE,
+            fsociety_fx::MotionValue::unit_spring(1.24, fsociety_fx::tokens::SPRING_SELECT),
+        );
+        if self.motion.retarget(MOTION_BAG_BADGE, 1.0) {
+            self.request_motion_frame(cx);
+        } else {
+            self.apply_bag_badge_scale(cx, 1.0);
+        }
+    }
+
+    pub(in crate::app) fn start_scroll_to_top(&mut self, cx: &mut Cx, x: f64, y: f64) {
+        self.ensure_motion_values();
+        self.scroll_top_x = Some(x);
+        self.motion.set_immediate(MOTION_SCROLL_TOP, y as f32);
+        if self.motion.retarget(MOTION_SCROLL_TOP, 0.0) {
+            self.request_motion_frame(cx);
+        } else {
+            self.scroll_top_x = None;
+            self.ui
+                .widget(cx, ids!(catalogue_content))
+                .set_scroll_pos(cx, dvec2(x, 0.0));
+        }
+    }
+
+    pub(in crate::app) fn cancel_scroll_to_top(&mut self) {
+        self.scroll_top_x = None;
+    }
+
+    fn apply_bag_badge_scale(&self, cx: &mut Cx, scale: f32) {
+        let wrap = self.ui.view(cx, ids!(bag_button_wrap));
+        let info = wrap.borrow().and_then(|inner| {
+            let dl = inner.draw_list_id()?;
+            let rect = inner.area().rect(cx);
+            Some((dl, rect))
+        });
+        if let Some((dl, rect)) = info {
+            let mat = crate::dock::scale_about_center(rect, scale, scale);
+            crate::dock::set_draw_list_transform(cx, dl, &mat);
+        }
+    }
+
+    fn apply_press_scale(&self, cx: &mut Cx, target: &PressTarget, scale: f32) {
+        let mat = crate::dock::scale_about_center(target.rect, scale, scale);
+        crate::dock::set_draw_list_transform(cx, target.draw_list_id, &mat);
+    }
+
+    fn find_pressable_target(&self, cx: &mut Cx, abs: Vec2d) -> Option<(DrawListId, Rect, f32)> {
+        // Check floating chrome buttons first (0.96 scale on SPRING_PRESS).
+        for wrap_id in [
+            ids!(saved_button_wrap),
+            ids!(bag_button_wrap),
+            ids!(search_button_wrap),
+        ] {
+            let wrap = self.ui.view(cx, wrap_id);
+            let hit = wrap.borrow().and_then(|inner| {
+                let rect = inner.area().rect(cx);
+                if rect.size.x > 0.0 && rect.size.y > 0.0 && rect.contains(abs) {
+                    inner.draw_list_id().map(|dl| (dl, rect, 0.96))
+                } else {
+                    None
+                }
+            });
+            if hit.is_some() {
+                return hit;
+            }
+        }
+        // Check visible product/kicks cards (0.985 scale on SPRING_PRESS).
+        let check_card = |cx: &mut Cx, view_id: &[LiveId]| -> Option<(DrawListId, Rect, f32)> {
+            let view = self.ui.view(cx, view_id);
+            if let Some(inner) = view.borrow() {
+                if !inner.visible {
+                    return None;
+                }
+                let rect = inner.area().rect(cx);
+                if rect.size.x > 0.0 && rect.size.y > 0.0 && rect.contains(abs) {
+                    return inner.draw_list_id().map(|dl| (dl, rect, 0.985));
+                }
+            }
+            None
+        };
+        match self.route.as_ref() {
+            Some(routes::Route::Shop) => {
+                for card in screens::catalogue::catalogue_card_paths() {
+                    if let Some(hit) = check_card(cx, &card.card) {
+                        return Some(hit);
+                    }
+                }
+            }
+            Some(routes::Route::Home) => {
+                for card in screens::catalogue::home_dress_card_paths() {
+                    if let Some(hit) = check_card(cx, &card.card) {
+                        return Some(hit);
+                    }
+                }
+            }
+            Some(routes::Route::Shoes) => {
+                for card in screens::shoes::shoes_drop_card_paths() {
+                    if let Some(hit) = check_card(cx, &card.card) {
+                        return Some(hit);
+                    }
+                }
+                for card in screens::shoes::shoes_card_paths() {
+                    if let Some(hit) = check_card(cx, &card.card) {
+                        return Some(hit);
+                    }
+                }
+            }
+            Some(routes::Route::Product(_)) => {
+                for card in screens::catalogue::related_product_card_paths() {
+                    if let Some(hit) = check_card(cx, &card.card) {
+                        return Some(hit);
+                    }
+                }
+            }
+            _ => {}
+        }
+        None
+    }
+
+    fn handle_dock_and_press_event(&mut self, cx: &mut Cx, event: &Event) {
+        let now = Cx::monotonic_now();
+        let begin_pointer = |this: &mut Self, cx: &mut Cx, uid: u64, abs: Vec2d| {
+            this.ensure_motion_values();
+            if this.scroll_top_x.is_some() {
+                let content_rect = this.ui.widget(cx, ids!(catalogue_content)).area().rect(cx);
+                if content_rect.contains(abs) {
+                    this.cancel_scroll_to_top();
+                }
+            }
+            let bar_rect = this
+                .ui
+                .widget(cx, ids!(floating_navbar_bar))
+                .area()
+                .rect(cx);
+            if bar_rect.size.x > 10.0 && bar_rect.size.y > 10.0 && bar_rect.contains(abs) {
+                let pos = crate::dock::pos_from_x(abs.x, bar_rect);
+                let rounded = crate::dock::tab_index_from_pos(pos);
+                this.dock_drag = Some(DockDragState {
+                    uid,
+                    start_x: abs.x,
+                    bar_rect,
+                    dragging: false,
+                    last_rounded: rounded,
+                    samples: vec![(abs.x, now)],
+                });
+                return;
+            }
+            if let Some((draw_list_id, rect, scale_down)) = this.find_pressable_target(cx, abs) {
+                if let Some(prev) = this.press_target.take() {
+                    this.apply_press_scale(cx, &prev, 1.0);
+                }
+                this.press_target = Some(PressTarget {
+                    uid,
+                    start: abs,
+                    draw_list_id,
+                    rect,
+                    canceled: false,
+                });
+                if this.motion.retarget(MOTION_PRESS_SCALE, scale_down) {
+                    this.request_motion_frame(cx);
+                } else if let Some(target) = this.press_target.as_ref() {
+                    this.apply_press_scale(cx, target, scale_down);
+                }
+            }
+        };
+
+        let move_pointer = |this: &mut Self, cx: &mut Cx, uid: u64, abs: Vec2d| {
+            if let Some(drag) = this.dock_drag.as_mut().filter(|d| d.uid == uid) {
+                drag.samples.push((abs.x, now));
+                while drag.samples.len() > 24
+                    || (drag.samples.len() > 1 && now - drag.samples[0].1 > 0.15)
+                {
+                    drag.samples.remove(0);
+                }
+                if !drag.dragging && (abs.x - drag.start_x).abs() >= crate::dock::DOCK_TOUCH_SLOP_PX
+                {
+                    drag.dragging = true;
+                }
+                if drag.dragging {
+                    let pos = crate::dock::pos_from_x(abs.x, drag.bar_rect);
+                    let rounded = crate::dock::tab_index_from_pos(pos);
+                    if rounded != drag.last_rounded {
+                        drag.last_rounded = rounded;
+                        cx.haptic_feedback(makepad_widgets::makepad_platform::HapticFeedback::Tick);
+                    }
+                    this.motion.set_immediate(MOTION_DOCK_PILL, pos);
+                    let dock_widget = this.ui.widget(cx, ids!(floating_navbar_bar));
+                    crate::dock::sync_dock_state(cx, &dock_widget, pos, rounded as f32, 0, 1.0);
+                }
+            }
+            let cancel_press = this
+                .press_target
+                .as_ref()
+                .filter(|p| p.uid == uid && !p.canceled)
+                .is_some_and(|p| {
+                    let d = abs - p.start;
+                    d.x * d.x + d.y * d.y >= 64.0
+                });
+            if cancel_press {
+                if let Some(target) = this.press_target.as_mut() {
+                    target.canceled = true;
+                }
+                if this.motion.retarget(MOTION_PRESS_SCALE, 1.0) {
+                    this.request_motion_frame(cx);
+                } else if let Some(target) = this.press_target.take() {
+                    this.apply_press_scale(cx, &target, 1.0);
+                }
+            }
+        };
+
+        let end_pointer = |this: &mut Self, cx: &mut Cx, uid: u64, abs: Vec2d, canceled: bool| {
+            if let Some(drag) = this.dock_drag.take() {
+                if drag.uid == uid {
+                    if !canceled {
+                        let pos = crate::dock::pos_from_x(abs.x, drag.bar_rect);
+                        let target_idx = if drag.dragging {
+                            drag.last_rounded
+                        } else {
+                            crate::dock::tab_index_from_pos(pos)
+                        };
+                        let tab = crate::dock::index_to_tab(target_idx);
+                        cx.haptic_feedback(
+                            makepad_widgets::makepad_platform::HapticFeedback::Click,
+                        );
+                        if drag.dragging {
+                            let vel = crate::dock::release_velocity_tabs_per_sec(
+                                &drag.samples,
+                                drag.bar_rect,
+                            );
+                            this.motion.release(
+                                MOTION_DOCK_PILL,
+                                target_idx as f32,
+                                vel,
+                                fsociety_fx::tokens::SPRING_SELECT,
+                            );
+                            this.request_motion_frame(cx);
+                        }
+                        this.select_tab(cx, tab);
+                    } else {
+                        let active_idx =
+                            crate::dock::tab_to_index(this.navigation.active_tab()) as f32;
+                        if this.motion.retarget(MOTION_DOCK_PILL, active_idx) {
+                            this.request_motion_frame(cx);
+                        }
+                    }
+                } else {
+                    this.dock_drag = Some(drag);
+                }
+            }
+            if this.press_target.as_ref().is_some_and(|p| p.uid == uid) {
+                if this.motion.retarget(MOTION_PRESS_SCALE, 1.0) {
+                    this.request_motion_frame(cx);
+                } else if let Some(target) = this.press_target.take() {
+                    this.apply_press_scale(cx, &target, 1.0);
+                }
+            }
+        };
+
+        match event {
+            Event::TouchUpdate(e) => {
+                for touch in &e.touches {
+                    match touch.state {
+                        TouchState::Start => begin_pointer(self, cx, touch.uid, touch.abs),
+                        TouchState::Move => move_pointer(self, cx, touch.uid, touch.abs),
+                        TouchState::Stop => end_pointer(self, cx, touch.uid, touch.abs, false),
+                        TouchState::Cancel => end_pointer(self, cx, touch.uid, touch.abs, true),
+                        TouchState::Stable => {}
+                    }
+                }
+            }
+            Event::MouseDown(e) if e.button.is_primary() => {
+                begin_pointer(self, cx, MOUSE_POINTER_ID, e.abs);
+            }
+            Event::MouseMove(e) => {
+                move_pointer(self, cx, MOUSE_POINTER_ID, e.abs);
+            }
+            Event::MouseUp(e) if e.button.is_primary() => {
+                end_pointer(self, cx, MOUSE_POINTER_ID, e.abs, false);
+            }
+            _ => {}
         }
     }
 
@@ -961,7 +1310,49 @@ impl AppMain for App {
                     .unwrap_or(1.0 / 60.0)
                     .clamp(0.0, fsociety_fx::MAX_FRAME_DT);
                 self.motion_last_time = Some(next.time);
-                if self.motion.tick(dt) {
+                let still_moving = self.motion.tick(dt);
+                let active_tab_idx = crate::dock::tab_to_index(self.navigation.active_tab()) as f32;
+                if let Some(anim_pos) = self.motion.value(MOTION_DOCK_PILL) {
+                    let target_pos = self
+                        .motion
+                        .get(MOTION_DOCK_PILL)
+                        .map(|m| m.target())
+                        .unwrap_or(active_tab_idx);
+                    let dock_widget = self.ui.widget(cx, ids!(floating_navbar_bar));
+                    crate::dock::sync_dock_state(cx, &dock_widget, anim_pos, target_pos, 0, 1.0);
+                }
+                if let Some(badge_scale) = self.motion.value(MOTION_BAG_BADGE) {
+                    self.apply_bag_badge_scale(cx, badge_scale);
+                }
+                if let Some(press_scale) = self.motion.value(MOTION_PRESS_SCALE) {
+                    if let Some(target) = self.press_target.as_ref() {
+                        self.apply_press_scale(cx, target, press_scale);
+                    }
+                    let settled = self
+                        .motion
+                        .get(MOTION_PRESS_SCALE)
+                        .is_some_and(|m| m.is_settled() && (m.value() - 1.0).abs() < 0.002);
+                    if settled {
+                        if let Some(target) = self.press_target.take() {
+                            self.apply_press_scale(cx, &target, 1.0);
+                        }
+                    }
+                }
+                if let Some(scroll_x) = self.scroll_top_x {
+                    if let Some(scroll_y) = self.motion.value(MOTION_SCROLL_TOP) {
+                        self.ui
+                            .widget(cx, ids!(catalogue_content))
+                            .set_scroll_pos(cx, dvec2(scroll_x, scroll_y as f64));
+                    }
+                    if self
+                        .motion
+                        .get(MOTION_SCROLL_TOP)
+                        .is_some_and(fsociety_fx::MotionValue::is_settled)
+                    {
+                        self.scroll_top_x = None;
+                    }
+                }
+                if still_moving {
                     animation_active = true;
                 } else {
                     self.motion_last_time = None;
@@ -1018,6 +1409,7 @@ impl AppMain for App {
         }
         self.match_event(cx, event);
         self.ui.handle_event(cx, event, &mut Scope::empty());
+        self.handle_dock_and_press_event(cx, event);
         // Track passive card/gallery/wordmark taps strictly after the UI tree
         // handles pointer events without calling event.hits on passive Views,
         // so Makepad's ScrollBar stays in ScrollDirection::Free on every swipe.

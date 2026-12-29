@@ -6,15 +6,6 @@ use crate::routes;
 use chrono::Timelike;
 use makepad_widgets::*;
 
-fn theme_vec4(rgb: fsociety_theme::Rgb) -> Vec4f {
-    vec4(
-        f32::from(rgb.0) / 255.0,
-        f32::from(rgb.1) / 255.0,
-        f32::from(rgb.2) / 255.0,
-        1.0,
-    )
-}
-
 impl App {
     pub(in crate::app) fn navigate_to(&mut self, cx: &mut Cx, route: routes::Route) {
         let route = self.navigation.push(route);
@@ -39,18 +30,30 @@ impl App {
     }
 
     pub(in crate::app) fn select_tab(&mut self, cx: &mut Cx, tab: routes::Tab) {
+        self.ensure_motion_values();
         let reselected = self.navigation.active_tab() == tab;
         let route = self.navigation.select_tab(tab);
+        let tab_idx = crate::dock::tab_to_index(tab) as f32;
+        if self.motion.retarget(super::MOTION_DOCK_PILL, tab_idx) {
+            self.request_motion_frame(cx);
+        }
+        let dock_widget = self.ui.widget(cx, ids!(floating_navbar_bar));
+        let anim_pos = self
+            .motion
+            .value(super::MOTION_DOCK_PILL)
+            .unwrap_or(tab_idx);
+        crate::dock::sync_dock_state(cx, &dock_widget, anim_pos, tab_idx, 0, 1.0);
         if reselected {
             self.scroll_positions
                 .insert(route.clone(), Vec2d::default());
         }
         if self.route.as_ref() != Some(&route) {
+            self.cancel_scroll_to_top();
             self.set_route(cx, route);
-        } else {
-            self.ui
-                .widget(cx, ids!(catalogue_content))
-                .set_scroll_pos(cx, Default::default());
+        } else if let Some(extent) = self.ui.view(cx, ids!(catalogue_content)).scroll_extent() {
+            if extent.pos.y > 0.5 {
+                self.start_scroll_to_top(cx, extent.pos.x, extent.pos.y);
+            }
         }
     }
 
@@ -444,33 +447,17 @@ impl App {
         self.route = Some(route.clone());
         self.render_account_milestones(cx);
         let active_tab = self.navigation.active_tab();
-        let active_color = theme_vec4(fsociety_theme::GLASS_EDGE_LIGHT);
-        let kicks_active_color = theme_vec4(fsociety_theme::KICKS_VOLT);
-        let inactive_color = theme_vec4(fsociety_theme::GLASS_TAB_INACTIVE);
-        for (button_id, tab) in [
-            (ids!(home_button), routes::Tab::Home),
-            (ids!(shop_button), routes::Tab::Shop),
-            (ids!(shoes_button), routes::Tab::Shoes),
-            (ids!(reality_button), routes::Tab::Reality),
-            (ids!(account_button), routes::Tab::Account),
-        ] {
-            let active = active_tab == tab;
-            let button = self.ui.button(cx, button_id);
-            if let Some(mut inner) = button.borrow_mut() {
-                let target_color = if active && tab == routes::Tab::Shoes {
-                    kicks_active_color
-                } else if active {
-                    active_color
-                } else {
-                    inactive_color
-                };
-                if inner.draw_icon.color != target_color {
-                    inner.draw_icon.color = target_color;
-                    inner.redraw(cx);
-                }
-            }
-            button.set_open(cx, active);
+        let tab_idx = crate::dock::tab_to_index(active_tab) as f32;
+        self.ensure_motion_values();
+        if self.motion.retarget(super::MOTION_DOCK_PILL, tab_idx) {
+            self.request_motion_frame(cx);
         }
+        let dock_widget = self.ui.widget(cx, ids!(floating_navbar_bar));
+        let anim_pos = self
+            .motion
+            .value(super::MOTION_DOCK_PILL)
+            .unwrap_or(tab_idx);
+        crate::dock::sync_dock_state(cx, &dock_widget, anim_pos, tab_idx, 0, 1.0);
         let fireflies_enabled = self.persistent_state.settings.ambient_fireflies
             && !self.persistent_state.settings.reduced_motion
             && matches!(&route, routes::Route::Home | routes::Route::Shop);
