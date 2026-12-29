@@ -22,6 +22,17 @@ pub(in crate::app) const MOTION_PRODUCT_FLIGHT: fsociety_fx::MotionId = fsociety
 pub(in crate::app) const MOTION_SEARCH_PROGRESS: fsociety_fx::MotionId = fsociety_fx::MotionId(7);
 pub(in crate::app) const MOTION_SHEET_PROGRESS: fsociety_fx::MotionId = fsociety_fx::MotionId(8);
 pub(in crate::app) const MOTION_BUY_BAR_PROGRESS: fsociety_fx::MotionId = fsociety_fx::MotionId(9);
+pub(in crate::app) const MOTION_GALLERY_OFFSET: fsociety_fx::MotionId = fsociety_fx::MotionId(10);
+
+#[derive(Clone, Debug)]
+struct GalleryDragState {
+    uid: u64,
+    start_x: f64,
+    start_y: f64,
+    width: f32,
+    locked_x: bool,
+    samples: Vec<(f64, f64)>,
+}
 
 #[derive(Clone, Debug)]
 enum PageFadePhase {
@@ -148,6 +159,16 @@ pub struct App {
     sheet_open: bool,
     #[rust]
     sheet_drag: Option<SheetDragState>,
+    #[rust]
+    persist_worker: Option<crate::persist::PersistWorker>,
+    #[rust]
+    gallery_drag: Option<GalleryDragState>,
+    #[rust]
+    active_image_fades: Vec<(Vec<LiveId>, f64)>,
+    #[rust]
+    text_diff_cache: HashMap<Vec<LiveId>, String>,
+    #[rust]
+    last_removed_bag: Option<(usize, fsociety_store::CartItem)>,
     #[rust]
     hero_title_target: String,
     #[rust]
@@ -309,6 +330,72 @@ impl App {
         self.motion.insert(
             MOTION_BUY_BAR_PROGRESS,
             fsociety_fx::MotionValue::unit_spring(0.0, fsociety_fx::tokens::SPRING_SHEET),
+        );
+        self.motion.insert(
+            MOTION_GALLERY_OFFSET,
+            fsociety_fx::MotionValue::spring(0.0, fsociety_fx::tokens::SPRING_SETTLE),
+        );
+    }
+
+    pub(in crate::app) fn set_label_if_changed(&mut self, cx: &mut Cx, id: &[LiveId], text: &str) {
+        if self
+            .text_diff_cache
+            .get(id)
+            .is_some_and(|cached| cached == text)
+        {
+            return;
+        }
+        self.text_diff_cache.insert(id.to_vec(), text.to_owned());
+        self.ui.label(cx, id).set_text(cx, text);
+    }
+
+    fn apply_gallery_offset(&self, cx: &mut Cx, offset_x: f32) {
+        if let Some(dl) = self.view_draw_list_id(cx, ids!(product_image_frame)) {
+            let mat = crate::transitions::translate_matrix(offset_x, 0.0);
+            crate::dock::set_draw_list_transform(cx, dl, &mat);
+        }
+    }
+
+    fn set_image_opacity(&self, cx: &mut Cx, image_id: &[LiveId], opacity: f32) {
+        let image = self.ui.image(cx, image_id);
+        let updated = image
+            .borrow_mut()
+            .map(|mut inner| {
+                inner.draw_bg.opacity = opacity.clamp(0.0, 1.0);
+                true
+            })
+            .unwrap_or(false);
+        if updated {
+            image.redraw(cx);
+        }
+    }
+
+    fn begin_image_fade(&mut self, cx: &mut Cx, image_id: Vec<LiveId>) {
+        if self.persistent_state.settings.reduced_motion {
+            self.set_image_opacity(cx, &image_id, 1.0);
+            return;
+        }
+        let now = Cx::monotonic_now();
+        self.set_image_opacity(cx, &image_id, 0.0);
+        self.active_image_fades.retain(|(id, _)| id != &image_id);
+        self.active_image_fades.push((image_id, now));
+        self.request_motion_frame(cx);
+    }
+
+    pub(in crate::app) fn sync_shop_portal(&self, cx: &mut Cx) {
+        let saved_ids: Vec<String> = self
+            .persistent_state
+            .wishlist
+            .items
+            .iter()
+            .map(|w| w.id.clone())
+            .collect();
+        let portal = self.ui.widget(cx, ids!(shop_grid_portal));
+        crate::shop_portal::set_shop_portal_data(
+            cx,
+            &portal,
+            self.catalogue_items.clone(),
+            saved_ids,
         );
     }
 
@@ -750,6 +837,24 @@ impl App {
                     this.cancel_scroll_to_top();
                 }
             }
+            if matches!(&this.route, Some(routes::Route::Product(_))) {
+                let frame_rect = this
+                    .ui
+                    .widget(cx, ids!(product_image_frame))
+                    .area()
+                    .rect(cx);
+                let img_count = this.current_product.as_ref().map_or(0, |p| p.images.len());
+                if img_count >= 1 && frame_rect.size.x > 10.0 && frame_rect.contains(abs) {
+                    this.gallery_drag = Some(GalleryDragState {
+                        uid,
+                        start_x: abs.x,
+                        start_y: abs.y,
+                        width: frame_rect.size.x.max(1.0) as f32,
+                        locked_x: false,
+                        samples: vec![(abs.x, now)],
+                    });
+                }
+            }
             let bar_rect = this
                 .ui
                 .widget(cx, ids!(floating_navbar_bar))
@@ -800,6 +905,34 @@ impl App {
                 this.motion.set_immediate(MOTION_SHEET_PROGRESS, progress);
                 this.apply_sheet_visual(cx, progress);
                 return;
+            }
+            if let Some(drag) = this.gallery_drag.as_mut().filter(|d| d.uid == uid) {
+                drag.samples.push((abs.x, now));
+                while drag.samples.len() > 24
+                    || (drag.samples.len() > 1 && now - drag.samples[0].1 > 0.15)
+                {
+                    drag.samples.remove(0);
+                }
+                let dx = (abs.x - drag.start_x) as f32;
+                let dy = (abs.y - drag.start_y) as f32;
+                if !drag.locked_x && dx.abs() >= 10.0 && dx.abs() > dy.abs() * 1.2 {
+                    drag.locked_x = true;
+                }
+                if drag.locked_x {
+                    let count = this
+                        .current_product
+                        .as_ref()
+                        .map_or(1, |p| p.images.len().max(1));
+                    let constrained = crate::gallery::constrained_drag_offset(
+                        dx,
+                        this.product_image_index,
+                        count,
+                        drag.width,
+                    );
+                    this.motion
+                        .set_immediate(MOTION_GALLERY_OFFSET, constrained);
+                    this.apply_gallery_offset(cx, constrained);
+                }
             }
             if let Some(drag) = this.dock_drag.as_mut().filter(|d| d.uid == uid) {
                 drag.samples.push((abs.x, now));
@@ -880,6 +1013,55 @@ impl App {
                     return;
                 }
                 this.sheet_drag = Some(drag);
+            }
+            if let Some(drag) = this.gallery_drag.take() {
+                if drag.uid == uid && drag.locked_x {
+                    let count = this
+                        .current_product
+                        .as_ref()
+                        .map_or(1, |p| p.images.len().max(1));
+                    let dx = (abs.x - drag.start_x) as f32;
+                    let vel = if drag.samples.len() >= 2 {
+                        let last = drag.samples[drag.samples.len() - 1];
+                        let tail = drag
+                            .samples
+                            .iter()
+                            .find(|(_, t)| last.1 - *t <= 0.1)
+                            .copied()
+                            .unwrap_or(drag.samples[0]);
+                        let dt = (last.1 - tail.1).max(0.008);
+                        ((last.0 - tail.0) / dt) as f32
+                    } else {
+                        0.0
+                    };
+                    let next_idx = if canceled {
+                        this.product_image_index
+                    } else {
+                        crate::gallery::settle_target_page(
+                            this.product_image_index,
+                            count,
+                            dx,
+                            vel,
+                            drag.width,
+                        )
+                    };
+                    if next_idx != this.product_image_index {
+                        this.product_image_index = next_idx;
+                        cx.haptic_feedback(makepad_widgets::makepad_platform::HapticFeedback::Tick);
+                        this.load_product_gallery(cx);
+                        let stage = this.ui.widget(cx, ids!(product_stage_bg));
+                        crate::kicks_fx::trigger_product_stage_flash(cx, &stage);
+                    }
+                    this.motion.release(
+                        MOTION_GALLERY_OFFSET,
+                        0.0,
+                        vel * 0.25,
+                        fsociety_fx::tokens::SPRING_SETTLE,
+                    );
+                    this.request_motion_frame(cx);
+                } else if drag.uid != uid {
+                    this.gallery_drag = Some(drag);
+                }
             }
             if let Some(drag) = this.dock_drag.take() {
                 if drag.uid == uid {
@@ -1056,7 +1238,9 @@ impl App {
 
     fn persist_state(&self) {
         if let Some(path) = self.persistent_state_path.as_ref() {
-            if let Err(error) = fsociety_store::save_json(path, &self.persistent_state) {
+            if let Some(worker) = self.persist_worker.as_ref() {
+                worker.schedule(path.clone(), self.persistent_state.clone());
+            } else if let Err(error) = fsociety_store::save_json(path, &self.persistent_state) {
                 eprintln!("Could not save local storefront state: {error}");
             }
         }
@@ -1126,8 +1310,13 @@ impl App {
                             .is_ok()
                         {
                             self.image_targets.remove(&image_id);
-                            self.loaded_image_urls.insert(image_id, result.url.clone());
+                            self.loaded_image_urls
+                                .insert(image_id.clone(), result.url.clone());
+                            self.begin_image_fade(cx, image_id);
                         }
+                    }
+                    if matches!(&self.route, Some(routes::Route::Shop)) {
+                        self.ui.widget(cx, ids!(shop_grid_portal)).redraw(cx);
                     }
                 }
                 Err(_) => {
@@ -1286,11 +1475,6 @@ impl App {
                         if hide_sold_out && product.stock == 0 {
                             continue;
                         }
-                        if self.catalogue_items.len()
-                            >= crate::app::screens::catalogue::CATALOGUE_CAPACITY
-                        {
-                            break;
-                        }
                         if self
                             .catalogue_items
                             .iter()
@@ -1305,15 +1489,12 @@ impl App {
                     let total = self.catalogue_total as usize;
                     let fetched_up_to = response.page.max(1) as usize
                         * crate::app::screens::catalogue::CATALOGUE_PAGE_SIZE as usize;
-                    if added == 0
-                        && self.catalogue_items.len()
-                            < crate::app::screens::catalogue::CATALOGUE_CAPACITY
-                        && fetched_up_to < total
-                    {
+                    if added == 0 && fetched_up_to < total {
                         self.request_catalogue_page(cx, self.catalogue_page.saturating_add(1));
                         continue;
                     }
                     self.render_catalogue_products(cx);
+                    self.sync_shop_portal(cx);
                     let loaded = self.catalogue_items.len();
                     let active_search = self.active_search_query();
                     let status = if loaded == 0 {
@@ -1335,19 +1516,12 @@ impl App {
                         } else {
                             format!("Showing all {loaded} pieces from the live catalogue.")
                         }
-                    } else if loaded >= crate::app::screens::catalogue::CATALOGUE_CAPACITY {
-                        format!(
-                            "Showing {loaded} of {total} pieces. The catalogue limit has been reached."
-                        )
                     } else {
                         format!("Showing {loaded} of {total} pieces · scroll to keep exploring")
                     };
-                    self.ui
-                        .label(cx, ids!(product_status))
-                        .set_text(cx, &status);
-                    let caught_up = loaded >= total
-                        || fetched_up_to >= total
-                        || loaded >= crate::app::screens::catalogue::CATALOGUE_CAPACITY;
+                    self.set_label_if_changed(cx, ids!(product_status), &status);
+                    self.set_label_if_changed(cx, ids!(shop_portal_status), &status);
+                    let caught_up = loaded >= total || fetched_up_to >= total;
                     self.ui.label(cx, ids!(catalogue_page_label)).set_text(
                         cx,
                         if caught_up {
@@ -1718,6 +1892,37 @@ impl AppMain for App {
             );
             let mut animation_active = false;
 
+            if !self.active_image_fades.is_empty() {
+                let now = Cx::monotonic_now();
+                let dur = fsociety_fx::tokens::IMAGE_CROSSFADE.duration_ms as f64 / 1000.0;
+                let reduced = self.persistent_state.settings.reduced_motion;
+                let mut completed = Vec::new();
+                let updates: Vec<(Vec<LiveId>, f32)> = self
+                    .active_image_fades
+                    .iter()
+                    .map(|(id, started)| {
+                        let p = if reduced || dur <= 0.0 {
+                            1.0
+                        } else {
+                            ((now - *started) / dur).clamp(0.0, 1.0) as f32
+                        };
+                        let eased = fsociety_fx::fast_out_slow_in(p);
+                        if p >= 1.0 {
+                            completed.push(id.clone());
+                        }
+                        (id.clone(), eased)
+                    })
+                    .collect();
+                for (id, alpha) in updates {
+                    self.set_image_opacity(cx, &id, alpha);
+                }
+                self.active_image_fades
+                    .retain(|(id, _)| !completed.contains(id));
+                if !self.active_image_fades.is_empty() {
+                    animation_active = true;
+                }
+            }
+
             self.motion
                 .set_reduced_motion(self.persistent_state.settings.reduced_motion);
             if !self.motion.is_idle() {
@@ -1728,6 +1933,16 @@ impl AppMain for App {
                     .clamp(0.0, fsociety_fx::MAX_FRAME_DT);
                 self.motion_last_time = Some(next.time);
                 let still_moving = self.motion.tick(dt);
+                if let Some(go) = self.motion.value(MOTION_GALLERY_OFFSET) {
+                    if self.gallery_drag.is_some()
+                        || self
+                            .motion
+                            .get(MOTION_GALLERY_OFFSET)
+                            .is_some_and(|m| !m.is_settled() || m.value().abs() > 0.01)
+                    {
+                        self.apply_gallery_offset(cx, go);
+                    }
+                }
                 let active_tab_idx = crate::dock::tab_to_index(self.navigation.active_tab()) as f32;
                 if let Some(anim_pos) = self.motion.value(MOTION_DOCK_PILL) {
                     let target_pos = self

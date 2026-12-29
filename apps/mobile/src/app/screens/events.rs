@@ -10,11 +10,14 @@ impl MatchEvent for App {
     fn handle_startup(&mut self, cx: &mut Cx) {
         self.launch_seed = Self::new_launch_seed();
         self.data = Some(data::DataWorker::new());
+        self.persist_worker = Some(crate::persist::PersistWorker::new());
         let cache_dir = cx
             .get_data_dir()
             .map(PathBuf::from)
             .unwrap_or_else(|| std::env::temp_dir().join("fsociety-mobile-cache"));
         let (image_loader, image_events) = images::ImageLoader::new(cache_dir.join("images"));
+        let shop_portal = self.ui.widget(cx, ids!(shop_grid_portal));
+        crate::shop_portal::set_shop_portal_loader(&shop_portal, image_loader.clone());
         self.image_loader = Some(image_loader);
         self.image_events = Some(image_events);
         self.persistent_state_path = Some(cache_dir.join("storefront-state.json"));
@@ -45,6 +48,58 @@ impl MatchEvent for App {
     }
 
     fn handle_actions(&mut self, cx: &mut Cx, actions: &Actions) {
+        let portal_widget = self.ui.widget(cx, ids!(shop_grid_portal));
+        match crate::shop_portal::handle_shop_portal_actions(cx, &portal_widget, actions) {
+            crate::shop_portal::ShopPortalAction::OpenProduct(slug) => {
+                self.navigate_to(cx, routes::Route::Product(slug));
+            }
+            crate::shop_portal::ShopPortalAction::ToggleWishlist(product_id) => {
+                if let Some(product) = self
+                    .catalogue_items
+                    .iter()
+                    .find(|p| p.id == product_id)
+                    .cloned()
+                {
+                    self.toggle_product_wishlist(cx, &product);
+                    self.sync_shop_portal(cx);
+                }
+            }
+            crate::shop_portal::ShopPortalAction::None => {}
+        }
+        for (button_id, pref) in [
+            (
+                ids!(portal_sort_newest),
+                fsociety_store::SortPreference::Newest,
+            ),
+            (
+                ids!(portal_sort_low),
+                fsociety_store::SortPreference::PriceAsc,
+            ),
+            (
+                ids!(portal_sort_high),
+                fsociety_store::SortPreference::PriceDesc,
+            ),
+        ] {
+            if self.ui.button(cx, button_id).clicked(actions)
+                && self.persistent_state.settings.default_sort != pref
+            {
+                self.persistent_state.settings.default_sort = pref;
+                self.persist_state();
+                self.render_shop_sort_controls(cx);
+                self.request_catalogue_page(cx, 1);
+            }
+        }
+        if self.ui.button(cx, ids!(portal_stock_chip)).clicked(actions) {
+            let next = !self.persistent_state.settings.hide_out_of_stock;
+            self.persistent_state.settings.hide_out_of_stock = next;
+            self.persist_state();
+            self.render_shop_sort_controls(cx);
+            self.request_catalogue_page(cx, 1);
+        }
+        if self.ui.button(cx, ids!(bag_undo_button)).clicked(actions) {
+            self.undo_remove_bag_item(cx);
+        }
+
         if self
             .ui
             .button(cx, ids!(catalogue_retry_button))

@@ -49,6 +49,7 @@ def main() -> int:
             "FloatingDock",
             "ScrimQuad",
             "SheetSurface",
+            "ShopGridPortal",
         )
         if re.search(rf"\b{w}\s*\{{", ui_source)
     ]

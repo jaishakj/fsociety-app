@@ -15,6 +15,7 @@ script_mod! {
     use mod.widgets.FloatingDock
     use mod.widgets.ScrimQuad
     use mod.widgets.SheetSurface
+    use mod.widgets.ShopGridPortal
 
     let theme_void = #(ScriptValue::from_color(fsociety_theme::VOID.to_rgba_u32()))
     let theme_panel = #(ScriptValue::from_color(fsociety_theme::PANEL.to_rgba_u32()))
@@ -1026,6 +1027,11 @@ script_mod! {
                             show_scroll_x: false
                             show_scroll_y: true
                             scroll_bar_y.drag_scrolling: true
+                            scroll_bar_y.bounce_at_start: true
+                            scroll_bar_y.bounce_at_end: true
+                            scroll_bar_y.fling_decel: 0.997
+                            scroll_bar_y.flick_scroll_minimum: 0.2
+                            scroll_bar_y.flick_scroll_maximum: 240.0
                         }
                         clip_x: true
                         clip_y: true
@@ -2239,6 +2245,29 @@ script_mod! {
                                 draw_text.text_style.font_size: 14
                             }
                             bag_empty_state := BodyLabel{text: "Your bag is empty. Add a piece from the collection to get started." draw_text.color: theme_steel draw_text.text_style.font_size: 14}
+                            bag_undo_bar := GlassCardView{
+                                visible: false
+                                width: Fill
+                                height: 52
+                                flow: Right
+                                spacing: 10
+                                align: Align{y: 0.5}
+                                padding: Inset{left: 14 right: 8}
+                                draw_bg.color: theme_panel_raised
+                                draw_bg.border_radius: 14.0
+                                bag_undo_label := BodyLabel{
+                                    text: "Removed item"
+                                    width: Fill
+                                    draw_text.color: theme_paper
+                                    draw_text.text_style.font_size: 12.5
+                                }
+                                bag_undo_button := PrimaryButton{
+                                    text: "UNDO"
+                                    width: 78
+                                    height: 36
+                                    draw_bg.border_radius: 18.0
+                                }
+                            }
                             bag_items_list := View{
                                 width: Fill
                                 height: Fit
@@ -3277,6 +3306,34 @@ script_mod! {
                         }
                     }
 
+                    shop_portal_screen := View{
+                        visible: false
+                        width: Fill
+                        height: Fill
+                        flow: Down
+                        spacing: 8
+                        padding: Inset{left: 16 right: 16 top: 76 bottom: 102}
+                        shop_portal_status := MonoLabel{
+                            text: "SHOP // LIVE CATALOGUE"
+                            draw_text.color: theme_signal
+                            draw_text.text_style.font_size: 11
+                        }
+                        View{
+                            width: Fill
+                            height: 44
+                            flow: Right
+                            spacing: 6
+                            portal_sort_newest := SettingChip{text: "NEWEST" width: Fill height: 42}
+                            portal_sort_low := SettingChip{text: "LOW → HIGH" width: Fill height: 42}
+                            portal_sort_high := SettingChip{text: "HIGH → LOW" width: Fill height: 42}
+                            portal_stock_chip := SettingChip{text: "IN STOCK" width: Fit height: 42 padding: Inset{left: 10 right: 10}}
+                        }
+                        shop_grid_portal := ShopGridPortal{
+                            width: Fill
+                            height: Fill
+                        }
+                    }
+
                     page_transition_veil := ScrimQuad{
                         visible: false
                         width: Fill
@@ -3706,5 +3763,6 @@ pub(crate) fn register_script_mod(vm: &mut ScriptVm) -> ScriptValue {
     crate::kicks_3d::script_mod(vm);
     crate::dock::script_mod(vm);
     crate::transitions::script_mod(vm);
+    crate::shop_portal::script_mod(vm);
     script_mod(vm)
 }

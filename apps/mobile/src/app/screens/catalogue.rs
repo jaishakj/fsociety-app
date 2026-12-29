@@ -6,11 +6,10 @@ use makepad_widgets::*;
 use makepad_widgets::{LabelWidgetRefExt, ViewWidgetRefExt};
 use std::sync::OnceLock;
 
-pub(in crate::app) const CATALOGUE_PAGE_SIZE: u32 = 8;
+pub(in crate::app) const CATALOGUE_PAGE_SIZE: u32 = 16;
 pub(in crate::app) const CATALOGUE_CAPACITY: usize = 64;
 pub(in crate::app) const HOME_CATEGORY_STRIP_SLOTS: usize = 10;
 const HOME_POOL_PAGE_SIZE: u32 = 20;
-const PREFETCH_DISTANCE: f64 = 960.0;
 
 pub(in crate::app) fn choose_home_category_index(
     categories: &[fsociety_api::Category],
@@ -363,17 +362,32 @@ impl App {
                 fsociety_store::SortPreference::Newest,
             ),
             (
+                ids!(portal_sort_newest),
+                fsociety_store::SortPreference::Newest,
+            ),
+            (
                 ids!(shop_sort_price_asc),
+                fsociety_store::SortPreference::PriceAsc,
+            ),
+            (
+                ids!(portal_sort_low),
                 fsociety_store::SortPreference::PriceAsc,
             ),
             (
                 ids!(shop_sort_price_desc),
                 fsociety_store::SortPreference::PriceDesc,
             ),
+            (
+                ids!(portal_sort_high),
+                fsociety_store::SortPreference::PriceDesc,
+            ),
         ] {
             self.ui.button(cx, button_id).set_open(cx, sort == pref);
         }
         let hide_sold_out = self.persistent_state.settings.hide_out_of_stock;
+        self.ui
+            .button(cx, ids!(portal_stock_chip))
+            .set_open(cx, hide_sold_out);
         self.ui
             .button(cx, ids!(shop_stock_chip))
             .set_open(cx, hide_sold_out);
@@ -810,7 +824,6 @@ impl App {
             }
         }
         if self.catalogue_loading_page.is_some()
-            || self.catalogue_items.len() >= CATALOGUE_CAPACITY
             || (page > 1 && self.catalogue_items.len() >= self.catalogue_total as usize)
         {
             return;
@@ -901,16 +914,14 @@ impl App {
             || self.catalogue_retry_page.is_some()
             || self.catalogue_page == 0
             || self.catalogue_items.is_empty()
-            || self.catalogue_items.len() >= CATALOGUE_CAPACITY
             || fetched_up_to >= self.catalogue_total
         {
             return;
         }
-        let Some(extent) = self.ui.view(cx, ids!(catalogue_content)).scroll_extent() else {
-            return;
-        };
-        let remaining = (extent.total.y - extent.visible.y - extent.pos.y).max(0.0);
-        if extent.total.y <= extent.visible.y + 1.0 || remaining <= PREFETCH_DISTANCE {
+        let portal = self.ui.widget(cx, ids!(shop_grid_portal));
+        let first_row = crate::shop_portal::shop_portal_first_row(cx, &portal);
+        let total_rows = self.catalogue_items.len().div_ceil(2);
+        if total_rows.saturating_sub(first_row) <= 5 {
             self.request_catalogue_page(cx, self.catalogue_page.saturating_add(1));
         }
     }

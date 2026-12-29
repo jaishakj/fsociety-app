@@ -4,15 +4,12 @@
 
 use makepad_widgets::makepad_platform::thread::SignalToUI;
 use std::{
-    collections::{HashMap, HashSet},
+    collections::{HashMap, HashSet, VecDeque},
     fs,
     io::{Read, Write},
     net::{IpAddr, Ipv4Addr},
     path::{Path, PathBuf},
-    sync::{
-        atomic::{AtomicUsize, Ordering},
-        mpsc, Arc, Mutex,
-    },
+    sync::{mpsc, Arc, Condvar, Mutex},
     thread,
     time::Duration,
 };
@@ -29,8 +26,36 @@ pub struct ImageResult {
     pub bytes: Result<Arc<[u8]>, String>,
 }
 
-struct Request {
-    url: String,
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ImagePriority {
+    Visible,
+    Prefetch,
+}
+
+#[derive(Default)]
+struct PriorityQueue {
+    visible: VecDeque<String>,
+    prefetch: VecDeque<String>,
+    closed: bool,
+}
+
+impl PriorityQueue {
+    fn push(&mut self, url: String, priority: ImagePriority) {
+        match priority {
+            ImagePriority::Visible => self.visible.push_back(url),
+            ImagePriority::Prefetch => self.prefetch.push_back(url),
+        }
+    }
+
+    fn pop(&mut self) -> Option<String> {
+        self.visible
+            .pop_front()
+            .or_else(|| self.prefetch.pop_front())
+    }
+
+    fn clear_prefetch(&mut self) -> Vec<String> {
+        self.prefetch.drain(..).collect()
+    }
 }
 
 struct MemoryEntry {
@@ -108,44 +133,60 @@ struct SharedState {
 
 #[derive(Clone)]
 pub struct ImageLoader {
-    requests: Vec<mpsc::Sender<Request>>,
-    next_worker: Arc<AtomicUsize>,
+    queue: Arc<(Mutex<PriorityQueue>, Condvar)>,
     state: Arc<Mutex<SharedState>>,
     results: mpsc::Sender<ImageResult>,
     cache_dir: PathBuf,
 }
 
 impl ImageLoader {
-    /// Create two background fetch workers. `cache_dir` must point into the
-    /// app's private cache directory.
+    /// Create four background fetch workers draining visible URLs before prefetch URLs.
+    /// `cache_dir` must point into the app's private cache directory.
     pub fn new(cache_dir: PathBuf) -> (Self, mpsc::Receiver<ImageResult>) {
         let (result_tx, result_rx) = mpsc::channel();
         let state = Arc::new(Mutex::new(SharedState {
             memory: Some(MemoryCache::new(MEMORY_CACHE_BUDGET)),
             in_flight: HashSet::new(),
         }));
-        let mut workers = Vec::with_capacity(WORKER_COUNT);
+        let queue = Arc::new((Mutex::new(PriorityQueue::default()), Condvar::new()));
         for worker_index in 0..WORKER_COUNT {
-            let (request_tx, request_rx) = mpsc::channel();
+            let queue = Arc::clone(&queue);
             let results = result_tx.clone();
             let worker_cache_dir = cache_dir.clone();
             let state = Arc::clone(&state);
             thread::Builder::new()
                 .name(format!("fsociety-image-{worker_index}"))
-                .spawn(move || worker(request_rx, results, worker_cache_dir, state))
+                .spawn(move || worker(queue, results, worker_cache_dir, state))
                 .expect("image worker thread creation failed");
-            workers.push(request_tx);
         }
         (
             Self {
-                requests: workers,
-                next_worker: Arc::new(AtomicUsize::new(0)),
+                queue,
                 state,
                 results: result_tx,
                 cache_dir,
             },
             result_rx,
         )
+    }
+
+    /// Drop queued prefetch requests when leaving a route so the new screen's
+    /// visible images decode first.
+    pub fn clear_prefetch(&self) {
+        let dropped = {
+            let (lock, _) = &*self.queue;
+            let Ok(mut q) = lock.lock() else {
+                return;
+            };
+            q.clear_prefetch()
+        };
+        if !dropped.is_empty() {
+            if let Ok(mut state) = self.state.lock() {
+                for url in dropped {
+                    state.in_flight.remove(&url);
+                }
+            }
+        }
     }
 
     pub fn cache_stats(&self) -> (usize, u64) {
@@ -204,9 +245,12 @@ impl ImageLoader {
         state.memory.as_mut()?.get(url)
     }
 
-    /// Queue a URL once even when several cards request the same image. Cached
-    /// bytes are returned immediately through the result receiver.
-    pub fn load(&self, url: impl Into<String>) -> Result<(), String> {
+    /// Queue a URL once with explicit priority (`Visible` always preempts `Prefetch`).
+    pub fn load_with_priority(
+        &self,
+        url: impl Into<String>,
+        priority: ImagePriority,
+    ) -> Result<(), String> {
         let url = url.into();
         parse_image_url(&url)?;
         let cached = {
@@ -230,17 +274,25 @@ impl ImageLoader {
             return Ok(());
         }
 
-        let index = self.next_worker.fetch_add(1, Ordering::Relaxed) % self.requests.len();
-        if self.requests[index]
-            .send(Request { url: url.clone() })
-            .is_err()
-        {
+        let (lock, cv) = &*self.queue;
+        let mut q = lock
+            .lock()
+            .map_err(|_| "image workers are unavailable".to_owned())?;
+        if q.closed {
             if let Ok(mut state) = self.state.lock() {
                 state.in_flight.remove(&url);
             }
             return Err("image workers are unavailable".to_owned());
         }
+        q.push(url, priority);
+        cv.notify_one();
         Ok(())
+    }
+
+    /// Queue a URL once even when several cards request the same image. Cached
+    /// bytes are returned immediately through the result receiver.
+    pub fn load(&self, url: impl Into<String>) -> Result<(), String> {
+        self.load_with_priority(url, ImagePriority::Visible)
     }
 
     fn publish(&self, result: ImageResult) -> Result<(), String> {
@@ -253,7 +305,7 @@ impl ImageLoader {
 }
 
 fn worker(
-    requests: mpsc::Receiver<Request>,
+    queue: Arc<(Mutex<PriorityQueue>, Condvar)>,
     results: mpsc::Sender<ImageResult>,
     cache_dir: PathBuf,
     state: Arc<Mutex<SharedState>>,
@@ -271,28 +323,40 @@ fn worker(
         .build()
         .map_err(|error| error.to_string());
 
-    while let Ok(request) = requests.recv() {
+    loop {
+        let url = {
+            let (lock, cv) = &*queue;
+            let Ok(mut q) = lock.lock() else {
+                return;
+            };
+            loop {
+                if let Some(next_url) = q.pop() {
+                    break next_url;
+                }
+                if q.closed {
+                    return;
+                }
+                match cv.wait(q) {
+                    Ok(guard) => q = guard,
+                    Err(_) => return,
+                }
+            }
+        };
         let result = match &client {
-            Ok(client) => fetch_bytes(client, &request.url, &cache_dir),
+            Ok(client) => fetch_bytes(client, &url, &cache_dir),
             Err(error) => Err(error.clone()),
         };
         if let Ok(bytes) = &result {
             if let Ok(mut state) = state.lock() {
                 if let Some(cache) = state.memory.as_mut() {
-                    cache.insert(request.url.clone(), Arc::clone(bytes));
+                    cache.insert(url.clone(), Arc::clone(bytes));
                 }
             }
         }
         if let Ok(mut state) = state.lock() {
-            state.in_flight.remove(&request.url);
+            state.in_flight.remove(&url);
         }
-        if results
-            .send(ImageResult {
-                url: request.url,
-                bytes: result,
-            })
-            .is_err()
-        {
+        if results.send(ImageResult { url, bytes: result }).is_err() {
             return;
         }
         SignalToUI::set_ui_signal();
@@ -538,5 +602,17 @@ mod tests {
         assert!(loader
             .cached_bytes("http://images.example.test/bad.png")
             .is_none());
+    }
+
+    #[test]
+    fn priority_queue_drains_visible_before_prefetch_and_clears_prefetch() {
+        let mut q = super::PriorityQueue::default();
+        q.push("https://a.test/1".into(), super::ImagePriority::Prefetch);
+        q.push("https://a.test/2".into(), super::ImagePriority::Visible);
+        q.push("https://a.test/3".into(), super::ImagePriority::Prefetch);
+        assert_eq!(q.pop().as_deref(), Some("https://a.test/2"));
+        let dropped = q.clear_prefetch();
+        assert_eq!(dropped.len(), 2);
+        assert!(q.pop().is_none());
     }
 }

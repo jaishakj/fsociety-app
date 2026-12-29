@@ -312,17 +312,27 @@ impl App {
     }
 
     pub(in crate::app) fn remove_bag_item(&mut self, cx: &mut Cx, slot_index: usize) {
-        let Some(item_id) = self
-            .persistent_state
-            .cart
-            .items
-            .get(slot_index)
-            .map(|item| item.id.clone())
-        else {
+        let Some(removed) = self.persistent_state.cart.items.get(slot_index).cloned() else {
             return;
         };
-        self.persistent_state.cart.remove(&item_id);
+        self.last_removed_bag = Some((slot_index, removed.clone()));
+        self.persistent_state.cart.remove(&removed.id);
         self.persist_state();
+        self.render_bag(cx);
+        self.ui
+            .label(cx, ids!(bag_undo_label))
+            .set_text(cx, &format!("Removed {}", removed.name));
+        self.ui.view(cx, ids!(bag_undo_bar)).set_visible(cx, true);
+    }
+
+    pub(in crate::app) fn undo_remove_bag_item(&mut self, cx: &mut Cx) {
+        let Some((index, item)) = self.last_removed_bag.take() else {
+            return;
+        };
+        let insert_at = index.min(self.persistent_state.cart.items.len());
+        self.persistent_state.cart.items.insert(insert_at, item);
+        self.persist_state();
+        self.ui.view(cx, ids!(bag_undo_bar)).set_visible(cx, false);
         self.render_bag(cx);
     }
 
@@ -336,11 +346,14 @@ impl App {
             return;
         };
         let max_qty = self.max_quantity_for_bag_item(&item);
-        if delta > 0 && item.quantity >= max_qty {
-            self.ui.label(cx, ids!(bag_status)).set_text(
-                cx,
-                "Your bag already contains all remaining stock for this item.",
-            );
+        if (delta > 0 && item.quantity >= max_qty) || (delta < 0 && item.quantity <= 1) {
+            cx.haptic_feedback(makepad_widgets::makepad_platform::HapticFeedback::Tick);
+            if delta > 0 {
+                self.ui.label(cx, ids!(bag_status)).set_text(
+                    cx,
+                    "Your bag already contains all remaining stock for this item.",
+                );
+            }
             return;
         }
         let next_qty = (item.quantity as i32 + delta).clamp(1, max_qty as i32) as u32;

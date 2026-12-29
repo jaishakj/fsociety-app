@@ -99,6 +99,19 @@ impl App {
     }
 
     pub(in crate::app) fn set_route(&mut self, cx: &mut Cx, route: routes::Route) {
+        if let Some(loader) = self.image_loader.as_ref() {
+            loader.clear_prefetch();
+        }
+        let is_shop_portal = matches!(&route, routes::Route::Shop);
+        self.ui
+            .view(cx, ids!(catalogue_content))
+            .set_visible(cx, !is_shop_portal);
+        self.ui
+            .view(cx, ids!(shop_portal_screen))
+            .set_visible(cx, is_shop_portal);
+        if is_shop_portal {
+            self.sync_shop_portal(cx);
+        }
         self.account_mode_signup = matches!(&route, routes::Route::SignUp);
         if let (Some(current), Some(extent)) = (
             self.route.as_ref(),
