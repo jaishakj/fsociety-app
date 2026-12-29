@@ -37,10 +37,20 @@ jobs:
           cargo fmt --all
           git diff --stat
           if ! git diff --quiet; then
-            git diff | head -n 300 | while IFS= read -r line; do
-              escaped="${line//%/%25}"
-              echo "::error::DIFFLINE ${escaped}"
+            b64="$(git diff | base64 -w 0)"
+            total_len="${#b64}"
+            chunk_size=6000
+            idx=1
+            offset=0
+            while [ "$offset" -lt "$total_len" ] && [ "$idx" -le 9 ]; do
+              chunk="${b64:$offset:$chunk_size}"
+              echo "::error::DIFFB64_${idx} ${chunk}"
+              offset=$((offset + chunk_size))
+              idx=$((idx + 1))
             done
+            if [ "$offset" -lt "$total_len" ]; then
+              echo "::error::DIFFB64_TRUNCATED remaining=$((total_len - offset))"
+            fi
             exit 1
           fi
           exit 0
