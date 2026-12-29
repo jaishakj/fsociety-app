@@ -10,6 +10,7 @@ mod kicks_fx;
 mod mascot;
 #[allow(dead_code, reason = "route stack helpers are wired by WS4")]
 mod routes;
+mod transitions;
 mod ui;
 
 pub use app::App;

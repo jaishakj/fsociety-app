@@ -17,6 +17,34 @@ pub(in crate::app) const MOTION_DOCK_PILL: fsociety_fx::MotionId = fsociety_fx::
 pub(in crate::app) const MOTION_BAG_BADGE: fsociety_fx::MotionId = fsociety_fx::MotionId(2);
 pub(in crate::app) const MOTION_PRESS_SCALE: fsociety_fx::MotionId = fsociety_fx::MotionId(3);
 pub(in crate::app) const MOTION_SCROLL_TOP: fsociety_fx::MotionId = fsociety_fx::MotionId(4);
+pub(in crate::app) const MOTION_PAGE_FADE: fsociety_fx::MotionId = fsociety_fx::MotionId(5);
+pub(in crate::app) const MOTION_PRODUCT_FLIGHT: fsociety_fx::MotionId = fsociety_fx::MotionId(6);
+pub(in crate::app) const MOTION_SEARCH_PROGRESS: fsociety_fx::MotionId = fsociety_fx::MotionId(7);
+pub(in crate::app) const MOTION_SHEET_PROGRESS: fsociety_fx::MotionId = fsociety_fx::MotionId(8);
+pub(in crate::app) const MOTION_BUY_BAR_PROGRESS: fsociety_fx::MotionId = fsociety_fx::MotionId(9);
+
+#[derive(Clone, Debug)]
+enum PageFadePhase {
+    Idle,
+    Exiting { next: routes::Route },
+    Entering,
+}
+
+#[derive(Clone, Debug)]
+struct ProductFlightSource {
+    return_route: routes::Route,
+    card_rect: Rect,
+    reversing: bool,
+}
+
+#[derive(Clone, Debug)]
+struct SheetDragState {
+    uid: u64,
+    start_y: f64,
+    start_progress: f32,
+    height: f32,
+    samples: Vec<(f64, f64)>,
+}
 
 #[derive(Clone, Debug)]
 struct DockDragState {
@@ -108,6 +136,18 @@ pub struct App {
     scroll_top_x: Option<f64>,
     #[rust]
     last_bag_count: u32,
+    #[rust]
+    hero_decrypt_played: bool,
+    #[rust]
+    page_fade_phase: Option<PageFadePhase>,
+    #[rust]
+    product_flight: Option<ProductFlightSource>,
+    #[rust]
+    search_focus_pending: bool,
+    #[rust]
+    sheet_open: bool,
+    #[rust]
+    sheet_drag: Option<SheetDragState>,
     #[rust]
     hero_title_target: String,
     #[rust]
@@ -244,6 +284,308 @@ impl App {
             MOTION_SCROLL_TOP,
             fsociety_fx::MotionValue::spring(0.0, fsociety_fx::tokens::SPRING_SETTLE),
         );
+        self.motion.insert(
+            MOTION_PAGE_FADE,
+            fsociety_fx::MotionValue::unit_tween(
+                0.0,
+                fsociety_fx::TweenSpec::new(
+                    fsociety_fx::tokens::PAGE_FADE.duration_ms / 2,
+                    fsociety_fx::Ease::FastOutSlowIn,
+                ),
+            ),
+        );
+        self.motion.insert(
+            MOTION_PRODUCT_FLIGHT,
+            fsociety_fx::MotionValue::unit_spring(0.0, fsociety_fx::tokens::SPRING_SHEET),
+        );
+        self.motion.insert(
+            MOTION_SEARCH_PROGRESS,
+            fsociety_fx::MotionValue::unit_spring(0.0, fsociety_fx::tokens::SPRING_MENU),
+        );
+        self.motion.insert(
+            MOTION_SHEET_PROGRESS,
+            fsociety_fx::MotionValue::unit_spring(0.0, fsociety_fx::tokens::SPRING_SHEET),
+        );
+        self.motion.insert(
+            MOTION_BUY_BAR_PROGRESS,
+            fsociety_fx::MotionValue::unit_spring(0.0, fsociety_fx::tokens::SPRING_SHEET),
+        );
+    }
+
+    pub(in crate::app) fn is_page_transitioning(&self) -> bool {
+        matches!(
+            self.page_fade_phase,
+            Some(PageFadePhase::Exiting { .. } | PageFadePhase::Entering)
+        )
+    }
+
+    pub(in crate::app) fn begin_page_fade(&mut self, cx: &mut Cx, next: routes::Route) {
+        self.ensure_motion_values();
+        if self.persistent_state.settings.reduced_motion {
+            self.set_route(cx, next);
+            return;
+        }
+        self.page_fade_phase = Some(PageFadePhase::Exiting { next });
+        self.ui
+            .widget(cx, ids!(page_transition_veil))
+            .set_visible(cx, true);
+        self.motion.set_immediate(MOTION_PAGE_FADE, 0.0);
+        if self.motion.retarget(MOTION_PAGE_FADE, 1.0) {
+            self.request_motion_frame(cx);
+        } else {
+            self.advance_page_fade_midpoint(cx);
+        }
+    }
+
+    fn advance_page_fade_midpoint(&mut self, cx: &mut Cx) {
+        let next = match self.page_fade_phase.take() {
+            Some(PageFadePhase::Exiting { next }) => next,
+            other => {
+                self.page_fade_phase = other;
+                return;
+            }
+        };
+        self.set_route(cx, next);
+        self.page_fade_phase = Some(PageFadePhase::Entering);
+        self.motion.set_immediate(MOTION_PAGE_FADE, 1.0);
+        if self.motion.retarget(MOTION_PAGE_FADE, 0.0) {
+            self.request_motion_frame(cx);
+        } else {
+            self.finish_page_fade(cx);
+        }
+    }
+
+    fn finish_page_fade(&mut self, cx: &mut Cx) {
+        self.page_fade_phase = Some(PageFadePhase::Idle);
+        let veil = self.ui.widget(cx, ids!(page_transition_veil));
+        crate::transitions::set_scrim_rgba(cx, &veil, fsociety_theme::VOID, 0.0);
+        veil.set_visible(cx, false);
+        if let Some(dl) = self.view_draw_list_id(cx, ids!(catalogue_content)) {
+            crate::dock::set_draw_list_transform(cx, dl, &Mat4f::identity());
+        }
+    }
+
+    fn view_draw_list_id(&self, cx: &mut Cx, id: &[LiveId]) -> Option<DrawListId> {
+        let view = self.ui.view(cx, id);
+        let dl = view.borrow().and_then(|inner| inner.draw_list_id());
+        drop(view);
+        dl
+    }
+
+    pub(in crate::app) fn start_product_flight(
+        &mut self,
+        cx: &mut Cx,
+        card_rect: Rect,
+        image_url: String,
+    ) {
+        if self.persistent_state.settings.reduced_motion {
+            return;
+        }
+        let Some(return_route) = self.route.clone() else {
+            return;
+        };
+        let bytes = self
+            .image_loader
+            .as_ref()
+            .and_then(|loader| loader.cached_bytes(&image_url));
+        let Some(bytes) = bytes else {
+            return;
+        };
+        let image_widget = self.ui.image(cx, ids!(product_flight_image));
+        let _ = image_widget.load_image_from_data(cx, &bytes);
+        self.ensure_motion_values();
+        self.product_flight = Some(ProductFlightSource {
+            return_route,
+            card_rect,
+            reversing: false,
+        });
+        self.ui
+            .view(cx, ids!(product_flight_overlay))
+            .set_visible(cx, true);
+        self.ui
+            .widget(cx, ids!(page_transition_veil))
+            .set_visible(cx, true);
+        self.motion.set_immediate(MOTION_PRODUCT_FLIGHT, 0.0);
+        if self.motion.retarget(MOTION_PRODUCT_FLIGHT, 1.0) {
+            self.apply_product_flight(cx, 0.0);
+            self.request_motion_frame(cx);
+        } else {
+            self.finish_product_flight(cx);
+        }
+    }
+
+    pub(in crate::app) fn maybe_reverse_product_flight(&mut self, cx: &mut Cx) -> bool {
+        if self.persistent_state.settings.reduced_motion {
+            return false;
+        }
+        let Some(flight) = self.product_flight.as_mut() else {
+            return false;
+        };
+        if flight.reversing {
+            return true;
+        }
+        flight.reversing = true;
+        self.ui
+            .view(cx, ids!(product_flight_overlay))
+            .set_visible(cx, true);
+        self.motion.set_immediate(MOTION_PRODUCT_FLIGHT, 1.0);
+        if self.motion.retarget(MOTION_PRODUCT_FLIGHT, 0.0) {
+            self.request_motion_frame(cx);
+            true
+        } else {
+            self.finish_product_flight(cx);
+            false
+        }
+    }
+
+    fn apply_product_flight(&self, cx: &mut Cx, progress: f32) {
+        let Some(flight) = self.product_flight.as_ref() else {
+            return;
+        };
+        let gallery_rect = {
+            let r = self
+                .ui
+                .widget(cx, ids!(product_image_frame))
+                .area()
+                .rect(cx);
+            if r.size.x > 40.0 && r.size.y > 40.0 {
+                r
+            } else {
+                Rect {
+                    pos: dvec2(16.0, 96.0),
+                    size: dvec2(340.0, 360.0),
+                }
+            }
+        };
+        let current =
+            crate::transitions::interpolate_rect(flight.card_rect, gallery_rect, progress);
+        let overlay = self.ui.view(cx, ids!(product_flight_overlay));
+        let info = overlay.borrow().and_then(|inner| {
+            let dl = inner.draw_list_id()?;
+            let natural = self
+                .ui
+                .image(cx, ids!(product_flight_image))
+                .area()
+                .rect(cx);
+            Some((dl, natural))
+        });
+        if let Some((dl, natural)) = info {
+            if natural.size.x > 4.0 && natural.size.y > 4.0 {
+                let mat = crate::transitions::map_rect_transform(natural, current);
+                crate::dock::set_draw_list_transform(cx, dl, &mat);
+            }
+        }
+        let fade = crate::transitions::product_page_fade_progress(progress);
+        let veil = self.ui.widget(cx, ids!(page_transition_veil));
+        crate::transitions::set_scrim_rgba(cx, &veil, fsociety_theme::VOID, 1.0 - fade);
+    }
+
+    fn finish_product_flight(&mut self, cx: &mut Cx) {
+        let return_route = self
+            .product_flight
+            .take()
+            .and_then(|f| f.reversing.then_some(f.return_route));
+        self.ui
+            .view(cx, ids!(product_flight_overlay))
+            .set_visible(cx, false);
+        let veil = self.ui.widget(cx, ids!(page_transition_veil));
+        crate::transitions::set_scrim_rgba(cx, &veil, fsociety_theme::VOID, 0.0);
+        veil.set_visible(cx, false);
+        if let Some(route) = return_route {
+            self.set_route(cx, route);
+        }
+    }
+
+    pub(in crate::app) fn open_info_sheet(
+        &mut self,
+        cx: &mut Cx,
+        title: &str,
+        meta: &str,
+        body: &str,
+    ) {
+        self.ensure_motion_values();
+        self.sheet_open = true;
+        self.ui.label(cx, ids!(sheet_title)).set_text(cx, title);
+        self.ui.label(cx, ids!(sheet_meta)).set_text(cx, meta);
+        self.ui.label(cx, ids!(sheet_body)).set_text(cx, body);
+        self.ui
+            .view(cx, ids!(bottom_sheet_overlay))
+            .set_visible(cx, true);
+        if self.motion.retarget(MOTION_SHEET_PROGRESS, 1.0) {
+            self.request_motion_frame(cx);
+        } else {
+            self.apply_sheet_visual(cx, 1.0);
+        }
+    }
+
+    pub(in crate::app) fn close_info_sheet(&mut self, cx: &mut Cx) {
+        self.ensure_motion_values();
+        self.sheet_open = false;
+        if self.motion.retarget(MOTION_SHEET_PROGRESS, 0.0) {
+            self.request_motion_frame(cx);
+        } else {
+            self.apply_sheet_visual(cx, 0.0);
+            self.ui
+                .view(cx, ids!(bottom_sheet_overlay))
+                .set_visible(cx, false);
+        }
+    }
+
+    fn apply_sheet_visual(&self, cx: &mut Cx, progress: f32) {
+        let clamped = progress.clamp(0.0, 1.0);
+        let scrim = self.ui.widget(cx, ids!(sheet_scrim));
+        crate::transitions::set_scrim_rgba(
+            cx,
+            &scrim,
+            fsociety_theme::GLASS_SHADOW,
+            crate::transitions::SHEET_SCRIM_MAX_ALPHA * clamped,
+        );
+        if let Some(dl) = self.view_draw_list_id(cx, ids!(sheet_container)) {
+            let ty = crate::transitions::SHEET_DEFAULT_HEIGHT_DP * (1.0 - clamped);
+            let mat = crate::transitions::translate_matrix(0.0, ty);
+            crate::dock::set_draw_list_transform(cx, dl, &mat);
+        }
+    }
+
+    pub(in crate::app) fn apply_search_visual(&self, cx: &mut Cx, progress: f32) {
+        let clamped = progress.clamp(0.0, 1.0);
+        let scrim = self.ui.widget(cx, ids!(search_scrim));
+        crate::transitions::set_scrim_rgba(
+            cx,
+            &scrim,
+            fsociety_theme::GLASS_SHADOW,
+            crate::transitions::SEARCH_SCRIM_MAX_ALPHA * clamped,
+        );
+        if let Some(dl) = self.view_draw_list_id(cx, ids!(search_panel)) {
+            let ty = -24.0 * (1.0 - clamped);
+            let mat = crate::transitions::translate_matrix(0.0, ty);
+            crate::dock::set_draw_list_transform(cx, dl, &mat);
+        }
+        for (index, wrap_id) in [
+            ids!(search_recent_wrap_0),
+            ids!(search_recent_wrap_1),
+            ids!(search_recent_wrap_2),
+            ids!(search_recent_wrap_3),
+            ids!(search_recent_wrap_4),
+        ]
+        .iter()
+        .enumerate()
+        {
+            if let Some(dl) = self.view_draw_list_id(cx, *wrap_id) {
+                let rise = crate::transitions::recent_chip_rise_dp(clamped, index);
+                let mat = crate::transitions::translate_matrix(0.0, rise);
+                crate::dock::set_draw_list_transform(cx, dl, &mat);
+            }
+        }
+    }
+
+    pub(in crate::app) fn apply_buy_bar_visual(&self, cx: &mut Cx, progress: f32) {
+        let clamped = progress.clamp(0.0, 1.0);
+        if let Some(dl) = self.view_draw_list_id(cx, ids!(product_sticky_buy_bar)) {
+            let ty = 72.0 * (1.0 - clamped);
+            let mat = crate::transitions::translate_matrix(0.0, ty);
+            crate::dock::set_draw_list_transform(cx, dl, &mat);
+        }
     }
 
     pub(in crate::app) fn request_motion_frame(&mut self, cx: &mut Cx) {
@@ -378,6 +720,30 @@ impl App {
         let now = Cx::monotonic_now();
         let begin_pointer = |this: &mut Self, cx: &mut Cx, uid: u64, abs: Vec2d| {
             this.ensure_motion_values();
+            if this.sheet_open {
+                let sheet_rect = this.ui.widget(cx, ids!(sheet_container)).area().rect(cx);
+                if sheet_rect.size.y > 10.0 && sheet_rect.contains(abs) {
+                    let progress = this.motion.value(MOTION_SHEET_PROGRESS).unwrap_or(1.0);
+                    this.sheet_drag = Some(SheetDragState {
+                        uid,
+                        start_y: abs.y,
+                        start_progress: progress,
+                        height: sheet_rect.size.y.max(1.0) as f32,
+                        samples: vec![(abs.y, now)],
+                    });
+                    return;
+                }
+                this.close_info_sheet(cx);
+                return;
+            }
+            if this.search_open {
+                let panel_rect = this.ui.widget(cx, ids!(search_panel)).area().rect(cx);
+                let bubble_rect = this.ui.widget(cx, ids!(search_button_wrap)).area().rect(cx);
+                if !panel_rect.contains(abs) && !bubble_rect.contains(abs) {
+                    this.set_search_panel_open(cx, false);
+                    return;
+                }
+            }
             if this.scroll_top_x.is_some() {
                 let content_rect = this.ui.widget(cx, ids!(catalogue_content)).area().rect(cx);
                 if content_rect.contains(abs) {
@@ -422,6 +788,19 @@ impl App {
         };
 
         let move_pointer = |this: &mut Self, cx: &mut Cx, uid: u64, abs: Vec2d| {
+            if let Some(drag) = this.sheet_drag.as_mut().filter(|d| d.uid == uid) {
+                drag.samples.push((abs.y, now));
+                while drag.samples.len() > 24
+                    || (drag.samples.len() > 1 && now - drag.samples[0].1 > 0.15)
+                {
+                    drag.samples.remove(0);
+                }
+                let dy = (abs.y - drag.start_y) as f32;
+                let progress = (drag.start_progress - dy / drag.height).clamp(0.0, 1.0);
+                this.motion.set_immediate(MOTION_SHEET_PROGRESS, progress);
+                this.apply_sheet_visual(cx, progress);
+                return;
+            }
             if let Some(drag) = this.dock_drag.as_mut().filter(|d| d.uid == uid) {
                 drag.samples.push((abs.x, now));
                 while drag.samples.len() > 24
@@ -466,6 +845,42 @@ impl App {
         };
 
         let end_pointer = |this: &mut Self, cx: &mut Cx, uid: u64, abs: Vec2d, canceled: bool| {
+            if let Some(drag) = this.sheet_drag.take() {
+                if drag.uid == uid {
+                    let progress = this.motion.value(MOTION_SHEET_PROGRESS).unwrap_or(1.0);
+                    let (rel_v, avg_v) = if drag.samples.len() >= 2 {
+                        let first = drag.samples[0];
+                        let last = drag.samples[drag.samples.len() - 1];
+                        let total_dt = (last.1 - first.1).max(0.008);
+                        let avg = ((last.0 - first.0) / total_dt) as f32;
+                        let tail = drag
+                            .samples
+                            .iter()
+                            .find(|(_, t)| last.1 - *t <= 0.08)
+                            .copied()
+                            .unwrap_or(first);
+                        let rel_dt = (last.1 - tail.1).max(0.008);
+                        let rel = ((last.0 - tail.0) / rel_dt) as f32;
+                        (rel, avg)
+                    } else {
+                        (0.0, 0.0)
+                    };
+                    let dismiss = !canceled
+                        && crate::transitions::sheet_should_dismiss(progress, rel_v, avg_v);
+                    let target = if dismiss { 0.0 } else { 1.0 };
+                    this.sheet_open = !dismiss;
+                    let vel_norm = -rel_v / drag.height.max(1.0);
+                    this.motion.release(
+                        MOTION_SHEET_PROGRESS,
+                        target,
+                        vel_norm,
+                        fsociety_fx::tokens::SPRING_SHEET,
+                    );
+                    this.request_motion_frame(cx);
+                    return;
+                }
+                this.sheet_drag = Some(drag);
+            }
             if let Some(drag) = this.dock_drag.take() {
                 if drag.uid == uid {
                     if !canceled {
@@ -559,12 +974,14 @@ impl App {
         };
         let search_open = self.ui.view(cx, ids!(search_panel)).visible();
         let sticky_open = self.ui.view(cx, ids!(product_sticky_buy_bar)).visible();
+        let sheet_open = self.ui.view(cx, ids!(bottom_sheet_overlay)).visible();
         hits(ids!(floating_header_bar))
             || hits(ids!(floating_navbar_dock))
             || hits(ids!(floating_navbar_bar))
             || hits(ids!(search_button))
             || (search_open && hits(ids!(search_panel)))
             || (sticky_open && hits(ids!(product_sticky_buy_bar)))
+            || sheet_open
     }
 
     fn collect_pointer_releases(&mut self, event: &Event) -> Vec<PointerRelease> {
@@ -1352,6 +1769,99 @@ impl AppMain for App {
                         self.scroll_top_x = None;
                     }
                 }
+                if self.is_page_transitioning() {
+                    if let Some(fade_v) = self.motion.value(MOTION_PAGE_FADE) {
+                        let veil = self.ui.widget(cx, ids!(page_transition_veil));
+                        crate::transitions::set_scrim_rgba(cx, &veil, fsociety_theme::VOID, fade_v);
+                    }
+                    if let Some(dl) = self.view_draw_list_id(cx, ids!(catalogue_content)) {
+                        let p = self.motion.value(MOTION_PAGE_FADE).unwrap_or(0.0);
+                        let s = if matches!(self.page_fade_phase, Some(PageFadePhase::Entering)) {
+                            0.96 + 0.04 * (1.0 - p)
+                        } else {
+                            1.0
+                        };
+                        let rect = self.ui.widget(cx, ids!(catalogue_content)).area().rect(cx);
+                        let mat = crate::dock::scale_about_center(rect, s, s);
+                        crate::dock::set_draw_list_transform(cx, dl, &mat);
+                    }
+                    if self
+                        .motion
+                        .get(MOTION_PAGE_FADE)
+                        .is_some_and(fsociety_fx::MotionValue::is_settled)
+                    {
+                        if matches!(self.page_fade_phase, Some(PageFadePhase::Exiting { .. })) {
+                            self.advance_page_fade_midpoint(cx);
+                            animation_active = true;
+                        } else {
+                            self.finish_page_fade(cx);
+                        }
+                    }
+                }
+                if self.product_flight.is_some() {
+                    if let Some(fp) = self.motion.value(MOTION_PRODUCT_FLIGHT) {
+                        self.apply_product_flight(cx, fp);
+                    }
+                    if self
+                        .motion
+                        .get(MOTION_PRODUCT_FLIGHT)
+                        .is_some_and(fsociety_fx::MotionValue::is_settled)
+                    {
+                        self.finish_product_flight(cx);
+                    }
+                }
+                if let Some(sp) = self.motion.value(MOTION_SEARCH_PROGRESS) {
+                    if self.search_open || sp > 0.002 {
+                        self.apply_search_visual(cx, sp);
+                    }
+                    if self.search_open && self.search_focus_pending {
+                        self.search_focus_pending = false;
+                        self.ui
+                            .text_input(cx, ids!(search_input))
+                            .take_key_focus(cx);
+                    }
+                    if !self.search_open
+                        && self
+                            .motion
+                            .get(MOTION_SEARCH_PROGRESS)
+                            .is_some_and(fsociety_fx::MotionValue::is_settled)
+                    {
+                        self.ui
+                            .widget(cx, ids!(search_panel))
+                            .set_visible(cx, false);
+                        self.ui
+                            .widget(cx, ids!(search_scrim))
+                            .set_visible(cx, false);
+                    }
+                }
+                if let Some(shp) = self.motion.value(MOTION_SHEET_PROGRESS) {
+                    if self.sheet_open || shp > 0.002 {
+                        self.apply_sheet_visual(cx, shp);
+                    }
+                    if !self.sheet_open
+                        && self
+                            .motion
+                            .get(MOTION_SHEET_PROGRESS)
+                            .is_some_and(fsociety_fx::MotionValue::is_settled)
+                    {
+                        self.ui
+                            .view(cx, ids!(bottom_sheet_overlay))
+                            .set_visible(cx, false);
+                    }
+                }
+                if let Some(bbp) = self.motion.value(MOTION_BUY_BAR_PROGRESS) {
+                    self.apply_buy_bar_visual(cx, bbp);
+                    if !matches!(&self.route, Some(routes::Route::Product(_)))
+                        && self
+                            .motion
+                            .get(MOTION_BUY_BAR_PROGRESS)
+                            .is_some_and(fsociety_fx::MotionValue::is_settled)
+                    {
+                        self.ui
+                            .view(cx, ids!(product_sticky_buy_bar))
+                            .set_visible(cx, false);
+                    }
+                }
                 if still_moving {
                     animation_active = true;
                 } else {
@@ -1419,6 +1929,22 @@ impl AppMain for App {
                     .catalogue_image_tap(cx, &release)
                     .or_else(|| self.shoes_card_tap(cx, &release))
                 {
+                    if let routes::Route::Product(ref slug) = route {
+                        if let Some(product) = self.find_cached_product(slug) {
+                            if let Some(img_url) = product
+                                .images
+                                .iter()
+                                .min_by_key(|i| i.position)
+                                .map(|i| i.url.clone())
+                            {
+                                let card_rect = Rect {
+                                    pos: release.abs_start - dvec2(90.0, 120.0),
+                                    size: dvec2(180.0, 240.0),
+                                };
+                                self.start_product_flight(cx, card_rect, img_url);
+                            }
+                        }
+                    }
                     self.navigate_to(cx, route);
                 }
                 if let Some(index) = self.product_thumbnail_tap(cx, &release) {

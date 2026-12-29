@@ -478,19 +478,68 @@ impl MatchEvent for App {
         }
         if self
             .ui
+            .button(cx, ids!(sheet_close_button))
+            .clicked(actions)
+        {
+            self.close_info_sheet(cx);
+        }
+        if self
+            .ui
             .button(cx, ids!(product_fit_toggle))
             .clicked(actions)
         {
-            self.product_fit_open = !self.product_fit_open;
-            self.render_product(cx);
+            let (meta, body) = self
+                .current_product
+                .as_ref()
+                .map(|p| {
+                    let is_fw = Self::is_footwear_product(p);
+                    if is_fw {
+                        (
+                            "KICKS VAULT // TRUE TO SIZE".to_owned(),
+                            "Archive footwear fits true to standard UK/EU sizing. \
+                             Single-run vault drop; inspect angles closely before securing."
+                                .to_owned(),
+                        )
+                    } else {
+                        (
+                            "XS – XXL // STUDIO FIT GUIDE".to_owned(),
+                            "Tailored silhouette across XS, S, M, L, XL, and XXL. \
+                             Take your regular size for a clean drape or size up one step."
+                                .to_owned(),
+                        )
+                    }
+                })
+                .unwrap_or_else(|| {
+                    (
+                        "FIT GUIDE".to_owned(),
+                        "Open a product to inspect sizing guidance.".to_owned(),
+                    )
+                });
+            self.open_info_sheet(cx, "SIZING & FIT GUIDE", &meta, &body);
         }
         if self
             .ui
             .button(cx, ids!(product_auth_toggle))
             .clicked(actions)
         {
-            self.product_auth_open = !self.product_auth_open;
-            self.render_product(cx);
+            let (meta, body) = self
+                .current_product
+                .as_ref()
+                .map(|p| {
+                    (
+                        format!("VERIFIED · {}", p.category.name.to_uppercase()),
+                        "Sourced directly from the live FSOCIETY catalogue. \
+                         Dispatched in protective archival packaging with condition verification."
+                            .to_owned(),
+                    )
+                })
+                .unwrap_or_else(|| {
+                    (
+                        "AUTHENTICITY & DISPATCH".to_owned(),
+                        "Every piece ships directly from the FSOCIETY catalogue.".to_owned(),
+                    )
+                });
+            self.open_info_sheet(cx, "AUTHENTICITY & DISPATCH", &meta, &body);
         }
         if self
             .ui
@@ -833,21 +882,46 @@ impl App {
         }
     }
 
-    fn set_search_panel_open(&mut self, cx: &mut Cx, open: bool) {
+    pub(in crate::app) fn set_search_panel_open(&mut self, cx: &mut Cx, open: bool) {
+        self.ensure_motion_values();
         self.search_open = open;
-        self.ui.widget(cx, ids!(search_panel)).set_visible(cx, open);
         let search_button = self.ui.button(cx, ids!(search_button));
         search_button.set_open(cx, open);
         if open {
             self.render_recent_searches(cx);
             self.render_trending_searches(cx);
-        }
-        let input = self.ui.text_input(cx, ids!(search_input));
-        if open {
+            self.ui.widget(cx, ids!(search_panel)).set_visible(cx, true);
+            self.ui.widget(cx, ids!(search_scrim)).set_visible(cx, true);
+            let input = self.ui.text_input(cx, ids!(search_input));
             input.set_text(cx, &self.search_query);
-            input.take_key_focus(cx);
+            self.search_focus_pending = true;
+            if self
+                .motion
+                .retarget(crate::app::MOTION_SEARCH_PROGRESS, 1.0)
+            {
+                self.request_motion_frame(cx);
+            } else {
+                self.apply_search_visual(cx, 1.0);
+                self.search_focus_pending = false;
+                input.take_key_focus(cx);
+            }
         } else {
+            self.search_focus_pending = false;
             cx.revert_key_focus();
+            if self
+                .motion
+                .retarget(crate::app::MOTION_SEARCH_PROGRESS, 0.0)
+            {
+                self.request_motion_frame(cx);
+            } else {
+                self.apply_search_visual(cx, 0.0);
+                self.ui
+                    .widget(cx, ids!(search_panel))
+                    .set_visible(cx, false);
+                self.ui
+                    .widget(cx, ids!(search_scrim))
+                    .set_visible(cx, false);
+            }
         }
     }
 

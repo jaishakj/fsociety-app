@@ -47,6 +47,8 @@ def main() -> int:
             "LiveMascot",
             "KicksMascot3d",
             "FloatingDock",
+            "ScrimQuad",
+            "SheetSurface",
         )
         if re.search(rf"\b{w}\s*\{{", ui_source)
     ]

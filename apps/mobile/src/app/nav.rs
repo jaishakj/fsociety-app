@@ -8,15 +8,56 @@ use makepad_widgets::*;
 
 impl App {
     pub(in crate::app) fn navigate_to(&mut self, cx: &mut Cx, route: routes::Route) {
+        if self.is_page_transitioning() {
+            return;
+        }
+        let prev = self.route.clone();
         let route = self.navigation.push(route);
         if self.route.as_ref() != Some(&route) {
-            self.set_route(cx, route);
+            let needs_fade = prev
+                .as_ref()
+                .is_some_and(crate::transitions::is_pushed_route)
+                || crate::transitions::is_pushed_route(&route);
+            if needs_fade && self.product_flight.is_none() {
+                self.begin_page_fade(cx, route);
+            } else {
+                self.set_route(cx, route);
+            }
         }
     }
 
     pub(in crate::app) fn navigate_back(&mut self, cx: &mut Cx) -> bool {
+        if self.is_page_transitioning() {
+            return true;
+        }
+        if self.sheet_open {
+            self.close_info_sheet(cx);
+            return true;
+        }
+        if self.search_open {
+            self.set_search_panel_open(cx, false);
+            return true;
+        }
+        let prev = self.route.clone();
         if let Some(route) = self.navigation.back() {
-            self.set_route(cx, route);
+            if matches!(prev, Some(routes::Route::Product(_)))
+                && self
+                    .product_flight
+                    .as_ref()
+                    .is_some_and(|f| f.return_route == route)
+                && self.maybe_reverse_product_flight(cx)
+            {
+                return true;
+            }
+            let needs_fade = prev
+                .as_ref()
+                .is_some_and(crate::transitions::is_pushed_route)
+                || crate::transitions::is_pushed_route(&route);
+            if needs_fade {
+                self.begin_page_fade(cx, route);
+            } else {
+                self.set_route(cx, route);
+            }
             true
         } else {
             false
@@ -255,12 +296,28 @@ impl App {
         self.ui
             .widget(cx, ids!(kicks_boop_button))
             .set_visible(cx, is_shoes && mascots_enabled);
+        let is_product = matches!(&route, routes::Route::Product(_));
         self.ui
             .view(cx, ids!(product_screen))
-            .set_visible(cx, matches!(&route, routes::Route::Product(_)));
-        self.ui
-            .view(cx, ids!(product_sticky_buy_bar))
-            .set_visible(cx, matches!(&route, routes::Route::Product(_)));
+            .set_visible(cx, is_product);
+        self.ensure_motion_values();
+        if is_product {
+            self.ui
+                .view(cx, ids!(product_sticky_buy_bar))
+                .set_visible(cx, true);
+            if self.motion.retarget(super::MOTION_BUY_BAR_PROGRESS, 1.0) {
+                self.request_motion_frame(cx);
+            } else {
+                self.apply_buy_bar_visual(cx, 1.0);
+            }
+        } else if self.motion.retarget(super::MOTION_BUY_BAR_PROGRESS, 0.0) {
+            self.request_motion_frame(cx);
+        } else {
+            self.apply_buy_bar_visual(cx, 0.0);
+            self.ui
+                .view(cx, ids!(product_sticky_buy_bar))
+                .set_visible(cx, false);
+        }
         self.ui
             .view(cx, ids!(checkout_screen))
             .set_visible(cx, matches!(&route, routes::Route::Checkout));
@@ -359,17 +416,23 @@ impl App {
         self.ui
             .widget(cx, ids!(catalogue_content))
             .set_scroll_pos(cx, scroll_position);
-        self.next_frame = NextFrame::default();
         self.product_cop_until = None;
         self.hero_decrypt_started = None;
-        self.hero_decrypt_pending = !self.persistent_state.settings.reduced_motion
-            && matches!(&route, routes::Route::Home | routes::Route::Shop);
-        if self.hero_decrypt_pending {
+        let should_decrypt = !self.hero_decrypt_played
+            && !self.persistent_state.settings.reduced_motion
+            && matches!(&route, routes::Route::Home);
+        self.hero_decrypt_pending = should_decrypt;
+        if should_decrypt {
+            self.hero_decrypt_played = true;
             self.ui.label(cx, ids!(hero_title)).set_text(
                 cx,
                 &super::decrypt_hero_text(&self.hero_title_target, 0.0, 0),
             );
             self.next_frame = cx.new_next_frame();
+        } else if !self.motion.is_idle() {
+            self.next_frame = cx.new_next_frame();
+        } else {
+            self.next_frame = NextFrame::default();
         }
         let hero_mascot = self.ui.widget(cx, ids!(hero_mascot_image));
         crate::mascot::set_active(

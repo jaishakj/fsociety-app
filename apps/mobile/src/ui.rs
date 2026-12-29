@@ -13,6 +13,8 @@ script_mod! {
     use mod.widgets.LiveMascot
     use mod.widgets.KicksMascot3d
     use mod.widgets.FloatingDock
+    use mod.widgets.ScrimQuad
+    use mod.widgets.SheetSurface
 
     let theme_void = #(ScriptValue::from_color(fsociety_theme::VOID.to_rgba_u32()))
     let theme_panel = #(ScriptValue::from_color(fsociety_theme::PANEL.to_rgba_u32()))
@@ -3275,6 +3277,18 @@ script_mod! {
                         }
                     }
 
+                    page_transition_veil := ScrimQuad{
+                        visible: false
+                        width: Fill
+                        height: Fill
+                    }
+
+                    search_scrim := ScrimQuad{
+                        visible: false
+                        width: Fill
+                        height: Fill
+                    }
+
                     View{
                         width: Fill
                         height: Fill
@@ -3346,6 +3360,7 @@ script_mod! {
                             visible: false
                             width: Fill
                             height: Fit
+                            new_batch: true
                             flow: Down
                             spacing: 6
                             FloatingGlassBar{
@@ -3415,11 +3430,11 @@ script_mod! {
                                 align: Align{y: 0.5}
                                 padding: Inset{left: 8 right: 6 top: 4 bottom: 4}
                                 draw_bg.border_radius: 21.0
-                                search_recent_0 := SettingChip{text: "" width: Fit height: 32 padding: Inset{left: 10 right: 10} draw_bg.border_radius: 16.0}
-                                search_recent_1 := SettingChip{text: "" width: Fit height: 32 padding: Inset{left: 10 right: 10} draw_bg.border_radius: 16.0}
-                                search_recent_2 := SettingChip{text: "" width: Fit height: 32 padding: Inset{left: 10 right: 10} draw_bg.border_radius: 16.0}
-                                search_recent_3 := SettingChip{text: "" width: Fit height: 32 padding: Inset{left: 10 right: 10} draw_bg.border_radius: 16.0}
-                                search_recent_4 := SettingChip{text: "" width: Fit height: 32 padding: Inset{left: 10 right: 10} draw_bg.border_radius: 16.0}
+                                search_recent_wrap_0 := View{width: Fit height: Fit new_batch: true search_recent_0 := SettingChip{text: "" width: Fit height: 32 padding: Inset{left: 10 right: 10} draw_bg.border_radius: 16.0}}
+                                search_recent_wrap_1 := View{width: Fit height: Fit new_batch: true search_recent_1 := SettingChip{text: "" width: Fit height: 32 padding: Inset{left: 10 right: 10} draw_bg.border_radius: 16.0}}
+                                search_recent_wrap_2 := View{width: Fit height: Fit new_batch: true search_recent_2 := SettingChip{text: "" width: Fit height: 32 padding: Inset{left: 10 right: 10} draw_bg.border_radius: 16.0}}
+                                search_recent_wrap_3 := View{width: Fit height: Fit new_batch: true search_recent_3 := SettingChip{text: "" width: Fit height: 32 padding: Inset{left: 10 right: 10} draw_bg.border_radius: 16.0}}
+                                search_recent_wrap_4 := View{width: Fit height: Fit new_batch: true search_recent_4 := SettingChip{text: "" width: Fit height: 32 padding: Inset{left: 10 right: 10} draw_bg.border_radius: 16.0}}
                                 Filler{}
                                 search_recent_clear := CloseIconButton{width: 30 height: 30 draw_bg.border_radius: 15.0}
                             }
@@ -3452,6 +3467,7 @@ script_mod! {
                             visible: false
                             width: Fill
                             height: Fit
+                            new_batch: true
                             FloatingGlassBar{
                                 width: Fill
                                 height: 58
@@ -3504,6 +3520,92 @@ script_mod! {
                                     draw_icon +: {
                                         svg: crate_resource("self:resources/icon-search.svg")
                                         color: theme_glass_tab_icon_active
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    product_flight_overlay := View{
+                        visible: false
+                        width: Fill
+                        height: Fill
+                        new_batch: true
+                        flow: Overlay
+                        RoundedView{
+                            width: 180
+                            height: 240
+                            align: Align{x: 0.5 y: 0.5}
+                            padding: Inset{left: 6 right: 6 top: 6 bottom: 6}
+                            show_bg: true
+                            draw_bg.color: theme_kicks_studio
+                            draw_bg.border_radius: 14.0
+                            product_flight_image := Image{
+                                width: Fill
+                                height: Fill
+                                fit: ImageFit.Smallest
+                                downscale_to_drawn_size: true
+                            }
+                        }
+                    }
+
+                    bottom_sheet_overlay := View{
+                        visible: false
+                        width: Fill
+                        height: Fill
+                        flow: Overlay
+                        sheet_scrim := ScrimQuad{
+                            width: Fill
+                            height: Fill
+                        }
+                        View{
+                            width: Fill
+                            height: Fill
+                            flow: Down
+                            align: Align{y: 1.0}
+                            sheet_container := View{
+                                width: Fill
+                                height: 340
+                                new_batch: true
+                                flow: Overlay
+                                SheetSurface{
+                                    width: Fill
+                                    height: Fill
+                                }
+                                View{
+                                    width: Fill
+                                    height: Fill
+                                    flow: Down
+                                    spacing: 10
+                                    padding: Inset{left: 20 right: 20 top: 26 bottom: 24}
+                                    View{
+                                        width: Fill
+                                        height: Fit
+                                        flow: Right
+                                        align: Align{y: 0.5}
+                                        sheet_title := DisplayLabel{
+                                            text: "DETAILS"
+                                            width: Fill
+                                            draw_text.color: theme_paper
+                                            draw_text.text_style.font_size: 18
+                                        }
+                                        sheet_close_button := CloseIconButton{
+                                            width: 48
+                                            height: 48
+                                            draw_bg.border_radius: 24.0
+                                            a11y: {role: Button label: "Close sheet"}
+                                            draw_icon.color: theme_paper
+                                        }
+                                    }
+                                    sheet_meta := MonoLabel{
+                                        text: ""
+                                        draw_text.color: theme_signal
+                                        draw_text.text_style.font_size: 11
+                                    }
+                                    sheet_body := BodyLabel{
+                                        text: ""
+                                        draw_text.color: theme_steel
+                                        draw_text.text_style.font_size: 14
                                     }
                                 }
                             }
@@ -3603,5 +3705,6 @@ pub(crate) fn register_script_mod(vm: &mut ScriptVm) -> ScriptValue {
     crate::kicks_fx::script_mod(vm);
     crate::kicks_3d::script_mod(vm);
     crate::dock::script_mod(vm);
+    crate::transitions::script_mod(vm);
     script_mod(vm)
 }
