@@ -310,12 +310,19 @@ impl LiveMascotWidget {
             return;
         }
         self.active = active;
+        let loop_bit = if self.kicks_mode {
+            crate::perf::LOOP_KICKS_3D
+        } else {
+            crate::perf::LOOP_HERO_MASCOT
+        };
         if active && !reduced_motion {
             self.last_time = None;
+            crate::perf::set_loop_active(loop_bit, true);
             self.next_frame = cx.new_next_frame();
         } else {
             self.last_time = None;
             self.next_frame = NextFrame::default();
+            crate::perf::set_loop_active(loop_bit, false);
             if !active {
                 self.pointer_starts.clear();
             }
@@ -796,28 +803,36 @@ impl Widget for LiveMascotWidget {
                 let rect = self.area.clipped_rect(cx);
                 rect.size.x > 4.0 && rect.size.y > 4.0
             };
+            let loop_bit = if self.kicks_mode {
+                crate::perf::LOOP_KICKS_3D
+            } else {
+                crate::perf::LOOP_HERO_MASCOT
+            };
             if self.active && visible && !self.reduced_motion {
                 let interactive = self.boop_started.is_some() || now < self.dizzy_until;
                 if !interactive && crate::kicks_fx::is_ambient_paused(now) {
                     self.last_time = None;
+                    self.next_frame = NextFrame::default();
+                    crate::perf::set_loop_active(loop_bit, false);
+                    return;
+                }
+                if !interactive
+                    && self
+                        .last_time
+                        .is_some_and(|prev| now - prev < crate::kicks_fx::AMBIENT_MIN_FRAME_SECS)
+                {
                     self.next_frame = cx.new_next_frame();
                     return;
                 }
+                crate::perf::set_loop_active(loop_bit, true);
                 self.step_animation(now);
                 self.area.redraw(cx);
                 self.next_frame = cx.new_next_frame();
             } else {
                 self.last_time = None;
                 self.next_frame = NextFrame::default();
+                crate::perf::set_loop_active(loop_bit, false);
             }
-        }
-        if self.active
-            && !self.reduced_motion
-            && matches!(event, Event::Scroll(_))
-            && self.next_frame.0 == 0
-        {
-            self.last_time = None;
-            self.next_frame = cx.new_next_frame();
         }
     }
 
@@ -840,10 +855,18 @@ impl Widget for LiveMascotWidget {
         }
         self.draw_bg.draw_abs(cx, rect);
         cx.end_turtle_with_area(&mut self.area);
-        if self.active && !self.reduced_motion && self.next_frame.0 == 0 {
-            self.next_frame = cx.new_next_frame();
-        }
         DrawStep::done()
+    }
+}
+
+pub(crate) fn resume_if_active(cx: &mut Cx, widget: &WidgetRef) {
+    if let Some(mut mascot) = widget.borrow_mut::<LiveMascotWidget>() {
+        if mascot.active && !mascot.reduced_motion && mascot.next_frame.0 == 0 {
+            mascot.last_time = None;
+            mascot.next_frame = cx.new_next_frame();
+        }
+    } else {
+        crate::kicks_3d::resume_if_active(cx, widget);
     }
 }
 

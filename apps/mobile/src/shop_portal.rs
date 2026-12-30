@@ -5,7 +5,7 @@
 use crate::images::ImageLoader;
 use fsociety_api::{Category, Product};
 use makepad_widgets::*;
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::path::Path;
 
 script_mod! {
@@ -384,10 +384,12 @@ script_mod! {
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 struct ShopSlotCache {
+    product_id: String,
     name: String,
     price: String,
     meta: String,
     saved: bool,
+    visible: bool,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -408,11 +410,23 @@ pub struct ShopGridPortalWidget {
     #[rust]
     show_badges: bool,
     #[rust]
+    reduced_motion: bool,
+    #[rust]
     image_loader: Option<ImageLoader>,
     #[rust]
     row_urls: HashMap<(usize, bool), String>,
     #[rust]
+    requested_urls: HashSet<String>,
+    #[rust]
+    failed_urls: HashSet<String>,
+    #[rust]
+    arrived_urls: HashSet<String>,
+    #[rust]
+    slot_fades: HashMap<(usize, bool), f64>,
+    #[rust]
     row_text_cache: HashMap<(usize, bool), ShopSlotCache>,
+    #[rust]
+    last_first_visible: Option<usize>,
 }
 
 impl ShopGridPortalWidget {
@@ -422,15 +436,74 @@ impl ShopGridPortalWidget {
         items: Vec<Product>,
         saved_ids: Vec<String>,
         show_badges: bool,
+        reduced_motion: bool,
     ) {
+        let same_len = self.items.len() == items.len();
+        let same_prefix = same_len
+            && self
+                .items
+                .iter()
+                .zip(items.iter())
+                .all(|(a, b)| a.id == b.id && a.stock == b.stock && a.price == b.price);
+        let unchanged = same_prefix
+            && self.saved_ids == saved_ids
+            && self.show_badges == show_badges
+            && self.reduced_motion == reduced_motion;
+        if unchanged {
+            return;
+        }
+        // On paging append (prefix matches, len grew), keep cached row text/urls untouched.
+        let is_append = items.len() > self.items.len()
+            && self
+                .items
+                .iter()
+                .zip(items.iter())
+                .all(|(a, b)| a.id == b.id);
+        if !is_append && !same_prefix {
+            self.row_urls.clear();
+            self.row_text_cache.clear();
+            self.slot_fades.clear();
+            self.last_first_visible = None;
+        }
+        if items.is_empty() {
+            self.failed_urls.clear();
+            self.requested_urls.clear();
+        }
         self.items = items;
         self.saved_ids = saved_ids;
         self.show_badges = show_badges;
+        self.reduced_motion = reduced_motion;
         self.view.redraw(cx);
     }
 
     pub fn set_image_loader(&mut self, loader: ImageLoader) {
         self.image_loader = Some(loader);
+    }
+
+    pub fn on_image_result(&mut self, url: &str, ok: bool) {
+        self.requested_urls.remove(url);
+        if ok {
+            self.failed_urls.remove(url);
+            self.arrived_urls.insert(url.to_owned());
+        } else {
+            self.failed_urls.insert(url.to_owned());
+        }
+    }
+
+    pub fn tick_fades(&mut self, cx: &mut Cx, now: f64) -> bool {
+        if self.slot_fades.is_empty() {
+            return false;
+        }
+        let dur = fsociety_fx::tokens::IMAGE_CROSSFADE.duration_ms as f64 / 1000.0;
+        let reduced = self.reduced_motion;
+        self.slot_fades
+            .retain(|_, started| !reduced && dur > 0.0 && now - *started < dur);
+        self.view.redraw(cx);
+        !self.slot_fades.is_empty()
+    }
+
+    pub fn has_active_fades(&self) -> bool {
+        !self.slot_fades.is_empty()
     }
 
     pub fn row_count(&self) -> usize {
@@ -475,97 +548,157 @@ impl ShopGridPortalWidget {
         }
         ShopPortalAction::None
     }
+}
 
-    fn bind_slot(
-        &mut self,
-        cx: &mut Cx,
-        row_item: &WidgetRef,
-        row_idx: usize,
-        is_right: bool,
-        product: Option<&Product>,
-        priority: crate::images::ImagePriority,
-    ) {
-        let (card_id, img_id, name_id, price_id, meta_id, save_id) = if is_right {
-            (
-                ids!(portal_right_card),
-                ids!(portal_right_image),
-                ids!(portal_right_name),
-                ids!(portal_right_price),
-                ids!(portal_right_meta),
-                ids!(portal_right_save),
-            )
-        } else {
-            (
-                ids!(portal_left_card),
-                ids!(portal_left_image),
-                ids!(portal_left_name),
-                ids!(portal_left_price),
-                ids!(portal_left_meta),
-                ids!(portal_left_save),
-            )
-        };
-        let card = row_item.view(cx, card_id);
-        let key = (row_idx, is_right);
-        let Some(product) = product else {
+#[allow(clippy::too_many_arguments)]
+fn bind_shop_slot(
+    cx: &mut Cx,
+    row_item: &WidgetRef,
+    row_idx: usize,
+    is_right: bool,
+    product: Option<&Product>,
+    priority: crate::images::ImagePriority,
+    saved_ids: &[String],
+    show_badges: bool,
+    reduced_motion: bool,
+    scroll_idle: bool,
+    now: f64,
+    image_loader: Option<&ImageLoader>,
+    row_urls: &mut HashMap<(usize, bool), String>,
+    requested_urls: &mut HashSet<String>,
+    failed_urls: &HashSet<String>,
+    arrived_urls: &mut HashSet<String>,
+    slot_fades: &mut HashMap<(usize, bool), f64>,
+    row_text_cache: &mut HashMap<(usize, bool), ShopSlotCache>,
+) {
+    let (card_id, img_id, name_id, price_id, meta_id, save_id) = if is_right {
+        (
+            ids!(portal_right_card),
+            ids!(portal_right_image),
+            ids!(portal_right_name),
+            ids!(portal_right_price),
+            ids!(portal_right_meta),
+            ids!(portal_right_save),
+        )
+    } else {
+        (
+            ids!(portal_left_card),
+            ids!(portal_left_image),
+            ids!(portal_left_name),
+            ids!(portal_left_price),
+            ids!(portal_left_meta),
+            ids!(portal_left_save),
+        )
+    };
+    let card = row_item.view(cx, card_id);
+    let key = (row_idx, is_right);
+    let Some(product) = product else {
+        if row_text_cache.get(&key).is_none_or(|c| c.visible) {
             card.set_visible(cx, false);
-            return;
-        };
-        card.set_visible(cx, true);
-        let price_text = format!("{} {}", product.currency, product.price);
-        let meta_text = if self.show_badges {
-            match product.stock {
-                0 => "Sold out".to_owned(),
-                1..=3 => format!("Only {} left", product.stock),
-                _ => product.category.name.clone(),
+            if let Some(entry) = row_text_cache.get_mut(&key) {
+                entry.visible = false;
             }
-        } else {
-            product.category.name.clone()
-        };
-        let saved = self.saved_ids.iter().any(|id| id == &product.id);
-        let prev = self.row_text_cache.get(&key);
-        if prev.is_none_or(|c| c.name != product.name) {
-            row_item.label(cx, name_id).set_text(cx, &product.name);
         }
-        if prev.is_none_or(|c| c.price != price_text) {
-            row_item.label(cx, price_id).set_text(cx, &price_text);
+        return;
+    };
+    let prev = row_text_cache.get(&key);
+    if prev.is_none_or(|c| !c.visible) {
+        card.set_visible(cx, true);
+    }
+    let price_text = format!("{} {}", product.currency, product.price);
+    let meta_text = if show_badges {
+        match product.stock {
+            0 => "Sold out".to_owned(),
+            1..=3 => format!("Only {} left", product.stock),
+            _ => product.category.name.clone(),
         }
-        if prev.is_none_or(|c| c.meta != meta_text) {
-            row_item.label(cx, meta_id).set_text(cx, &meta_text);
-        }
-        if prev.is_none_or(|c| c.saved != saved) {
-            row_item.button(cx, save_id).set_open(cx, saved);
-        }
-        self.row_text_cache.insert(
+    } else {
+        product.category.name.clone()
+    };
+    let saved = saved_ids.iter().any(|id| id == &product.id);
+    let same_id = prev.is_some_and(|c| c.product_id == product.id);
+    if !same_id || prev.is_none_or(|c| c.name != product.name) {
+        row_item.label(cx, name_id).set_text(cx, &product.name);
+    }
+    if !same_id || prev.is_none_or(|c| c.price != price_text) {
+        row_item.label(cx, price_id).set_text(cx, &price_text);
+    }
+    if !same_id || prev.is_none_or(|c| c.meta != meta_text) {
+        row_item.label(cx, meta_id).set_text(cx, &meta_text);
+    }
+    if !same_id || prev.is_none_or(|c| c.saved != saved) {
+        row_item.button(cx, save_id).set_open(cx, saved);
+    }
+    if !same_id
+        || prev.is_none_or(|c| {
+            !c.visible
+                || c.name != product.name
+                || c.price != price_text
+                || c.meta != meta_text
+                || c.saved != saved
+        })
+    {
+        row_text_cache.insert(
             key,
             ShopSlotCache {
+                product_id: product.id.clone(),
                 name: product.name.clone(),
                 price: price_text,
                 meta: meta_text,
                 saved,
+                visible: true,
             },
         );
-        if let Some(url) = product
-            .images
-            .iter()
-            .min_by_key(|img| img.position)
-            .map(|img| img.url.as_str())
-        {
-            let same_url = self.row_urls.get(&key).map(String::as_str) == Some(url);
-            if !same_url {
-                if let Some(loader) = self.image_loader.as_ref() {
-                    if let Some(bytes) = loader.cached_bytes(url) {
-                        if !bytes.is_empty()
-                            && row_item
-                                .image(cx, img_id)
-                                .load_image_from_data_async(cx, Path::new(url), bytes)
-                                .is_ok()
-                        {
-                            self.row_urls.insert(key, url.to_owned());
+    }
+    if let Some(url) = product
+        .images
+        .iter()
+        .min_by_key(|img| img.position)
+        .map(|img| img.url.as_str())
+    {
+        let image = row_item.image(cx, img_id);
+        let same_url = row_urls.get(&key).map(String::as_str) == Some(url);
+        if !same_url {
+            if let Some(loader) = image_loader {
+                if let Some(bytes) = loader.cached_bytes(url) {
+                    if !bytes.is_empty()
+                        && image
+                            .load_image_from_data_async(cx, Path::new(url), bytes)
+                            .is_ok()
+                    {
+                        crate::perf::record_decode();
+                        row_urls.insert(key, url.to_owned());
+                        requested_urls.remove(url);
+                        let freshly_arrived = arrived_urls.remove(url);
+                        if freshly_arrived && !reduced_motion {
+                            slot_fades.insert(key, now);
+                            if let Some(mut inner) = image.borrow_mut() {
+                                inner.draw_bg.opacity = 0.0;
+                            }
+                        } else if let Some(mut inner) = image.borrow_mut() {
+                            inner.draw_bg.opacity = 1.0;
                         }
-                    } else {
-                        let _ = loader.load_with_priority(url.to_owned(), priority);
                     }
+                } else if !failed_urls.contains(url)
+                    && (priority == crate::images::ImagePriority::Visible || scroll_idle)
+                    && requested_urls.insert(url.to_owned())
+                {
+                    let _ = loader.load_with_priority(url.to_owned(), priority);
                 }
+            }
+        } else if let Some(&started) = slot_fades.get(&key) {
+            let dur = fsociety_fx::tokens::IMAGE_CROSSFADE.duration_ms as f64 / 1000.0;
+            let p = if reduced_motion || dur <= 0.0 {
+                1.0
+            } else {
+                ((now - started) / dur).clamp(0.0, 1.0) as f32
+            };
+            let eased = fsociety_fx::fast_out_slow_in(p);
+            if let Some(mut inner) = image.borrow_mut() {
+                inner.draw_bg.opacity = eased;
+            }
+            if p >= 1.0 {
+                slot_fades.remove(&key);
             }
         }
     }
@@ -574,10 +707,35 @@ impl ShopGridPortalWidget {
 impl Widget for ShopGridPortalWidget {
     fn draw_walk(&mut self, cx: &mut Cx2d, scope: &mut Scope, walk: Walk) -> DrawStep {
         let rows = self.row_count();
+        let now = Cx::monotonic_now();
+        let scroll_idle = !crate::kicks_fx::is_ambient_paused(now);
         while let Some(item) = self.view.draw_walk(cx, scope, walk).step() {
             if let Some(mut list) = item.borrow_mut::<PortalList>() {
                 list.set_item_range(cx, 0, rows);
                 let first_visible = list.first_id();
+                if self.last_first_visible != Some(first_visible) {
+                    self.last_first_visible = Some(first_visible);
+                    if let Some(loader) = self.image_loader.as_ref() {
+                        // Cancel queued offscreen fetches far outside the visible window.
+                        let mut keep = HashSet::new();
+                        let start_row = first_visible.saturating_sub(1);
+                        let end_row = first_visible.saturating_add(5).min(rows);
+                        for r in start_row..end_row {
+                            for idx in [r * 2, r * 2 + 1] {
+                                if let Some(url) = self
+                                    .items
+                                    .get(idx)
+                                    .and_then(|p| p.images.iter().min_by_key(|i| i.position))
+                                    .map(|i| i.url.clone())
+                                {
+                                    keep.insert(url);
+                                }
+                            }
+                        }
+                        loader.cancel_offscreen_except(&keep);
+                        self.requested_urls.retain(|url| keep.contains(url));
+                    }
+                }
                 while let Some(row_idx) = list.next_visible_item(cx) {
                     if row_idx >= rows {
                         continue;
@@ -588,10 +746,48 @@ impl Widget for ShopGridPortalWidget {
                         crate::images::ImagePriority::Prefetch
                     };
                     let row_item = list.item(cx, row_idx, id!(ShopRow));
-                    let left = self.items.get(row_idx * 2).cloned();
-                    let right = self.items.get(row_idx * 2 + 1).cloned();
-                    self.bind_slot(cx, &row_item, row_idx, false, left.as_ref(), priority);
-                    self.bind_slot(cx, &row_item, row_idx, true, right.as_ref(), priority);
+                    let left = self.items.get(row_idx * 2);
+                    let right = self.items.get(row_idx * 2 + 1);
+                    bind_shop_slot(
+                        cx,
+                        &row_item,
+                        row_idx,
+                        false,
+                        left,
+                        priority,
+                        &self.saved_ids,
+                        self.show_badges,
+                        self.reduced_motion,
+                        scroll_idle,
+                        now,
+                        self.image_loader.as_ref(),
+                        &mut self.row_urls,
+                        &mut self.requested_urls,
+                        &self.failed_urls,
+                        &mut self.arrived_urls,
+                        &mut self.slot_fades,
+                        &mut self.row_text_cache,
+                    );
+                    bind_shop_slot(
+                        cx,
+                        &row_item,
+                        row_idx,
+                        true,
+                        right,
+                        priority,
+                        &self.saved_ids,
+                        self.show_badges,
+                        self.reduced_motion,
+                        scroll_idle,
+                        now,
+                        self.image_loader.as_ref(),
+                        &mut self.row_urls,
+                        &mut self.requested_urls,
+                        &self.failed_urls,
+                        &mut self.arrived_urls,
+                        &mut self.slot_fades,
+                        &mut self.row_text_cache,
+                    );
                     row_item.draw_all(cx, &mut Scope::empty());
                 }
             }
@@ -627,7 +823,7 @@ pub struct CategoryStripPortalWidget {
     #[rust]
     selected_slug: Option<String>,
     #[rust]
-    text_cache: HashMap<usize, String>,
+    text_cache: HashMap<usize, (String, bool)>,
 }
 
 impl CategoryStripPortalWidget {
@@ -637,6 +833,16 @@ impl CategoryStripPortalWidget {
         categories: Vec<Category>,
         selected_slug: Option<String>,
     ) {
+        let unchanged = self.selected_slug == selected_slug
+            && self.categories.len() == categories.len()
+            && self
+                .categories
+                .iter()
+                .zip(categories.iter())
+                .all(|(a, b)| a.slug == b.slug && a.name == b.name);
+        if unchanged {
+            return;
+        }
         self.categories = categories;
         self.selected_slug = selected_slug;
         self.view.redraw(cx);
@@ -680,15 +886,22 @@ impl Widget for CategoryStripPortalWidget {
                             self.selected_slug.as_deref() == Some(cat.slug.as_str()),
                         )
                     };
-                    if self.text_cache.get(&idx).map(String::as_str) != Some(label.as_str()) {
+                    let prev = self.text_cache.get(&idx);
+                    if prev.is_none_or(|(cached_label, _)| cached_label != &label) {
                         chip_item
                             .button(cx, ids!(cat_chip_btn))
                             .set_text(cx, &label);
-                        self.text_cache.insert(idx, label);
                     }
-                    chip_item
-                        .button(cx, ids!(cat_chip_btn))
-                        .set_open(cx, selected);
+                    if prev.is_none_or(|(_, cached_selected)| *cached_selected != selected) {
+                        chip_item
+                            .button(cx, ids!(cat_chip_btn))
+                            .set_open(cx, selected);
+                    }
+                    if prev.is_none_or(|(cached_label, cached_selected)| {
+                        cached_label != &label || *cached_selected != selected
+                    }) {
+                        self.text_cache.insert(idx, (label, selected));
+                    }
                     chip_item.draw_all(cx, &mut Scope::empty());
                 }
             }
@@ -712,10 +925,30 @@ pub(crate) fn set_shop_portal_data(
     items: Vec<Product>,
     saved_ids: Vec<String>,
     show_badges: bool,
+    reduced_motion: bool,
 ) {
     if let Some(mut portal) = widget.borrow_mut::<ShopGridPortalWidget>() {
-        portal.set_data(cx, items, saved_ids, show_badges);
+        portal.set_data(cx, items, saved_ids, show_badges, reduced_motion);
     }
+}
+
+pub(crate) fn notify_shop_portal_image_result(widget: &WidgetRef, url: &str, ok: bool) {
+    if let Some(mut portal) = widget.borrow_mut::<ShopGridPortalWidget>() {
+        portal.on_image_result(url, ok);
+    }
+}
+
+pub(crate) fn tick_shop_portal_fades(cx: &mut Cx, widget: &WidgetRef, now: f64) -> bool {
+    widget
+        .borrow_mut::<ShopGridPortalWidget>()
+        .map(|mut portal| portal.tick_fades(cx, now))
+        .unwrap_or(false)
+}
+
+pub(crate) fn shop_portal_has_active_fades(widget: &WidgetRef) -> bool {
+    widget
+        .borrow::<ShopGridPortalWidget>()
+        .is_some_and(|portal| portal.has_active_fades())
 }
 
 pub(crate) fn set_shop_portal_loader(widget: &WidgetRef, loader: ImageLoader) {

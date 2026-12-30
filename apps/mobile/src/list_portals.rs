@@ -9,7 +9,7 @@ use crate::images::{ImageLoader, ImagePriority};
 use fsociety_api::{ConceptSummary, Domain, Product};
 use fsociety_store::{CartItem, WishlistItem};
 use makepad_widgets::*;
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::path::Path;
 
 script_mod! {
@@ -1160,6 +1160,7 @@ fn load_row_image(
     img_id: &[LiveId],
     loader: Option<&ImageLoader>,
     url_cache: &mut HashMap<(usize, u8), String>,
+    requested_urls: &mut HashSet<String>,
     cache_key: (usize, u8),
     url: Option<&str>,
     priority: ImagePriority,
@@ -1179,9 +1180,11 @@ fn load_row_image(
                     .load_image_from_data_async(cx, Path::new(url), bytes)
                     .is_ok()
             {
+                crate::perf::record_decode();
+                requested_urls.remove(url);
                 url_cache.insert(cache_key, url.to_owned());
             }
-        } else {
+        } else if requested_urls.insert(url.to_owned()) {
             let _ = loader.load_with_priority(url.to_owned(), priority);
         }
     }
@@ -1221,6 +1224,8 @@ pub struct BagPortalWidget {
     image_loader: Option<ImageLoader>,
     #[rust]
     url_cache: HashMap<(usize, u8), String>,
+    #[rust]
+    requested_urls: HashSet<String>,
     #[rust]
     text_cache: HashMap<usize, BagRowCache>,
 }
@@ -1336,6 +1341,7 @@ impl Widget for BagPortalWidget {
                         ids!(bag_row_image),
                         self.image_loader.as_ref(),
                         &mut self.url_cache,
+                        &mut self.requested_urls,
                         (row_idx, 0),
                         entry.image.as_deref(),
                         priority,
@@ -1380,6 +1386,8 @@ pub struct WishlistPortalWidget {
     image_loader: Option<ImageLoader>,
     #[rust]
     url_cache: HashMap<(usize, u8), String>,
+    #[rust]
+    requested_urls: HashSet<String>,
     #[rust]
     text_cache: HashMap<usize, String>,
 }
@@ -1455,6 +1463,7 @@ impl Widget for WishlistPortalWidget {
                         ids!(wish_row_image),
                         self.image_loader.as_ref(),
                         &mut self.url_cache,
+                        &mut self.requested_urls,
                         (row_idx, 0),
                         entry.image.as_deref(),
                         priority,
@@ -1543,6 +1552,10 @@ pub struct ShoesGridPortalWidget {
     image_loader: Option<ImageLoader>,
     #[rust]
     url_cache: HashMap<(usize, u8), String>,
+    #[rust]
+    requested_urls: HashSet<String>,
+    #[rust]
+    last_filter_mode: Option<ShoesFilterMode>,
     #[rust]
     text_cache: HashMap<(usize, bool), ShoesSlotCache>,
     #[rust]
@@ -1784,6 +1797,7 @@ impl ShoesGridPortalWidget {
                 ids!(shoes_lead_image),
                 self.image_loader.as_ref(),
                 &mut self.url_cache,
+                &mut self.requested_urls,
                 (0, 0),
                 lead_url,
                 ImagePriority::Visible,
@@ -1869,21 +1883,25 @@ impl ShoesGridPortalWidget {
                 ids!(dp_image),
                 self.image_loader.as_ref(),
                 &mut self.url_cache,
+                &mut self.requested_urls,
                 (0, 1 + i as u8),
                 url,
                 ImagePriority::Prefetch,
             );
         }
 
-        for (btn_id, mode) in [
-            (ids!(shoes_filter_all), ShoesFilterMode::All),
-            (ids!(shoes_filter_low), ShoesFilterMode::PriceAsc),
-            (ids!(shoes_filter_high), ShoesFilterMode::PriceDesc),
-            (ids!(shoes_filter_stock), ShoesFilterMode::InStockOnly),
-        ] {
-            header
-                .button(cx, btn_id)
-                .set_open(cx, self.filter_mode == mode);
+        if self.last_filter_mode != Some(self.filter_mode) {
+            self.last_filter_mode = Some(self.filter_mode);
+            for (btn_id, mode) in [
+                (ids!(shoes_filter_all), ShoesFilterMode::All),
+                (ids!(shoes_filter_low), ShoesFilterMode::PriceAsc),
+                (ids!(shoes_filter_high), ShoesFilterMode::PriceDesc),
+                (ids!(shoes_filter_stock), ShoesFilterMode::InStockOnly),
+            ] {
+                header
+                    .button(cx, btn_id)
+                    .set_open(cx, self.filter_mode == mode);
+            }
         }
 
         Self::set_header_label(
@@ -2000,6 +2018,7 @@ impl ShoesGridPortalWidget {
             img_id,
             self.image_loader.as_ref(),
             &mut self.url_cache,
+            &mut self.requested_urls,
             (grid_row + 1, u8::from(is_right)),
             url,
             priority,
@@ -2491,6 +2510,56 @@ pub(crate) fn reality_concepts_first_row(cx: &mut Cx, widget: &WidgetRef) -> usi
         .borrow::<RealityConceptsPortalWidget>()
         .map(|p| p.first_visible_row(cx))
         .unwrap_or(0)
+}
+
+pub(crate) fn resume_shoes_animations(cx: &mut Cx, widget: &WidgetRef) {
+    if let Some(p) = widget.borrow::<ShoesGridPortalWidget>() {
+        if !p.route_active {
+            return;
+        }
+        let header = p
+            .view
+            .portal_list(cx, ids!(shoes_portal))
+            .item(cx, 0, id!(ShoesHeader));
+        let stage = header.widget(cx, ids!(kicks_stage_bg));
+        crate::kicks_fx::resume_kicks_stage_if_active(cx, &stage);
+        let mascot = header.widget(cx, ids!(kicks_mascot_image));
+        crate::kicks_3d::resume_if_active(cx, &mascot);
+    }
+}
+
+pub(crate) fn resume_reality_animations(cx: &mut Cx, widget: &WidgetRef) {
+    if let Some(p) = widget.borrow::<RealityTopicsPortalWidget>() {
+        if !p.route_active {
+            return;
+        }
+        let header = p
+            .view
+            .portal_list(cx, ids!(reality_topics_portal))
+            .item(cx, 0, id!(RealityTopicsHeader));
+        let mascot = header.widget(cx, ids!(reality_mascot_image));
+        crate::mascot::resume_if_active(cx, &mascot);
+        let stage = header.widget(cx, ids!(reality_editorial_stage));
+        crate::kicks_fx::resume_editorial_stage_if_active(cx, &stage);
+    }
+}
+
+pub(crate) fn notify_bag_portal_image_result(widget: &WidgetRef, url: &str) {
+    if let Some(mut p) = widget.borrow_mut::<BagPortalWidget>() {
+        p.requested_urls.remove(url);
+    }
+}
+
+pub(crate) fn notify_wishlist_portal_image_result(widget: &WidgetRef, url: &str) {
+    if let Some(mut p) = widget.borrow_mut::<WishlistPortalWidget>() {
+        p.requested_urls.remove(url);
+    }
+}
+
+pub(crate) fn notify_shoes_portal_image_result(widget: &WidgetRef, url: &str) {
+    if let Some(mut p) = widget.borrow_mut::<ShoesGridPortalWidget>() {
+        p.requested_urls.remove(url);
+    }
 }
 
 pub(crate) fn handle_reality_concepts_actions(

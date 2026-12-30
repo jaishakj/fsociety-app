@@ -11,7 +11,7 @@ use std::{io::Read, net::IpAddr};
 use thiserror::Error;
 
 pub const DEFAULT_BASE_URL: &str = "https://api-fsociety.vercel.app/api/v1";
-const READ_REQUEST_BUDGET: Duration = Duration::from_secs(10);
+const READ_REQUEST_BUDGET: Duration = Duration::from_secs(8);
 const WRITE_REQUEST_BUDGET: Duration = Duration::from_secs(15);
 const MAX_API_RESPONSE_BYTES: usize = 8 * 1024 * 1024;
 const MAX_ERROR_RESPONSE_BYTES: usize = 4 * 1024;
@@ -33,7 +33,7 @@ pub enum ApiError {
     ResponseRead,
     #[error("response decoding failed: {0}")]
     Decode(#[from] serde_json::Error),
-    #[error("network request exceeded the 10-second read budget")]
+    #[error("network request exceeded the 8-second read budget")]
     ReadTimeout,
     #[error("request path identifier is invalid")]
     InvalidIdentifier,
@@ -239,7 +239,7 @@ impl ApiClient {
     ) -> Result<T, ApiError> {
         let started = Instant::now();
         let mut last_result = None;
-        for attempt in 0..=2_u32 {
+        for attempt in 0..=1_u32 {
             let remaining = READ_REQUEST_BUDGET.saturating_sub(started.elapsed());
             if remaining.is_zero() {
                 break;
@@ -248,12 +248,12 @@ impl ApiClient {
             let retry = match &result {
                 Ok(response) => response.status().is_server_error(),
                 // Every failure here happened before a response was received.
-                // GETs are idempotent, so retry transient transport failures
-                // and 5xx responses with backoff inside the total budget.
+                // GETs are idempotent, so retry one transient transport failure
+                // or 5xx response with backoff inside the 8-second budget.
                 Err(_) => true,
             };
             last_result = Some(result);
-            if attempt < 2 && retry {
+            if attempt == 0 && retry {
                 let delay = retry_delay(attempt);
                 if started.elapsed().saturating_add(delay) >= READ_REQUEST_BUDGET {
                     break;

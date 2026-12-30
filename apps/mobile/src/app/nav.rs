@@ -8,8 +8,9 @@ use makepad_widgets::*;
 
 impl App {
     pub(in crate::app) fn navigate_to(&mut self, cx: &mut Cx, route: routes::Route) {
+        // Never drop taps during an in-flight transition; commit immediately.
         if self.is_page_transitioning() {
-            return;
+            self.cancel_page_transition(cx);
         }
         let prev = self.route.clone();
         let route = self.navigation.push(route);
@@ -28,7 +29,7 @@ impl App {
 
     pub(in crate::app) fn navigate_back(&mut self, cx: &mut Cx) -> bool {
         if self.is_page_transitioning() {
-            return true;
+            self.cancel_page_transition(cx);
         }
         if self.sheet_open {
             self.close_info_sheet(cx);
@@ -99,9 +100,28 @@ impl App {
     }
 
     pub(in crate::app) fn set_route(&mut self, cx: &mut Cx, route: routes::Route) {
+        #[cfg(debug_assertions)]
+        if let Some(prev) = self.route.as_ref() {
+            if prev != &route {
+                let img_stats = self
+                    .image_loader
+                    .as_ref()
+                    .map(crate::images::ImageLoader::stats)
+                    .unwrap_or_default();
+                let line = crate::perf::format_summary_line(
+                    &prev.path(),
+                    self.perf_frames.summary(),
+                    img_stats,
+                    crate::perf::backdrop_label(),
+                    crate::perf::active_loops(),
+                );
+                eprintln!("{line}");
+                self.perf_frames.reset_window();
+            }
+        }
         if let Some(loader) = self.image_loader.as_ref() {
             if self.low_memory_mode {
-                loader.trim_memory();
+                loader.trim_to_half();
             } else {
                 loader.clear_prefetch();
             }
@@ -150,9 +170,6 @@ impl App {
         self.ui
             .view(cx, ids!(reality_concepts_portal_screen))
             .set_visible(cx, is_reality_concepts_portal);
-        if is_shop_portal {
-            self.sync_shop_portal(cx);
-        }
         self.account_mode_signup = matches!(&route, routes::Route::SignUp);
         if let (Some(current), Some(extent)) = (
             self.route.as_ref(),
@@ -227,19 +244,15 @@ impl App {
                 "Discover the FSOCIETY collection.",
             ),
         };
-        self.ui.label(cx, ids!(page_title)).set_text(cx, eyebrow);
-        self.ui.label(cx, ids!(hero_title)).set_text(cx, title);
+        self.set_label_if_changed(cx, ids!(page_title), eyebrow);
+        self.set_label_if_changed(cx, ids!(hero_title), title);
         self.hero_title_target = title.to_owned();
-        self.ui
-            .label(cx, ids!(account_greeting))
-            .set_text(cx, time_of_day_greeting());
+        self.set_label_if_changed(cx, ids!(account_greeting), time_of_day_greeting());
         self.ui
             .widget(cx, ids!(account_greeting))
             .set_visible(cx, self.persistent_state.settings.show_greeting);
         self.render_account_milestones(cx);
-        self.ui
-            .label(cx, ids!(hero_description))
-            .set_text(cx, description);
+        self.set_label_if_changed(cx, ids!(hero_description), description);
         self.ui.view(cx, ids!(home_screen)).set_visible(
             cx,
             matches!(&route, routes::Route::Home | routes::Route::Shop),
@@ -535,6 +548,9 @@ impl App {
                     let _ = worker.categories();
                 }
                 self.render_category_buttons(cx);
+                if self.recently_viewed_dirty {
+                    self.recently_viewed_dirty = false;
+                }
                 self.render_recently_viewed(cx);
                 if self.home_category_loaded {
                     self.render_home_category_products(cx);
@@ -593,7 +609,10 @@ impl App {
                         true,
                     );
                     if let Some(worker) = self.data.as_ref() {
+                        self.load_watchdog.reality_topics = Some(Cx::monotonic_now());
+                        self.arm_load_watchdog();
                         if let Err(error) = worker.topics() {
+                            self.load_watchdog.reality_topics = None;
                             crate::list_portals::set_reality_topics_state(
                                 cx,
                                 &portal,
@@ -727,7 +746,12 @@ impl App {
                         .set_visible(cx, false);
                 }
                 if let Some(worker) = self.data.as_ref() {
+                    if self.current_product.is_none() {
+                        self.load_watchdog.product = Some(Cx::monotonic_now());
+                        self.arm_load_watchdog();
+                    }
                     if let Err(error) = worker.product(slug) {
+                        self.load_watchdog.product = None;
                         if self.current_product.is_none() {
                             self.ui
                                 .label(cx, ids!(product_action_status))

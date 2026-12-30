@@ -111,19 +111,18 @@ script_mod! {
     let MonoLabel = Label{width: Fill draw_text +: {text_style: font_mono_data{font_size: 11.0}}}
     let MonoFitLabel = Label{width: Fit draw_text +: {text_style: font_mono_data{font_size: 11.0}}}
 
-    // Water-drop Liquid Glass capsule reserved strictly for floating chrome
-    // (header, search bubble/strips, sticky buy bar, dock shell, sheets).
-    // Blur = 0.00, White tint = 0.00, Refraction = 6.50, Edge = 26.0, Split = 0.030.
-    // Cards stay opaque. Falls back cleanly to solid `fallback_color` under
-    // Reduced Motion or `MAKEPAD_NO_GAUSS=1` with identical geometry.
-    let FloatingGlassBar = WaterDropGlass{
+    // Opaque chrome bar with identical geometry to WaterDropGlass (zero
+    // GaussStack capture pass on Mali-G52, never frosted). Live refraction is
+    // reserved strictly for the dock pill and search droplet.
+    let OpaqueChromeBar = RoundedView{
         width: Fill
         height: Fit
         show_bg: true
         draw_bg +: {
-            corner_radius: 13.0
-            refraction_scale: 0.35
-            opaque_surface: 0.0
+            color: theme_panel
+            border_color: theme_glass_border_soft
+            border_size: 0.5
+            border_radius: 13.0
         }
     }
 
@@ -2261,14 +2260,14 @@ script_mod! {
                         flow: Down
                         padding: Inset{left: 16 right: 16 top: 6}
                         spacing: 8
-                        floating_header_bar := FloatingGlassBar{
+                        floating_header_bar := OpaqueChromeBar{
                             width: Fill
                             height: 52
                             flow: Right
                             spacing: 8
                             padding: Inset{left: 14 right: 8}
                             align: Align{y: 0.5}
-                            draw_bg.corner_radius: 13.0
+                            draw_bg.border_radius: 13.0
                             Image{
                                 width: 24
                                 height: 24
@@ -2329,14 +2328,14 @@ script_mod! {
                             new_batch: true
                             flow: Down
                             spacing: 6
-                            search_input_bar := FloatingGlassBar{
+                            search_input_bar := OpaqueChromeBar{
                                 width: Fill
                                 height: 60
                                 flow: Right
                                 spacing: 8
                                 align: Align{y: 0.5}
                                 padding: Inset{left: 6 right: 6 top: 5 bottom: 5}
-                                draw_bg.corner_radius: 15.0
+                                draw_bg.border_radius: 15.0
                                 search_input := TextInputFlat{
                                     width: Fill
                                     height: 48
@@ -2389,7 +2388,7 @@ script_mod! {
                                     draw_icon.color: theme_paper
                                 }
                             }
-                            search_recent_bar := FloatingGlassBar{
+                            search_recent_bar := OpaqueChromeBar{
                                 visible: false
                                 width: Fill
                                 height: 56
@@ -2397,7 +2396,7 @@ script_mod! {
                                 spacing: 6
                                 align: Align{y: 0.5}
                                 padding: Inset{left: 8 right: 6 top: 4 bottom: 4}
-                                draw_bg.corner_radius: 14.0
+                                draw_bg.border_radius: 14.0
                                 search_recent_wrap_0 := View{width: Fit height: Fit new_batch: true search_recent_0 := SettingChip{text: "" width: Fit height: 48 padding: Inset{left: 12 right: 12} draw_bg.border_radius: 24.0}}
                                 search_recent_wrap_1 := View{width: Fit height: Fit new_batch: true search_recent_1 := SettingChip{text: "" width: Fit height: 48 padding: Inset{left: 12 right: 12} draw_bg.border_radius: 24.0}}
                                 search_recent_wrap_2 := View{width: Fit height: Fit new_batch: true search_recent_2 := SettingChip{text: "" width: Fit height: 48 padding: Inset{left: 12 right: 12} draw_bg.border_radius: 24.0}}
@@ -2406,14 +2405,14 @@ script_mod! {
                                 Filler{}
                                 search_recent_clear := CloseIconButton{width: 48 height: 48 a11y: {role: Button label: "Clear recent searches"} draw_bg.border_radius: 24.0}
                             }
-                            search_trending_bar := FloatingGlassBar{
+                            search_trending_bar := OpaqueChromeBar{
                                 width: Fill
                                 height: 56
                                 flow: Right
                                 spacing: 6
                                 align: Align{y: 0.5}
                                 padding: Inset{left: 10 right: 8 top: 4 bottom: 4}
-                                draw_bg.corner_radius: 14.0
+                                draw_bg.border_radius: 14.0
                                 MonoFitLabel{text: "DISCOVER" width: Fit draw_text.color: theme_signal draw_text.text_style.font_size: 11}
                                 search_trending_0 := SettingChip{text: "Dress" width: Fill height: 48 padding: Inset{left: 8 right: 8} draw_bg.border_radius: 24.0 draw_text.text_style.font_size: 11.0}
                                 search_trending_1 := SettingChip{text: "Footwear" width: Fill height: 48 padding: Inset{left: 8 right: 8} draw_bg.border_radius: 24.0 draw_text.text_style.font_size: 11.0}
@@ -2436,14 +2435,14 @@ script_mod! {
                             width: Fill
                             height: Fit
                             new_batch: true
-                            product_sticky_buy_glass := FloatingGlassBar{
+                            product_sticky_buy_glass := OpaqueChromeBar{
                                 width: Fill
                                 height: 60
                                 flow: Right
                                 spacing: 12
                                 align: Align{y: 0.5}
                                 padding: Inset{left: 18 right: 8 top: 6 bottom: 6}
-                                draw_bg.corner_radius: 15.0
+                                draw_bg.border_radius: 15.0
                                 product_sticky_price := MonoLabel{text: "—" draw_text.color: theme_signal_price draw_text.text_style.font_size: 16.0}
                                 product_sticky_add_button := PrimaryButton{text: "Add to bag" width: 156 height: 48}
                             }
@@ -2555,11 +2554,16 @@ script_mod! {
                                 height: 340
                                 new_batch: true
                                 flow: Overlay
-                                sheet_glass_shell := WaterDropGlass{
+                                sheet_glass_shell := RoundedView{
                                     width: Fill
                                     height: Fill
-                                    draw_bg.corner_radius: 13.0
-                                    draw_bg.refraction_scale: 0.55
+                                    show_bg: true
+                                    draw_bg +: {
+                                        color: theme_panel
+                                        border_color: theme_glass_border_soft
+                                        border_size: 0.5
+                                        border_radius: 26.0
+                                    }
                                 }
                                 SheetSurface{
                                     width: Fill
@@ -2602,6 +2606,30 @@ script_mod! {
                                         draw_text.text_style.font_size: 14
                                     }
                                 }
+                            }
+                        }
+                    }
+
+                    debug_perf_hud_wrap := View{
+                        visible: false
+                        width: Fill
+                        height: Fit
+                        padding: Inset{left: 16 right: 16 top: 64}
+                        RoundedView{
+                            width: Fit
+                            height: Fit
+                            padding: Inset{left: 8 right: 8 top: 4 bottom: 4}
+                            show_bg: true
+                            draw_bg +: {
+                                color: theme_void
+                                border_color: theme_glass_border_soft
+                                border_size: 0.5
+                                border_radius: 6.0
+                            }
+                            debug_perf_hud := MonoFitLabel{
+                                text: "perf"
+                                draw_text.color: theme_signal
+                                draw_text.text_style.font_size: 11.0
                             }
                         }
                     }
@@ -2655,17 +2683,34 @@ pub struct FireflyFieldWidget {
 }
 
 impl FireflyFieldWidget {
+    fn loop_bit(&self) -> u32 {
+        if self.shimmer > 0.5 {
+            crate::perf::LOOP_SKELETON
+        } else {
+            crate::perf::LOOP_FIREFLIES
+        }
+    }
+
     fn set_active(&mut self, cx: &mut Cx, active: bool) {
         if self.active == active {
             return;
         }
         self.active = active;
         self.last_time = None;
+        let bit = self.loop_bit();
+        crate::perf::set_loop_active(bit, active);
         self.next_frame = if active {
             cx.new_next_frame()
         } else {
             NextFrame::default()
         };
+    }
+
+    fn resume_if_active(&mut self, cx: &mut Cx) {
+        if self.active && self.next_frame.0 == 0 {
+            self.last_time = None;
+            self.next_frame = cx.new_next_frame();
+        }
     }
 }
 
@@ -2678,31 +2723,30 @@ impl Widget for FireflyFieldWidget {
             };
             if self.active && visible {
                 if crate::kicks_fx::is_ambient_paused(next.time) {
+                    // Stop requesting NextFrame while scrolling; App resumes via WakeScheduler.
                     self.last_time = None;
-                    self.next_frame = cx.new_next_frame();
+                    self.next_frame = NextFrame::default();
+                    crate::perf::set_loop_active(self.loop_bit(), false);
                     return;
                 }
-                let elapsed = self
-                    .last_time
-                    .map(|prev| (next.time - prev).max(0.0))
-                    .unwrap_or(crate::kicks_fx::AMBIENT_MIN_FRAME_SECS);
-                if elapsed < crate::kicks_fx::AMBIENT_MIN_FRAME_SECS {
-                    self.next_frame = cx.new_next_frame();
-                    return;
+                crate::perf::set_loop_active(self.loop_bit(), true);
+                let shared_t = crate::perf::shared_ambient_time(
+                    next.time,
+                    crate::kicks_fx::AMBIENT_MIN_FRAME_SECS,
+                );
+                if (self.draw_bg.time - shared_t).abs()
+                    >= crate::kicks_fx::AMBIENT_MIN_FRAME_SECS as f32 * 0.5
+                {
+                    self.last_time = Some(next.time);
+                    self.draw_bg.time = shared_t;
+                    self.area.redraw(cx);
                 }
-                let dt = elapsed.clamp(0.0, 0.05) as f32;
-                self.last_time = Some(next.time);
-                self.draw_bg.time += dt;
-                self.area.redraw(cx);
                 self.next_frame = cx.new_next_frame();
             } else {
                 self.last_time = None;
                 self.next_frame = NextFrame::default();
+                crate::perf::set_loop_active(self.loop_bit(), false);
             }
-        }
-        if self.active && matches!(event, Event::Scroll(_)) && self.next_frame.0 == 0 {
-            self.last_time = None;
-            self.next_frame = cx.new_next_frame();
         }
     }
 
@@ -2719,6 +2763,12 @@ impl Widget for FireflyFieldWidget {
 pub(crate) fn set_fireflies_active(cx: &mut Cx, widget: &WidgetRef, active: bool) {
     if let Some(mut field) = widget.borrow_mut::<FireflyFieldWidget>() {
         field.set_active(cx, active);
+    }
+}
+
+pub(crate) fn resume_fireflies_if_active(cx: &mut Cx, widget: &WidgetRef) {
+    if let Some(mut field) = widget.borrow_mut::<FireflyFieldWidget>() {
+        field.resume_if_active(cx);
     }
 }
 

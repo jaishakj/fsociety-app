@@ -611,9 +611,10 @@ impl KicksMascot3dWidget {
             return;
         }
         self.active = active;
-        if active && !reduced_motion {
+        if active && !reduced_motion && !self.gpu_failed {
             self.last_time = None;
             self.gpu_dirty = true;
+            crate::perf::set_loop_active(crate::perf::LOOP_KICKS_3D, true);
             self.next_frame = cx.new_next_frame();
             self.area.redraw(cx);
         } else {
@@ -621,10 +622,18 @@ impl KicksMascot3dWidget {
             self.orbit_vel = 0.0;
             self.last_time = None;
             self.next_frame = NextFrame::default();
+            crate::perf::set_loop_active(crate::perf::LOOP_KICKS_3D, false);
             if active && motion_changed {
                 self.gpu_dirty = true;
                 self.area.redraw(cx);
             }
+        }
+    }
+
+    pub(crate) fn resume_if_active(&mut self, cx: &mut Cx) {
+        if self.active && !self.reduced_motion && !self.gpu_failed && self.next_frame.0 == 0 {
+            self.last_time = None;
+            self.next_frame = cx.new_next_frame();
         }
     }
 
@@ -819,10 +828,11 @@ impl Widget for KicksMascot3dWidget {
                 || self.orbit_vel.abs() > 0.02
                 || self.boop_started.is_some()
                 || now < self.dizzy_until;
-            if self.active && visible && (!self.reduced_motion || interacting) {
+            if self.active && visible && !self.gpu_failed && (!self.reduced_motion || interacting) {
                 if !interacting && crate::kicks_fx::is_ambient_paused(now) {
                     self.last_time = None;
-                    self.next_frame = cx.new_next_frame();
+                    self.next_frame = NextFrame::default();
+                    crate::perf::set_loop_active(crate::perf::LOOP_KICKS_3D, false);
                     return;
                 }
                 if !interacting
@@ -833,6 +843,7 @@ impl Widget for KicksMascot3dWidget {
                     self.next_frame = cx.new_next_frame();
                     return;
                 }
+                crate::perf::set_loop_active(crate::perf::LOOP_KICKS_3D, true);
                 self.step_motion(now);
                 self.gpu_dirty = true;
                 self.area.redraw(cx);
@@ -840,15 +851,8 @@ impl Widget for KicksMascot3dWidget {
             } else {
                 self.last_time = None;
                 self.next_frame = NextFrame::default();
+                crate::perf::set_loop_active(crate::perf::LOOP_KICKS_3D, false);
             }
-        }
-        if self.active
-            && !self.reduced_motion
-            && matches!(event, Event::Scroll(_))
-            && self.next_frame.0 == 0
-        {
-            self.last_time = None;
-            self.next_frame = cx.new_next_frame();
         }
     }
 
@@ -959,15 +963,13 @@ impl Widget for KicksMascot3dWidget {
         }
 
         cx.end_turtle_with_area(&mut self.area);
-        if self.active
-            && !self.reduced_motion
-            && !self.gpu_failed
-            && !crate::kicks_fx::is_ambient_paused(now)
-            && self.next_frame.0 == 0
-        {
-            self.next_frame = cx.new_next_frame();
-        }
         DrawStep::done()
+    }
+}
+
+pub(crate) fn resume_if_active(cx: &mut Cx, widget: &WidgetRef) {
+    if let Some(mut mascot) = widget.borrow_mut::<KicksMascot3dWidget>() {
+        mascot.resume_if_active(cx);
     }
 }
 

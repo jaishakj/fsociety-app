@@ -399,7 +399,12 @@ impl App {
                 category_name: product.category.name.clone(),
             });
         self.persist_state();
-        self.render_recently_viewed(cx);
+        if matches!(&self.route, Some(routes::Route::Home)) {
+            self.recently_viewed_dirty = false;
+            self.render_recently_viewed(cx);
+        } else {
+            self.recently_viewed_dirty = true;
+        }
     }
 
     pub(in crate::app) fn render_recently_viewed(&mut self, cx: &mut Cx) {
@@ -617,12 +622,15 @@ impl App {
             crate::ui::set_fireflies_active(cx, &skeleton, true);
         }
         if let Some(worker) = self.data.as_ref() {
+            self.load_watchdog.home_dress = Some(Cx::monotonic_now());
+            self.arm_load_watchdog();
             if let Err(error) = worker.products(fsociety_api::ProductFilters {
                 page: self.home_showcase_page,
                 page_size: Some(HOME_POOL_PAGE_SIZE),
                 sort: Some("newest".to_owned()),
                 ..Default::default()
             }) {
+                self.load_watchdog.home_dress = None;
                 self.home_showcase_page = None;
                 self.ui
                     .label(cx, ids!(home_dress_status))
@@ -743,6 +751,8 @@ impl App {
             .as_api_param()
             .to_owned();
         if let Some(worker) = self.data.as_ref() {
+            self.load_watchdog.home_category = Some(Cx::monotonic_now());
+            self.arm_load_watchdog();
             if let Err(error) = worker.products(fsociety_api::ProductFilters {
                 page: Some(1),
                 page_size: Some(HOME_CATEGORY_PREVIEW_COUNT as u32),
@@ -750,6 +760,7 @@ impl App {
                 sort: Some(sort_param),
                 ..Default::default()
             }) {
+                self.load_watchdog.home_category = None;
                 self.home_category_loading_slug = None;
                 self.home_category_loaded = true;
                 self.ui
@@ -835,6 +846,8 @@ impl App {
             .as_api_param()
             .to_owned();
         if let Some(worker) = self.data.as_ref() {
+            self.load_watchdog.shop = Some(Cx::monotonic_now());
+            self.arm_load_watchdog();
             if let Err(error) = worker.products(fsociety_api::ProductFilters {
                 page: Some(page.max(1)),
                 page_size: Some(CATALOGUE_PAGE_SIZE),
@@ -843,6 +856,7 @@ impl App {
                 sort: Some(sort_param),
                 ..Default::default()
             }) {
+                self.load_watchdog.shop = None;
                 self.catalogue_loading_page = None;
                 self.catalogue_retry_page = Some(page.max(1));
                 self.ui

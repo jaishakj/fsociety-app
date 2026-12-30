@@ -89,6 +89,8 @@ impl App {
         };
         self.set_label_if_changed(cx, ids!(concept_status), status);
         if let Some(worker) = self.data.as_ref() {
+            self.load_watchdog.reality_concepts = Some(Cx::monotonic_now());
+            self.arm_load_watchdog();
             if let Err(error) = worker.concepts(fsociety_api::ConceptFilters {
                 page: Some(target_page),
                 page_size: Some(CONCEPTS_PAGE_SIZE),
@@ -96,6 +98,7 @@ impl App {
                 difficulty: self.active_concept_difficulty.clone(),
                 ..Default::default()
             }) {
+                self.load_watchdog.reality_concepts = None;
                 self.reality_concepts_loading_page = None;
                 self.set_label_if_changed(
                     cx,

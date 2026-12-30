@@ -136,6 +136,18 @@ pub struct App {
     #[rust]
     low_memory_mode: bool,
     #[rust]
+    backdrop_forced_opaque: bool,
+    #[rust]
+    recently_viewed_dirty: bool,
+    #[rust]
+    perf_frames: crate::perf::FrameTracker,
+    #[rust]
+    perf_last_frame_at: Option<f64>,
+    #[rust]
+    load_watchdog: crate::perf::LoadWatchdog,
+    #[rust]
+    wake_scheduler: Option<crate::perf::WakeScheduler>,
+    #[rust]
     next_frame: NextFrame,
     #[rust]
     motion: fsociety_fx::MotionScheduler,
@@ -413,7 +425,197 @@ impl App {
             self.catalogue_items.clone(),
             saved_ids,
             self.persistent_state.settings.show_stock_badges,
+            self.persistent_state.settings.reduced_motion,
         );
+    }
+
+    pub(in crate::app) fn schedule_ambient_resume(&self) {
+        if let Some(wake) = self.wake_scheduler.as_ref() {
+            wake.schedule_after(std::time::Duration::from_secs_f64(
+                crate::perf::AMBIENT_RESUME_SECS,
+            ));
+        }
+    }
+
+    pub(in crate::app) fn arm_load_watchdog(&self) {
+        if let Some(wake) = self.wake_scheduler.as_ref() {
+            wake.schedule_after(std::time::Duration::from_secs_f64(
+                crate::perf::LOAD_WATCHDOG_SECS + 0.05,
+            ));
+        }
+    }
+
+    pub(in crate::app) fn check_load_watchdog(&mut self, cx: &mut Cx) {
+        let now = Cx::monotonic_now();
+        let expired = self
+            .load_watchdog
+            .take_expired(now, crate::perf::LOAD_WATCHDOG_SECS);
+        if !expired.any() {
+            return;
+        }
+        if expired.shop && self.catalogue_loading_page.is_some() {
+            let retry_page = self.catalogue_loading_page.take().unwrap_or(1);
+            self.catalogue_retry_page = Some(retry_page);
+            self.ui
+                .view(cx, ids!(shop_portal_loading_skeleton))
+                .set_visible(cx, false);
+            self.ui
+                .widget(cx, ids!(shop_grid_portal))
+                .set_visible(cx, true);
+            for skeleton_id in [ids!(shop_skeleton_0), ids!(shop_skeleton_1)] {
+                let skeleton = self.ui.widget(cx, skeleton_id);
+                crate::ui::set_fireflies_active(cx, &skeleton, false);
+            }
+            self.ui
+                .widget(cx, ids!(shop_portal_retry_button))
+                .set_visible(cx, matches!(&self.route, Some(routes::Route::Shop)));
+            self.set_label_if_changed(
+                cx,
+                ids!(shop_portal_status),
+                "Catalogue timed out after 8s. Tap retry to load again.",
+            );
+            #[cfg(debug_assertions)]
+            eprintln!("[PERF] watchdog expired: shop page={retry_page}");
+        }
+        if expired.home_dress && !self.home_dress_loaded {
+            self.home_showcase_page = None;
+            self.home_dress_loaded = true;
+            self.ui
+                .view(cx, ids!(home_dress_loading_skeleton))
+                .set_visible(cx, false);
+            for skeleton_id in [ids!(home_dress_skeleton_0), ids!(home_dress_skeleton_1)] {
+                let skeleton = self.ui.widget(cx, skeleton_id);
+                crate::ui::set_fireflies_active(cx, &skeleton, false);
+            }
+            self.set_label_if_changed(
+                cx,
+                ids!(home_dress_status),
+                "Featured picks timed out after 8s.",
+            );
+            #[cfg(debug_assertions)]
+            eprintln!("[PERF] watchdog expired: home_dress");
+        }
+        if expired.home_category && !self.home_category_loaded {
+            self.home_category_loading_slug = None;
+            self.home_category_loaded = true;
+            self.set_label_if_changed(
+                cx,
+                ids!(home_category_subtitle),
+                "Category spotlight timed out after 8s.",
+            );
+            #[cfg(debug_assertions)]
+            eprintln!("[PERF] watchdog expired: home_category");
+        }
+        if expired.shoes && self.shoes_loading {
+            self.shoes_loading = false;
+            self.shoes_loading_page = None;
+            self.shoes_loaded = false;
+            self.shoes_error = Some("Timed out after 8s. Tap retry to reload.".to_owned());
+            self.render_shoes(cx);
+            #[cfg(debug_assertions)]
+            eprintln!("[PERF] watchdog expired: shoes");
+        }
+        if expired.reality_topics && self.reality_topics.is_empty() {
+            let portal = self.ui.widget(cx, ids!(reality_topics_portal_view));
+            crate::list_portals::set_reality_topics_state(
+                cx,
+                &portal,
+                Vec::new(),
+                "Reality topics timed out after 8s.".to_owned(),
+                self.reality_mascot_status_text.clone(),
+                self.persistent_state.settings.mascots_enabled,
+                self.persistent_state.settings.reduced_motion,
+                matches!(
+                    &self.route,
+                    Some(routes::Route::Reality | routes::Route::Topics)
+                ),
+            );
+            #[cfg(debug_assertions)]
+            eprintln!("[PERF] watchdog expired: reality_topics");
+        }
+        if expired.reality_concepts && self.reality_concepts_loading_page.is_some() {
+            self.reality_concepts_loading_page = None;
+            self.set_label_if_changed(
+                cx,
+                ids!(concept_status),
+                "Concepts timed out after 8s. Reopen topic to retry.",
+            );
+            #[cfg(debug_assertions)]
+            eprintln!("[PERF] watchdog expired: reality_concepts");
+        }
+        if expired.product && self.current_product.is_none() {
+            self.set_label_if_changed(
+                cx,
+                ids!(product_name_label),
+                "Product timed out",
+            );
+            self.set_label_if_changed(
+                cx,
+                ids!(product_action_status),
+                "Could not load this piece within 8s. Go back and retry.",
+            );
+            #[cfg(debug_assertions)]
+            eprintln!("[PERF] watchdog expired: product");
+        }
+    }
+
+    pub(in crate::app) fn resume_ambient_loops_if_idle(&mut self, cx: &mut Cx) {
+        let now = Cx::monotonic_now();
+        if crate::kicks_fx::is_ambient_paused(now)
+            || self.is_page_transitioning()
+            || self.persistent_state.settings.reduced_motion
+        {
+            return;
+        }
+        match self.route.as_ref() {
+            Some(routes::Route::Home) => {
+                if self.persistent_state.settings.mascots_enabled {
+                    let hero_mascot = self.ui.widget(cx, ids!(hero_mascot_image));
+                    crate::mascot::resume_if_active(cx, &hero_mascot);
+                    let home_stage = self.ui.widget(cx, ids!(home_editorial_stage));
+                    crate::kicks_fx::resume_editorial_stage_if_active(cx, &home_stage);
+                }
+                if self.persistent_state.settings.ambient_fireflies {
+                    let fireflies = self.ui.widget(cx, ids!(firefly_field));
+                    crate::ui::resume_fireflies_if_active(cx, &fireflies);
+                }
+                let featured_badge = self.ui.widget(cx, ids!(featured_stock_badge));
+                crate::kicks_fx::resume_urgency_badge_if_active(cx, &featured_badge);
+            }
+            Some(routes::Route::Shop) => {
+                if self.persistent_state.settings.ambient_fireflies {
+                    let fireflies = self.ui.widget(cx, ids!(firefly_field));
+                    crate::ui::resume_fireflies_if_active(cx, &fireflies);
+                }
+                // Scroll settled: redraw shop portal once so next-screenful prefetch queues.
+                self.ui.widget(cx, ids!(shop_grid_portal)).redraw(cx);
+            }
+            Some(routes::Route::Shoes) => {
+                let portal = self.ui.widget(cx, ids!(shoes_grid_portal_view));
+                crate::list_portals::resume_shoes_animations(cx, &portal);
+            }
+            Some(routes::Route::Reality | routes::Route::Topics) => {
+                let portal = self.ui.widget(cx, ids!(reality_topics_portal_view));
+                crate::list_portals::resume_reality_animations(cx, &portal);
+            }
+            Some(routes::Route::Product(_)) => {
+                let stage = self.ui.widget(cx, ids!(product_stage_bg));
+                crate::kicks_fx::resume_product_stage_if_active(cx, &stage);
+                let badge = self.ui.widget(cx, ids!(product_stock_badge));
+                crate::kicks_fx::resume_urgency_badge_if_active(cx, &badge);
+            }
+            _ => {}
+        }
+    }
+
+    pub(in crate::app) fn cancel_page_transition(&mut self, cx: &mut Cx) {
+        if self.is_page_transitioning() {
+            self.finish_page_fade(cx);
+        }
+        if self.product_flight.is_some() {
+            self.finish_product_flight(cx);
+        }
+        self.cancel_scroll_to_top();
     }
 
     pub(in crate::app) fn is_page_transitioning(&self) -> bool {
@@ -499,7 +701,8 @@ impl App {
             return;
         }
         let image_widget = self.ui.image(cx, ids!(product_flight_image));
-        let _ = image_widget.load_image_from_data(cx, &bytes);
+        let _ = image_widget.load_image_from_data_async(cx, Path::new(&image_url), bytes);
+        crate::perf::record_decode();
         self.ensure_motion_values();
         self.product_flight = Some(ProductFlightSource {
             return_route,
@@ -522,24 +725,19 @@ impl App {
     }
 
     pub(in crate::app) fn sync_glass_surface_mode(&self, cx: &mut Cx) {
-        let opaque = self.persistent_state.settings.reduced_motion || self.low_memory_mode;
+        // Only dock pill and search droplet use WaterDropGlass (GaussRoundedView);
+        // header, search bars, buy bar, and sheet are OpaqueChromeBar with identical geometry.
+        let opaque = self.persistent_state.settings.reduced_motion
+            || self.low_memory_mode
+            || self.backdrop_forced_opaque;
+        crate::perf::set_backdrop_refract_active(!opaque);
         for (id, default_scale) in [
-            (ids!(floating_header_bar), 0.35),
-            (ids!(search_input_bar), 0.35),
-            (ids!(search_recent_bar), 0.35),
-            (ids!(search_trending_bar), 0.35),
-            (ids!(product_sticky_buy_glass), 0.35),
             (ids!(dock_glass_shell), 0.25),
             (ids!(search_glass_shell), 1.0),
-            (ids!(sheet_glass_shell), 0.55),
         ] {
             let widget = self.ui.widget(cx, id);
             crate::glass::set_glass_opaque_surface(cx, &widget, opaque);
-            let scale = if self.low_memory_mode {
-                0.0
-            } else {
-                default_scale
-            };
+            let scale = if opaque { 0.0 } else { default_scale };
             crate::glass::set_glass_refraction_scale(cx, &widget, scale);
         }
     }
@@ -919,7 +1117,11 @@ impl App {
                 } else if let Some(target) = this.press_target.as_ref() {
                     this.apply_press_scale(cx, target, scale_down);
                 }
-                if scale_down > 1.0 && !this.low_memory_mode {
+                if scale_down > 1.0
+                    && !this.low_memory_mode
+                    && !this.backdrop_forced_opaque
+                    && !this.persistent_state.settings.reduced_motion
+                {
                     let shell = this.ui.widget(cx, ids!(search_glass_shell));
                     crate::glass::set_glass_refraction_scale(cx, &shell, 1.25);
                 }
@@ -1008,7 +1210,10 @@ impl App {
                 } else if let Some(target) = this.press_target.take() {
                     this.apply_press_scale(cx, &target, 1.0);
                 }
-                if !this.low_memory_mode {
+                if !this.low_memory_mode
+                    && !this.backdrop_forced_opaque
+                    && !this.persistent_state.settings.reduced_motion
+                {
                     let shell = this.ui.widget(cx, ids!(search_glass_shell));
                     crate::glass::set_glass_refraction_scale(cx, &shell, 1.0);
                 }
@@ -1145,7 +1350,10 @@ impl App {
                 } else if let Some(target) = this.press_target.take() {
                     this.apply_press_scale(cx, &target, 1.0);
                 }
-                if !this.low_memory_mode {
+                if !this.low_memory_mode
+                    && !this.backdrop_forced_opaque
+                    && !this.persistent_state.settings.reduced_motion
+                {
                     let shell = this.ui.widget(cx, ids!(search_glass_shell));
                     crate::glass::set_glass_refraction_scale(cx, &shell, 1.0);
                 }
@@ -1308,6 +1516,7 @@ impl App {
                     .load_image_from_data_async(cx, Path::new(url), bytes)
                     .is_ok()
             {
+                crate::perf::record_decode();
                 self.loaded_image_urls
                     .insert(image_id.to_vec(), url.to_owned());
                 return;
@@ -1335,12 +1544,20 @@ impl App {
                 results.push(result);
             }
         }
+        let mut dirty_shop = false;
+        let mut dirty_bag = false;
+        let mut dirty_wishlist = false;
+        let mut dirty_shoes = false;
         for result in results {
             let targets: Vec<_> = self
                 .image_targets
                 .iter()
                 .filter_map(|(image_id, url)| (url == &result.url).then_some(image_id.clone()))
                 .collect();
+            let shop_portal = self.ui.widget(cx, ids!(shop_grid_portal));
+            let bag_portal = self.ui.widget(cx, ids!(bag_items_portal));
+            let wishlist_portal = self.ui.widget(cx, ids!(wishlist_items_portal));
+            let shoes_portal = self.ui.widget(cx, ids!(shoes_grid_portal_view));
             match result.bytes {
                 Ok(bytes) if !bytes.is_empty() => {
                     for image_id in targets {
@@ -1354,34 +1571,69 @@ impl App {
                             )
                             .is_ok()
                         {
+                            crate::perf::record_decode();
                             self.image_targets.remove(&image_id);
                             self.loaded_image_urls
                                 .insert(image_id.clone(), result.url.clone());
                             self.begin_image_fade(cx, image_id);
                         }
                     }
+                    crate::shop_portal::notify_shop_portal_image_result(
+                        &shop_portal,
+                        &result.url,
+                        true,
+                    );
+                    crate::list_portals::notify_bag_portal_image_result(&bag_portal, &result.url);
+                    crate::list_portals::notify_wishlist_portal_image_result(
+                        &wishlist_portal,
+                        &result.url,
+                    );
+                    crate::list_portals::notify_shoes_portal_image_result(
+                        &shoes_portal,
+                        &result.url,
+                    );
                     match self.route.as_ref() {
-                        Some(routes::Route::Shop) => {
-                            self.ui.widget(cx, ids!(shop_grid_portal)).redraw(cx);
-                        }
-                        Some(routes::Route::Checkout) => {
-                            self.ui.widget(cx, ids!(bag_items_portal)).redraw(cx);
-                        }
-                        Some(routes::Route::Wishlist) => {
-                            self.ui.widget(cx, ids!(wishlist_items_portal)).redraw(cx);
-                        }
-                        Some(routes::Route::Shoes) => {
-                            self.ui.widget(cx, ids!(shoes_grid_portal_view)).redraw(cx);
-                        }
+                        Some(routes::Route::Shop) => dirty_shop = true,
+                        Some(routes::Route::Checkout) => dirty_bag = true,
+                        Some(routes::Route::Wishlist) => dirty_wishlist = true,
+                        Some(routes::Route::Shoes) => dirty_shoes = true,
                         _ => {}
                     }
                 }
                 Ok(_) => {
+                    crate::shop_portal::notify_shop_portal_image_result(
+                        &shop_portal,
+                        &result.url,
+                        false,
+                    );
+                    crate::list_portals::notify_bag_portal_image_result(&bag_portal, &result.url);
+                    crate::list_portals::notify_wishlist_portal_image_result(
+                        &wishlist_portal,
+                        &result.url,
+                    );
+                    crate::list_portals::notify_shoes_portal_image_result(
+                        &shoes_portal,
+                        &result.url,
+                    );
                     for image_id in targets {
                         self.image_targets.remove(&image_id);
                     }
                 }
                 Err(_) => {
+                    crate::shop_portal::notify_shop_portal_image_result(
+                        &shop_portal,
+                        &result.url,
+                        false,
+                    );
+                    crate::list_portals::notify_bag_portal_image_result(&bag_portal, &result.url);
+                    crate::list_portals::notify_wishlist_portal_image_result(
+                        &wishlist_portal,
+                        &result.url,
+                    );
+                    crate::list_portals::notify_shoes_portal_image_result(
+                        &shoes_portal,
+                        &result.url,
+                    );
                     let product_hero_failed =
                         matches!(&self.route, Some(routes::Route::Product(_)))
                             && targets
@@ -1408,6 +1660,21 @@ impl App {
                 }
             }
         }
+        // Batch redraw once per affected portal instead of once per decoded image.
+        if dirty_shop {
+            let shop_portal = self.ui.widget(cx, ids!(shop_grid_portal));
+            shop_portal.redraw(cx);
+            self.request_motion_frame(cx);
+        }
+        if dirty_bag {
+            self.ui.widget(cx, ids!(bag_items_portal)).redraw(cx);
+        }
+        if dirty_wishlist {
+            self.ui.widget(cx, ids!(wishlist_items_portal)).redraw(cx);
+        }
+        if dirty_shoes {
+            self.ui.widget(cx, ids!(shoes_grid_portal_view)).redraw(cx);
+        }
     }
 
     fn drain_api_events(&mut self, cx: &mut Cx) {
@@ -1423,6 +1690,7 @@ impl App {
                     filters,
                     result: Ok(response),
                 } if self.is_shoes_request(&filters) => {
+                    self.load_watchdog.shoes = None;
                     self.shoes_loading = false;
                     self.shoes_loading_page = None;
                     self.shoes_loaded = true;
@@ -1447,6 +1715,7 @@ impl App {
                     filters,
                     result: Err(error),
                 } if self.is_shoes_request(&filters) => {
+                    self.load_watchdog.shoes = None;
                     self.shoes_loading = false;
                     self.shoes_loading_page = None;
                     self.shoes_loaded = false;
@@ -1457,6 +1726,7 @@ impl App {
                     filters,
                     result: Ok(response),
                 } if self.is_home_category_request(&filters) => {
+                    self.load_watchdog.home_category = None;
                     self.home_category_loading_slug = None;
                     if response.items.is_empty()
                         && self.home_category_tried_slugs.len() < self.catalogue_categories.len()
@@ -1482,6 +1752,7 @@ impl App {
                     filters,
                     result: Err(error),
                 } if self.is_home_category_request(&filters) => {
+                    self.load_watchdog.home_category = None;
                     self.home_category_loading_slug = None;
                     self.home_category_loaded = true;
                     self.ui
@@ -1493,6 +1764,7 @@ impl App {
                     filters,
                     result: Ok(response),
                 } if self.is_home_dress_request(&filters) => {
+                    self.load_watchdog.home_dress = None;
                     if response.items.is_empty() && filters.page.unwrap_or(1) > 1 {
                         self.home_showcase_page = None;
                         self.request_home_showcase_page(cx, 1);
@@ -1523,6 +1795,7 @@ impl App {
                     filters,
                     result: Err(error),
                 } if self.is_home_dress_request(&filters) => {
+                    self.load_watchdog.home_dress = None;
                     self.home_showcase_page = None;
                     self.home_dress_loaded = true;
                     self.ui
@@ -1540,6 +1813,7 @@ impl App {
                     filters,
                     result: Ok(response),
                 } if self.is_current_catalogue_request(&filters) => {
+                    self.load_watchdog.shop = None;
                     self.catalogue_loading_page = None;
                     self.catalogue_retry_page = None;
                     self.ui
@@ -1592,6 +1866,7 @@ impl App {
                     filters,
                     result: Err(error),
                 } if self.is_current_catalogue_request(&filters) => {
+                    self.load_watchdog.shop = None;
                     self.catalogue_loading_page = None;
                     self.ui
                         .view(cx, ids!(shop_portal_loading_skeleton))
@@ -1619,6 +1894,7 @@ impl App {
                     result: Ok(mut product),
                 } if matches!(&self.route, Some(routes::Route::Product(current)) if current == &slug) =>
                 {
+                    self.load_watchdog.product = None;
                     product.images.sort_by_key(|image| image.position);
                     let same_product = self
                         .current_product
@@ -1660,6 +1936,7 @@ impl App {
                     result: Err(error),
                 } if matches!(&self.route, Some(routes::Route::Product(current)) if current == &slug) =>
                 {
+                    self.load_watchdog.product = None;
                     let has_cached = self
                         .current_product
                         .as_ref()
@@ -1722,10 +1999,12 @@ impl App {
                     );
                 }
                 data::DataEvent::Topics(Ok(topics)) => {
+                    self.load_watchdog.reality_topics = None;
                     self.reality_topics = topics;
                     self.sync_reality_topics_portal(cx);
                 }
                 data::DataEvent::Topics(Err(error)) => {
+                    self.load_watchdog.reality_topics = None;
                     let portal = self.ui.widget(cx, ids!(reality_topics_portal_view));
                     crate::list_portals::set_reality_topics_state(
                         cx,
@@ -1745,6 +2024,7 @@ impl App {
                     filters,
                     result: Ok(response),
                 } if self.is_current_concepts_request(&filters) => {
+                    self.load_watchdog.reality_concepts = None;
                     self.reality_concepts_loading_page = None;
                     self.reality_concept_page = response.page.max(1);
                     self.reality_concept_total = response.total;
@@ -1764,6 +2044,7 @@ impl App {
                     filters,
                     result: Err(error),
                 } if self.is_current_concepts_request(&filters) => {
+                    self.load_watchdog.reality_concepts = None;
                     self.reality_concepts_loading_page = None;
                     self.set_label_if_changed(
                         cx,
@@ -1968,6 +2249,7 @@ impl AppMain for App {
     fn handle_event(&mut self, cx: &mut Cx, event: &Event) {
         if matches!(event, Event::Scroll(_)) || self.is_page_transitioning() {
             crate::kicks_fx::notify_scroll_activity(Cx::monotonic_now());
+            self.schedule_ambient_resume();
         }
         if let Event::BackPressed { handled } = event {
             if !handled.get() && self.navigate_back(cx) {
@@ -1975,11 +2257,40 @@ impl AppMain for App {
             }
         }
         if let Some(next) = self.next_frame.is_event(event) {
+            if let Some(prev) = self.perf_last_frame_at {
+                let dt_ms = (next.time - prev) * 1000.0;
+                if dt_ms > 0.0 && dt_ms < 250.0 {
+                    self.perf_frames.record_ms(dt_ms);
+                }
+            }
+            self.perf_last_frame_at = Some(next.time);
+            if !self.backdrop_forced_opaque
+                && !self.low_memory_mode
+                && !self.persistent_state.settings.reduced_motion
+                && self.perf_frames.should_trigger_auto_opaque()
+            {
+                self.backdrop_forced_opaque = true;
+                self.sync_glass_surface_mode(cx);
+                #[cfg(debug_assertions)]
+                eprintln!(
+                    "[PERF] auto-opaque fallback engaged (p95 > {:.1}ms)",
+                    crate::perf::AUTO_OPAQUE_P95_MS
+                );
+            }
             let home_visible = matches!(
                 &self.route,
                 Some(routes::Route::Home | routes::Route::Shop | routes::Route::Shoes)
             );
             let mut animation_active = false;
+
+            if matches!(&self.route, Some(routes::Route::Shop)) {
+                let shop_portal = self.ui.widget(cx, ids!(shop_grid_portal));
+                if crate::shop_portal::shop_portal_has_active_fades(&shop_portal)
+                    && crate::shop_portal::tick_shop_portal_fades(cx, &shop_portal, next.time)
+                {
+                    animation_active = true;
+                }
+            }
 
             if !self.active_image_fades.is_empty() {
                 let now = Cx::monotonic_now();
@@ -2215,6 +2526,26 @@ impl AppMain for App {
                 }
             }
 
+            crate::perf::set_loop_active(crate::perf::LOOP_APP_MOTION, animation_active);
+            #[cfg(debug_assertions)]
+            if self.perf_frames.hud_due(next.time) {
+                let summary = self.perf_frames.summary();
+                let img_stats = self
+                    .image_loader
+                    .as_ref()
+                    .map(images::ImageLoader::stats)
+                    .unwrap_or_default();
+                let hud = crate::perf::format_hud_line(
+                    summary,
+                    img_stats,
+                    crate::perf::backdrop_label(),
+                    crate::perf::active_loops(),
+                );
+                self.set_label_if_changed(cx, ids!(debug_perf_hud), &hud);
+            }
+            if !animation_active {
+                self.perf_last_frame_at = None;
+            }
             self.next_frame = if animation_active {
                 cx.new_next_frame()
             } else {
@@ -2229,10 +2560,7 @@ impl AppMain for App {
         // so Makepad's ScrollBar stays in ScrollDirection::Free on every swipe.
         for release in self.collect_pointer_releases(event) {
             if !self.is_over_floating_chrome(cx, &release) {
-                if let Some(route) = self
-                    .catalogue_image_tap(cx, &release)
-                    .or_else(|| self.catalogue_image_tap(cx, &release))
-                {
+                if let Some(route) = self.catalogue_image_tap(cx, &release) {
                     if let routes::Route::Product(ref slug) = route {
                         if let Some(product) = self.find_cached_product(slug) {
                             if let Some(img_url) = product

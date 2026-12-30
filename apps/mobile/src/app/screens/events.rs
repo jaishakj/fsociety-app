@@ -20,6 +20,7 @@ impl MatchEvent for App {
         let data_degraded = data_worker.is_degraded();
         self.data = Some(data_worker);
         self.persist_worker = Some(crate::persist::PersistWorker::new());
+        self.wake_scheduler = Some(crate::perf::WakeScheduler::new());
         self.kicks_mascot_status_text =
             "Swipe 360° to orbit Kaiyo · Tap to flex sneakers".to_owned();
         self.reality_mascot_status_text = "The Reality companion is listening.".to_owned();
@@ -53,9 +54,14 @@ impl MatchEvent for App {
         self.set_search_panel_open(cx, false);
         self.sync_glass_surface_mode(cx);
         #[cfg(debug_assertions)]
-        self.ui
-            .widget(cx, ids!(debug_perf_graph))
-            .set_visible(cx, true);
+        {
+            self.ui
+                .widget(cx, ids!(debug_perf_graph))
+                .set_visible(cx, true);
+            self.ui
+                .view(cx, ids!(debug_perf_hud_wrap))
+                .set_visible(cx, true);
+        }
         if let Some(worker) = self.data.as_ref() {
             let _ = worker.categories();
             // Load an existing Android Keystore session so the account and
@@ -80,6 +86,8 @@ impl MatchEvent for App {
     fn handle_signal(&mut self, cx: &mut Cx) {
         self.drain_api_events(cx);
         self.drain_image_events(cx);
+        self.check_load_watchdog(cx);
+        self.resume_ambient_loops_if_idle(cx);
         self.maybe_load_more_products(cx);
         self.maybe_load_more_shoes(cx);
         self.maybe_load_more_concepts(cx);

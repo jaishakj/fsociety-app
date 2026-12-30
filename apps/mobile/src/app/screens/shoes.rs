@@ -133,6 +133,8 @@ impl App {
         self.render_shoes_with_status(cx, status);
 
         if let Some(worker) = self.data.as_ref() {
+            self.load_watchdog.shoes = Some(Cx::monotonic_now());
+            self.arm_load_watchdog();
             if let Err(error) = worker.products(fsociety_api::ProductFilters {
                 page: Some(target_page),
                 page_size: Some(SHOES_PAGE_SIZE),
@@ -140,6 +142,7 @@ impl App {
                 sort: Some("newest".to_owned()),
                 ..Default::default()
             }) {
+                self.load_watchdog.shoes = None;
                 self.shoes_loading = false;
                 self.shoes_loading_page = None;
                 self.shoes_loaded = false;

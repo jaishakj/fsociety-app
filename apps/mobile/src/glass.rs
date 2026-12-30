@@ -123,6 +123,19 @@ script_mod! {
                     sdf.clear(self.shadow_color * (v * self.shadow_alpha))
                 }
 
+                let screen_pos = self.rect_pos2 + self.pos * self.rect_size3
+
+                // Fast solid chrome fallback: skip all 3 scene_texture taps, dome math,
+                // saturation boost, inner shadow, and rim shading on opaque surfaces.
+                if self.opaque_surface > 0.5 {
+                    let noise = (Math.random_2d(screen_pos) - 0.5) * 0.002
+                    sdf.fill_keep(vec4(self.fallback_color.rgb + noise, 1.0))
+                    if self.border_width > 0.0 {
+                        sdf.stroke(vec4(self.border_color.rgb, max(self.border_alpha, 0.16)), self.border_width)
+                    }
+                    return sdf.result * self.layer_opacity
+                }
+
                 // Water-drop cross-section: flat crystal-clear centre, curved
                 // circular dome strictly inside the outer `T` point edge band.
                 let depth = max(-sdf.shape, 0.0)
@@ -137,7 +150,6 @@ script_mod! {
 
                 // Displace inward & magnify strictly inside the edge band; zero in centre.
                 let src = max(self.source_size, vec2(1.0, 1.0))
-                let screen_pos = self.rect_pos2 + self.pos * self.rect_size3
                 let base_uv = clamp(screen_pos / src, vec2(0.0, 0.0), vec2(1.0, 1.0))
                 let shift_px = self.lensing_strength * self.refraction_scale * slope * live_mask
                 let offset = (normal * shift_px) / src

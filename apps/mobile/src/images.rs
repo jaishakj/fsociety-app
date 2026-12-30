@@ -9,16 +9,45 @@ use std::{
     io::{Read, Write},
     net::{IpAddr, Ipv4Addr},
     path::{Path, PathBuf},
-    sync::{mpsc, Arc, Condvar, Mutex},
+    sync::{
+        atomic::{AtomicU64, Ordering},
+        mpsc, Arc, Condvar, Mutex,
+    },
     thread,
     time::Duration,
 };
 
-const WORKER_COUNT: usize = 2;
-const MEMORY_CACHE_BUDGET: usize = 20 * 1024 * 1024;
+const WORKER_COUNT: usize = 4;
+const MEMORY_CACHE_BUDGET: usize = 48 * 1024 * 1024;
 const DISK_CACHE_BUDGET: u64 = 128 * 1024 * 1024;
 const MAX_IMAGE_BYTES: u64 = 8 * 1024 * 1024;
 pub const DISK_CACHE_LIMIT_BYTES: u64 = DISK_CACHE_BUDGET;
+/// Target decode bounds for product imagery (applied via Makepad `downscale_to_drawn_size`).
+#[allow(dead_code)]
+pub const TARGET_GRID_PX: u32 = 540;
+#[allow(dead_code)]
+pub const TARGET_PDP_PX: u32 = 1080;
+
+#[derive(Clone, Copy, Debug, Default)]
+pub struct ImageStats {
+    pub mem_hits: u64,
+    pub disk_hits: u64,
+    #[allow(dead_code)]
+    pub network_fetches: u64,
+    pub misses: u64,
+    pub cancelled: u64,
+    pub queue_depth: usize,
+    pub mem_used_bytes: usize,
+}
+
+#[derive(Default)]
+struct ImageCounters {
+    mem_hits: AtomicU64,
+    disk_hits: AtomicU64,
+    network_fetches: AtomicU64,
+    misses: AtomicU64,
+    cancelled: AtomicU64,
+}
 
 #[derive(Debug)]
 pub struct ImageResult {
@@ -42,8 +71,21 @@ struct PriorityQueue {
 impl PriorityQueue {
     fn push(&mut self, url: String, priority: ImagePriority) {
         match priority {
-            ImagePriority::Visible => self.visible.push_back(url),
-            ImagePriority::Prefetch => self.prefetch.push_back(url),
+            ImagePriority::Visible => {
+                if self.visible.iter().any(|existing| existing == &url) {
+                    return;
+                }
+                self.prefetch.retain(|existing| existing != &url);
+                self.visible.push_back(url);
+            }
+            ImagePriority::Prefetch => {
+                if self.visible.iter().any(|existing| existing == &url)
+                    || self.prefetch.iter().any(|existing| existing == &url)
+                {
+                    return;
+                }
+                self.prefetch.push_back(url);
+            }
         }
     }
 
@@ -53,8 +95,35 @@ impl PriorityQueue {
             .or_else(|| self.prefetch.pop_front())
     }
 
+    fn len(&self) -> usize {
+        self.visible.len() + self.prefetch.len()
+    }
+
     fn clear_prefetch(&mut self) -> Vec<String> {
         self.prefetch.drain(..).collect()
+    }
+
+    fn cancel_except(&mut self, keep: &HashSet<String>) -> Vec<String> {
+        let mut dropped = Vec::new();
+        let mut kept_visible = VecDeque::with_capacity(self.visible.len());
+        for url in self.visible.drain(..) {
+            if keep.contains(&url) {
+                kept_visible.push_back(url);
+            } else {
+                dropped.push(url);
+            }
+        }
+        self.visible = kept_visible;
+        let mut kept_prefetch = VecDeque::with_capacity(self.prefetch.len());
+        for url in self.prefetch.drain(..) {
+            if keep.contains(&url) {
+                kept_prefetch.push_back(url);
+            } else {
+                dropped.push(url);
+            }
+        }
+        self.prefetch = kept_prefetch;
+        dropped
     }
 }
 
@@ -119,6 +188,22 @@ impl MemoryCache {
         }
     }
 
+    fn trim_to(&mut self, target_bytes: usize) {
+        while self.used_bytes > target_bytes {
+            let Some(oldest) = self
+                .entries
+                .iter()
+                .min_by_key(|(_, entry)| entry.last_used)
+                .map(|(key, _)| key.clone())
+            else {
+                break;
+            };
+            if let Some(removed) = self.entries.remove(&oldest) {
+                self.used_bytes = self.used_bytes.saturating_sub(removed.bytes.len());
+            }
+        }
+    }
+
     fn clear(&mut self) {
         self.entries.clear();
         self.used_bytes = 0;
@@ -135,12 +220,13 @@ struct SharedState {
 pub struct ImageLoader {
     queue: Arc<(Mutex<PriorityQueue>, Condvar)>,
     state: Arc<Mutex<SharedState>>,
+    counters: Arc<ImageCounters>,
     results: mpsc::Sender<ImageResult>,
     cache_dir: PathBuf,
 }
 
 impl ImageLoader {
-    /// Create up to two background fetch workers draining visible URLs before prefetch URLs.
+    /// Create up to four background fetch workers draining visible URLs before prefetch URLs.
     /// `cache_dir` must point into the app's private cache directory.
     /// Never panics if the OS refuses to spawn a worker thread under memory pressure.
     pub fn new(cache_dir: PathBuf) -> (Self, mpsc::Receiver<ImageResult>) {
@@ -149,6 +235,7 @@ impl ImageLoader {
             memory: Some(MemoryCache::new(MEMORY_CACHE_BUDGET)),
             in_flight: HashSet::new(),
         }));
+        let counters = Arc::new(ImageCounters::default());
         let queue = Arc::new((Mutex::new(PriorityQueue::default()), Condvar::new()));
         let mut spawned = 0usize;
         for worker_index in 0..WORKER_COUNT {
@@ -156,9 +243,10 @@ impl ImageLoader {
             let results = result_tx.clone();
             let worker_cache_dir = cache_dir.clone();
             let state = Arc::clone(&state);
+            let counters = Arc::clone(&counters);
             if thread::Builder::new()
                 .name(format!("fsociety-image-{worker_index}"))
-                .spawn(move || worker(queue, results, worker_cache_dir, state))
+                .spawn(move || worker(queue, results, worker_cache_dir, state, counters))
                 .is_ok()
             {
                 spawned += 1;
@@ -173,11 +261,32 @@ impl ImageLoader {
             Self {
                 queue,
                 state,
+                counters,
                 results: result_tx,
                 cache_dir,
             },
             result_rx,
         )
+    }
+
+    /// Snapshot current queue depth, cache hits/misses, cancellations, and RAM usage.
+    pub fn stats(&self) -> ImageStats {
+        let queue_depth = self.queue.0.lock().map(|q| q.len()).unwrap_or(0);
+        let mem_used_bytes = self
+            .state
+            .lock()
+            .ok()
+            .and_then(|s| s.memory.as_ref().map(|m| m.used_bytes))
+            .unwrap_or(0);
+        ImageStats {
+            mem_hits: self.counters.mem_hits.load(Ordering::Relaxed),
+            disk_hits: self.counters.disk_hits.load(Ordering::Relaxed),
+            network_fetches: self.counters.network_fetches.load(Ordering::Relaxed),
+            misses: self.counters.misses.load(Ordering::Relaxed),
+            cancelled: self.counters.cancelled.load(Ordering::Relaxed),
+            queue_depth,
+            mem_used_bytes,
+        }
     }
 
     /// Returns true if no image worker thread could be spawned (low-memory pressure).
@@ -187,11 +296,44 @@ impl ImageLoader {
 
     /// Release in-memory image bytes and queued prefetches under memory pressure.
     /// The private disk cache remains intact for fast re-reads.
+    #[allow(dead_code)]
     pub fn trim_memory(&self) {
         self.clear_prefetch();
         if let Ok(mut state) = self.state.lock() {
             if let Some(cache) = state.memory.as_mut() {
                 cache.clear();
+            }
+        }
+    }
+
+    /// Soft-evict LRU entries down to half the RAM budget on route switches in
+    /// low-memory mode so hot visible thumbnails stay cached without popping.
+    pub fn trim_to_half(&self) {
+        self.clear_prefetch();
+        if let Ok(mut state) = self.state.lock() {
+            if let Some(cache) = state.memory.as_mut() {
+                cache.trim_to(MEMORY_CACHE_BUDGET / 2);
+            }
+        }
+    }
+
+    /// Cancel queued offscreen URLs not present in `keep` so workers focus on the viewport.
+    pub fn cancel_offscreen_except(&self, keep: &HashSet<String>) {
+        let dropped = {
+            let (lock, _) = &*self.queue;
+            let Ok(mut q) = lock.lock() else {
+                return;
+            };
+            q.cancel_except(keep)
+        };
+        if !dropped.is_empty() {
+            self.counters
+                .cancelled
+                .fetch_add(dropped.len() as u64, Ordering::Relaxed);
+            if let Ok(mut state) = self.state.lock() {
+                for url in dropped {
+                    state.in_flight.remove(&url);
+                }
             }
         }
     }
@@ -207,6 +349,9 @@ impl ImageLoader {
             q.clear_prefetch()
         };
         if !dropped.is_empty() {
+            self.counters
+                .cancelled
+                .fetch_add(dropped.len() as u64, Ordering::Relaxed);
             if let Ok(mut state) = self.state.lock() {
                 for url in dropped {
                     state.in_flight.remove(&url);
@@ -268,10 +413,15 @@ impl ImageLoader {
     pub fn cached_bytes(&self, url: &str) -> Option<Arc<[u8]>> {
         parse_image_url(url).ok()?;
         let mut state = self.state.lock().ok()?;
-        state.memory.as_mut()?.get(url)
+        let hit = state.memory.as_mut()?.get(url);
+        if hit.is_some() {
+            self.counters.mem_hits.fetch_add(1, Ordering::Relaxed);
+        }
+        hit
     }
 
     /// Queue a URL once with explicit priority (`Visible` always preempts `Prefetch`).
+    /// Re-requesting an already-queued `Prefetch` URL as `Visible` promotes it.
     pub fn load_with_priority(
         &self,
         url: impl Into<String>,
@@ -279,17 +429,19 @@ impl ImageLoader {
     ) -> Result<(), String> {
         let url = url.into();
         parse_image_url(&url)?;
-        let cached = {
+        let (cached, already_in_flight) = {
             let mut state = self
                 .state
                 .lock()
                 .map_err(|_| "image cache is unavailable".to_owned())?;
             if let Some(bytes) = state.memory.as_mut().and_then(|cache| cache.get(&url)) {
-                Some(bytes)
+                self.counters.mem_hits.fetch_add(1, Ordering::Relaxed);
+                (Some(bytes), false)
             } else if !state.in_flight.insert(url.clone()) {
-                return Ok(());
+                (None, true)
             } else {
-                None
+                self.counters.misses.fetch_add(1, Ordering::Relaxed);
+                (None, false)
             }
         };
         if let Some(bytes) = cached {
@@ -297,6 +449,17 @@ impl ImageLoader {
                 url,
                 bytes: Ok(bytes),
             })?;
+            return Ok(());
+        }
+        if already_in_flight {
+            if priority == ImagePriority::Visible {
+                let (lock, _) = &*self.queue;
+                if let Ok(mut q) = lock.lock() {
+                    if q.prefetch.iter().any(|existing| existing == &url) {
+                        q.push(url, ImagePriority::Visible);
+                    }
+                }
+            }
             return Ok(());
         }
 
@@ -335,6 +498,7 @@ fn worker(
     results: mpsc::Sender<ImageResult>,
     cache_dir: PathBuf,
     state: Arc<Mutex<SharedState>>,
+    counters: Arc<ImageCounters>,
 ) {
     let client = reqwest::blocking::Client::builder()
         .connect_timeout(Duration::from_secs(4))
@@ -369,7 +533,7 @@ fn worker(
             }
         };
         let result = match &client {
-            Ok(client) => fetch_bytes(client, &url, &cache_dir),
+            Ok(client) => fetch_bytes(client, &url, &cache_dir, &counters),
             Err(error) => Err(error.clone()),
         };
         if let Ok(bytes) = &result {
@@ -393,6 +557,7 @@ fn fetch_bytes(
     client: &reqwest::blocking::Client,
     url: &str,
     cache_dir: &Path,
+    counters: &ImageCounters,
 ) -> Result<Arc<[u8]>, String> {
     parse_image_url(url)?;
     let path = cache_path(cache_dir, url);
@@ -400,12 +565,15 @@ fn fetch_bytes(
         if metadata.len() > 0 && metadata.len() <= MAX_IMAGE_BYTES {
             if let Ok(bytes) = fs::read(&path) {
                 if !bytes.is_empty() {
+                    counters.disk_hits.fetch_add(1, Ordering::Relaxed);
                     return Ok(Arc::from(bytes));
                 }
             }
         }
         let _ = fs::remove_file(&path);
     }
+
+    counters.network_fetches.fetch_add(1, Ordering::Relaxed);
 
     let response = client
         .get(url)
@@ -641,9 +809,29 @@ mod tests {
         q.push("https://a.test/1".into(), super::ImagePriority::Prefetch);
         q.push("https://a.test/2".into(), super::ImagePriority::Visible);
         q.push("https://a.test/3".into(), super::ImagePriority::Prefetch);
+        // Promoting an existing prefetch URL moves it into visible without duplicating.
+        q.push("https://a.test/3".into(), super::ImagePriority::Visible);
+        assert_eq!(q.len(), 3);
         assert_eq!(q.pop().as_deref(), Some("https://a.test/2"));
+        assert_eq!(q.pop().as_deref(), Some("https://a.test/3"));
         let dropped = q.clear_prefetch();
+        assert_eq!(dropped.len(), 1);
+        assert!(q.pop().is_none());
+    }
+
+    #[test]
+    fn priority_queue_cancels_offscreen_urls_not_in_keep_set() {
+        let mut q = super::PriorityQueue::default();
+        q.push("https://a.test/keep".into(), super::ImagePriority::Visible);
+        q.push("https://a.test/drop1".into(), super::ImagePriority::Visible);
+        q.push(
+            "https://a.test/drop2".into(),
+            super::ImagePriority::Prefetch,
+        );
+        let keep = std::collections::HashSet::from(["https://a.test/keep".to_owned()]);
+        let dropped = q.cancel_except(&keep);
         assert_eq!(dropped.len(), 2);
+        assert_eq!(q.pop().as_deref(), Some("https://a.test/keep"));
         assert!(q.pop().is_none());
     }
 
