@@ -33,8 +33,8 @@ script_mod! {
     let theme_transparent = #(ScriptValue::from_color(fsociety_theme::GLASS_RAISED.with_alpha(0x00)))
     let theme_press_wash = #(ScriptValue::from_color(fsociety_theme::GLASS_EDGE_LIGHT.with_alpha(0x16)))
     let theme_steel = #(ScriptValue::from_color(fsociety_theme::STEEL.to_rgba_u32()))
-    let theme_kicks_surface = #(ScriptValue::from_color(fsociety_theme::KICKS_SURFACE.with_alpha(0xee)))
-    let theme_kicks_raised = #(ScriptValue::from_color(fsociety_theme::KICKS_RAISED.with_alpha(0xe4)))
+    let theme_kicks_surface = #(ScriptValue::from_color(fsociety_theme::KICKS_SURFACE.to_rgba_u32()))
+    let theme_kicks_raised = #(ScriptValue::from_color(fsociety_theme::KICKS_RAISED.to_rgba_u32()))
     let theme_kicks_studio = #(ScriptValue::from_color(fsociety_theme::PANEL_SUBTLE.to_rgba_u32()))
     let theme_kicks_steel_border = #(ScriptValue::from_color(fsociety_theme::STEEL.with_alpha(0x28)))
     let theme_kicks_volt = #(ScriptValue::from_color(fsociety_theme::KICKS_VOLT.to_rgba_u32()))
@@ -45,7 +45,6 @@ script_mod! {
     let ShoesDropPreviewCard = RoundedView{
         width: 158
         height: 248
-        new_batch: true
         show_bg: true
         flow: Overlay
         draw_bg +: {
@@ -147,7 +146,6 @@ script_mod! {
                 RoundedView{
                     width: Fill
                     height: 140
-                    new_batch: true
                     show_bg: true
                     flow: Right
                     spacing: 12
@@ -332,7 +330,6 @@ script_mod! {
                 RoundedView{
                     width: Fill
                     height: 116
-                    new_batch: true
                     show_bg: true
                     flow: Right
                     spacing: 12
@@ -763,7 +760,6 @@ script_mod! {
                 shoes_left_card := RoundedView{
                     width: Fill
                     height: 280
-                    new_batch: true
                     show_bg: true
                     flow: Overlay
                     draw_bg +: {
@@ -844,7 +840,6 @@ script_mod! {
                 shoes_right_card := RoundedView{
                     width: Fill
                     height: 280
-                    new_batch: true
                     show_bg: true
                     flow: Overlay
                     draw_bg +: {

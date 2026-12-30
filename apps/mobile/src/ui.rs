@@ -62,11 +62,11 @@ script_mod! {
     let theme_glass_primary_hover = #(ScriptValue::from_color(fsociety_theme::SIGNAL_APPLE_CTA_HOVER.with_alpha(0xf8)))
     let theme_glass_primary_down = #(ScriptValue::from_color(fsociety_theme::SIGNAL_APPLE_CTA_DOWN.with_alpha(0xee)))
     let theme_glass_well = #(ScriptValue::from_color(fsociety_theme::VOID.with_alpha(0xaa)))
-    let theme_glass_surface = #(ScriptValue::from_color(fsociety_theme::GLASS_SURFACE.with_alpha(0xf0)))
-    let theme_card_surface = #(ScriptValue::from_color(fsociety_theme::PANEL.with_alpha(0xf0)))
+    let theme_glass_surface = #(ScriptValue::from_color(fsociety_theme::GLASS_SURFACE.to_rgba_u32()))
+    let theme_card_surface = #(ScriptValue::from_color(fsociety_theme::PANEL.to_rgba_u32()))
     let theme_glass_icon = #(ScriptValue::from_color(fsociety_theme::GLASS_RAISED.with_alpha(0xa8)))
-    let theme_kicks_surface = #(ScriptValue::from_color(fsociety_theme::KICKS_SURFACE.with_alpha(0xee)))
-    let theme_kicks_raised = #(ScriptValue::from_color(fsociety_theme::KICKS_RAISED.with_alpha(0xe4)))
+    let theme_kicks_surface = #(ScriptValue::from_color(fsociety_theme::KICKS_SURFACE.to_rgba_u32()))
+    let theme_kicks_raised = #(ScriptValue::from_color(fsociety_theme::KICKS_RAISED.to_rgba_u32()))
     let theme_kicks_well = #(ScriptValue::from_color(fsociety_theme::KICKS_VOID.with_alpha(0xc8)))
     let theme_kicks_studio = #(ScriptValue::from_color(fsociety_theme::PANEL_SUBTLE.to_rgba_u32()))
     let theme_kicks_steel_border = #(ScriptValue::from_color(fsociety_theme::STEEL.with_alpha(0x36)))
@@ -107,38 +107,10 @@ script_mod! {
     let GlassCardView = RoundedView{
         show_bg: true
         draw_bg +: {
-            color: theme_glass_surface
+            color: theme_panel
             border_color: theme_glass_border_soft
             border_size: 0.5
             border_radius: 12.0
-            pixel: fn() {
-                let sdf = Sdf2d.viewport(self.pos * self.rect_size)
-                let inset = self.border_size
-                let max_r = min(self.rect_size.x - inset * 2.0, self.rect_size.y - inset * 2.0) * 0.5
-                let r = min(self.border_radius, max(max_r, 1.0))
-                sdf.box_all(
-                    inset
-                    inset
-                    max(self.rect_size.x - inset * 2.0, 1.0)
-                    max(self.rect_size.y - inset * 2.0, 1.0)
-                    r
-                    r
-                    r
-                    r
-                )
-                let uv = self.pos
-                let depth = max(-sdf.shape, 0.0)
-                let top_dome = (1.0 - smoothstep(0.0, 0.34, uv.y)) * 0.038
-                let top_arc = clamp(1.1 - uv.y * 2.4, 0.0, 1.0)
-                let top_edge = smoothstep(1.5, 0.0, depth) * top_arc * 0.12
-                var col = self.color.rgb + vec3(top_dome, top_dome, top_dome + 0.005)
-                col = mix(col, vec3(0.96, 0.97, 1.0), clamp(top_edge, 0.0, 0.28))
-                let clamped = clamp(col, vec3(0.0, 0.0, 0.0), vec3(1.0, 1.0, 1.0))
-                sdf.fill_keep(vec4(clamped, self.color.a))
-                let rim_alpha = self.border_color.a * clamp(0.65 + top_arc * 0.55, 0.0, 1.2)
-                sdf.stroke(vec4(self.border_color.rgb, rim_alpha), self.border_size)
-                return sdf.result
-            }
         }
     }
 
@@ -214,9 +186,6 @@ script_mod! {
                     r
                 )
 
-                let depth = max(-sdf.shape, 0.0)
-                let uv = self.pos
-
                 let fill = self.color
                     .mix(self.color_focus, self.focus)
                     .mix(self.color_hover, self.hover)
@@ -228,24 +197,9 @@ script_mod! {
                     .mix(self.border_color_down, self.down)
                     .mix(self.border_color_disabled, self.disabled)
 
-                let vis = clamp(fill.a * 2.5, 0.0, 1.0)
-                let top_arc = clamp(1.15 - uv.y * 2.35, 0.0, 1.0)
-                let bot_arc = smoothstep(0.66, 1.0, uv.y)
-                let top_lift = (1.0 - smoothstep(0.0, 0.56, uv.y)) * self.glass_dome_strength * (1.0 + 0.22 * self.hover) * (1.0 - self.disabled) * vis
-                let wall_glow = smoothstep(6.0, 0.0, depth) * (self.glass_dome_strength * 0.55) * vis * (1.0 - self.disabled)
-                let top_rim = smoothstep(1.8, 0.0, depth) * top_arc * self.glass_rim_strength * (1.0 + 0.18 * self.hover) * (1.0 - 0.35 * self.down) * (1.0 - self.disabled)
-                let bot_rim = smoothstep(1.5, 0.0, depth) * bot_arc * (self.glass_rim_strength * 0.44) * (1.0 - self.disabled)
-                let press_dim = 1.0 - self.down * 0.14
-
-                var col = fill.rgb * press_dim + vec3(top_lift + wall_glow, top_lift + wall_glow, top_lift + wall_glow + 0.006)
-                col = mix(col, vec3(0.97, 0.98, 1.0), clamp((top_rim + bot_rim) * vis, 0.0, 0.78))
-                let clamped = clamp(col, vec3(0.0, 0.0, 0.0), vec3(1.0, 1.0, 1.0))
-                let alpha = clamp(fill.a * (1.0 - 0.08 * self.down), 0.0, 1.0)
-
-                sdf.fill_keep(vec4(clamped, alpha))
+                sdf.fill_keep(fill)
                 if self.border_size > 0.0 && stroke.a > 0.001 {
-                    let rim_factor = clamp(0.32 + top_arc * 0.68 + bot_arc * 0.36, 0.0, 1.0)
-                    sdf.stroke(vec4(stroke.rgb, stroke.a * rim_factor), self.border_size)
+                    sdf.stroke(stroke, self.border_size)
                 }
 
                 if self.loading > 0.0 {
@@ -463,34 +417,8 @@ script_mod! {
         draw_bg +: {
             color: theme_kicks_surface
             border_color: theme_kicks_steel_border
-            border_size: 1.0
+            border_size: 0.5
             border_radius: 14.0
-            pixel: fn() {
-                let sdf = Sdf2d.viewport(self.pos * self.rect_size)
-                let inset = self.border_size
-                let max_r = min(self.rect_size.x - inset * 2.0, self.rect_size.y - inset * 2.0) * 0.5
-                let r = min(self.border_radius, max(max_r, 1.0))
-                sdf.box_all(
-                    inset
-                    inset
-                    max(self.rect_size.x - inset * 2.0, 1.0)
-                    max(self.rect_size.y - inset * 2.0, 1.0)
-                    r
-                    r
-                    r
-                    r
-                )
-                let depth = max(-sdf.shape, 0.0)
-                let uv = self.pos
-                let top_dome = (1.0 - smoothstep(0.0, 0.45, uv.y)) * 0.055
-                let edge_glow = smoothstep(5.0, 0.0, depth) * 0.035
-                var col = self.color.rgb + vec3(top_dome + edge_glow, top_dome + edge_glow, top_dome + edge_glow + 0.008)
-                let clamped = clamp(col, vec3(0.0, 0.0, 0.0), vec3(1.0, 1.0, 1.0))
-                sdf.fill_keep(vec4(clamped, self.color.a))
-                let stroke_col = self.border_color.rgb
-                sdf.stroke(vec4(stroke_col, self.border_color.a), 0.5)
-                return sdf.result
-            }
         }
     }
 
@@ -505,34 +433,8 @@ script_mod! {
         draw_bg +: {
             color: theme_kicks_surface
             border_color: theme_glass_border_soft
-            border_size: 1.0
+            border_size: 0.5
             border_radius: 26.0
-            pixel: fn() {
-                let sdf = Sdf2d.viewport(self.pos * self.rect_size)
-                let inset = self.border_size
-                let max_r = min(self.rect_size.x - inset * 2.0, self.rect_size.y - inset * 2.0) * 0.5
-                let r = min(self.border_radius, max(max_r, 1.0))
-                sdf.box_all(
-                    inset
-                    inset
-                    max(self.rect_size.x - inset * 2.0, 1.0)
-                    max(self.rect_size.y - inset * 2.0, 1.0)
-                    r
-                    r
-                    r
-                    r
-                )
-                let uv = self.pos
-                let depth = max(-sdf.shape, 0.0)
-                let top_sheen = (1.0 - smoothstep(0.0, 0.45, uv.y)) * 0.065
-                let rim_sheen = smoothstep(2.0, 0.0, depth) * (1.0 - smoothstep(0.0, 0.55, uv.y)) * 0.16
-                var col = self.color.rgb + vec3(top_sheen, top_sheen, top_sheen + 0.008)
-                col = mix(col, vec3(0.95, 0.98, 1.0), clamp(rim_sheen, 0.0, 0.36))
-                let clamped = clamp(col, vec3(0.0, 0.0, 0.0), vec3(1.0, 1.0, 1.0))
-                sdf.fill_keep(vec4(clamped, 0.94))
-                sdf.stroke(vec4(self.border_color.rgb, 0.20), self.border_size)
-                return sdf.result
-            }
         }
     }
 

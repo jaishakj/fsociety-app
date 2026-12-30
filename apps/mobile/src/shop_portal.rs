@@ -100,7 +100,6 @@ script_mod! {
     let ShopCardSlot = RoundedView{
         width: Fill
         height: 316
-        new_batch: true
         show_bg: true
         flow: Overlay
         draw_bg +: {
