@@ -68,7 +68,7 @@ impl MatchEvent for App {
             .and_then(crate::crash_log::read_last_crash);
         let startup_route = previous_crash
             .as_ref()
-            .and_then(|_| self.persistent_state.last_route.as_deref())
+            .and(self.persistent_state.last_route.as_deref())
             .and_then(crate::app::restorable_route)
             .unwrap_or(routes::Route::Home);
         if startup_route != routes::Route::Home {

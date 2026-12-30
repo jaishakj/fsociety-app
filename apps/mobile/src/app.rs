@@ -2330,6 +2330,7 @@ mod tests {
     use super::formatting::{
         format_bag_subtotal, format_concept_detail, format_product_card, product_sizes_for_category,
     };
+    use crate::routes;
 
     #[test]
     fn hero_decrypt_reveals_the_final_title_and_preserves_spacing() {
