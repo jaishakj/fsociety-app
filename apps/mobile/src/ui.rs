@@ -24,7 +24,6 @@ script_mod! {
     use mod.widgets.MotionSwitch
     use mod.widgets.SegmentedControl
     use mod.widgets.PerfGraph
-    use mod.widgets.GaussRoundedView
     use mod.widgets.WaterDropGlass
 
     let theme_void = #(ScriptValue::from_color(fsociety_theme::VOID.to_rgba_u32()))
@@ -2455,8 +2454,7 @@ script_mod! {
                             dock_glass_shell := WaterDropGlass{
                                 width: Fill
                                 height: 62
-                                draw_bg.corner_radius: 15.5
-                                draw_bg.refraction_scale: 0.25
+                                draw_bg.border_radius: 15.5
                                 floating_navbar_bar := FloatingDock{
                                     width: Fill
                                     height: 62
@@ -2486,8 +2484,7 @@ script_mod! {
                                 search_glass_shell := WaterDropGlass{
                                     width: 62
                                     height: 62
-                                    draw_bg.corner_radius: 15.5
-                                    draw_bg.refraction_scale: 1.0
+                                    draw_bg.border_radius: 15.5
                                 }
                                 search_button := SearchGlassBubble{
                                     width: 62

@@ -12,8 +12,6 @@ pub(crate) const LOAD_WATCHDOG_SECS: f64 = 8.0;
 pub(crate) const AMBIENT_RESUME_SECS: f64 = 0.22;
 #[cfg(debug_assertions)]
 pub(crate) const HUD_UPDATE_INTERVAL_SECS: f64 = 0.5;
-pub(crate) const AUTO_OPAQUE_P95_MS: f64 = 24.0;
-pub(crate) const AUTO_OPAQUE_MIN_FRAMES: usize = 60;
 
 // Bitmask slots for every animation loop so settled screens can prove 0 active loops.
 pub(crate) const LOOP_APP_MOTION: u32 = 1 << 0;
@@ -31,7 +29,7 @@ const FRAME_WINDOW: usize = 120;
 
 static ACTIVE_LOOPS: AtomicU32 = AtomicU32::new(0);
 static DECODE_COUNT: AtomicU64 = AtomicU64::new(0);
-static BACKDROP_REFRACT_ACTIVE: AtomicBool = AtomicBool::new(true);
+static BACKDROP_REFRACT_ACTIVE: AtomicBool = AtomicBool::new(false);
 static AMBIENT_START_BITS: AtomicU64 = AtomicU64::new(0);
 static AMBIENT_START_INIT: OnceLock<()> = OnceLock::new();
 
@@ -95,7 +93,6 @@ pub(crate) struct FrameTracker {
     over_50ms: u32,
     #[cfg(debug_assertions)]
     last_hud_update: f64,
-    auto_opaque_triggered: bool,
 }
 
 impl Default for FrameTracker {
@@ -107,7 +104,6 @@ impl Default for FrameTracker {
             over_50ms: 0,
             #[cfg(debug_assertions)]
             last_hud_update: 0.0,
-            auto_opaque_triggered: false,
         }
     }
 }
@@ -148,18 +144,6 @@ impl FrameTracker {
         self.len = 0;
         self.cursor = 0;
         self.over_50ms = 0;
-    }
-
-    pub(crate) fn should_trigger_auto_opaque(&mut self) -> bool {
-        if self.auto_opaque_triggered || self.len < AUTO_OPAQUE_MIN_FRAMES {
-            return false;
-        }
-        let summary = self.summary();
-        if summary.p95_ms > AUTO_OPAQUE_P95_MS {
-            self.auto_opaque_triggered = true;
-            return true;
-        }
-        false
     }
 
     #[cfg(debug_assertions)]

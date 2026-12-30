@@ -136,8 +136,6 @@ pub struct App {
     #[rust]
     low_memory_mode: bool,
     #[rust]
-    backdrop_forced_opaque: bool,
-    #[rust]
     recently_viewed_dirty: bool,
     #[rust]
     perf_frames: crate::perf::FrameTracker,
@@ -718,22 +716,10 @@ impl App {
         }
     }
 
-    pub(in crate::app) fn sync_glass_surface_mode(&self, cx: &mut Cx) {
-        // Only dock pill and search droplet use WaterDropGlass (GaussRoundedView);
-        // header, search bars, buy bar, and sheet are OpaqueChromeBar with identical geometry.
-        let opaque = self.persistent_state.settings.reduced_motion
-            || self.low_memory_mode
-            || self.backdrop_forced_opaque;
-        crate::perf::set_backdrop_refract_active(!opaque);
-        for (id, default_scale) in [
-            (ids!(dock_glass_shell), 0.25),
-            (ids!(search_glass_shell), 1.0),
-        ] {
-            let widget = self.ui.widget(cx, id);
-            crate::glass::set_glass_opaque_surface(cx, &widget, opaque);
-            let scale = if opaque { 0.0 } else { default_scale };
-            crate::glass::set_glass_refraction_scale(cx, &widget, scale);
-        }
+    pub(in crate::app) fn sync_glass_surface_mode(&self, _cx: &mut Cx) {
+        // WaterDropGlass is opaque chrome (RoundedView) with zero GaussStack
+        // capture pass so Mali-G52 never pays full-screen backdrop bandwidth.
+        crate::perf::set_backdrop_refract_active(false);
     }
 
     pub(in crate::app) fn maybe_reverse_product_flight(&mut self, cx: &mut Cx) -> bool {
@@ -1112,14 +1098,6 @@ impl App {
                 } else if let Some(target) = this.press_target.as_ref() {
                     this.apply_press_scale(cx, target, scale_down);
                 }
-                if scale_down > 1.0
-                    && !this.low_memory_mode
-                    && !this.backdrop_forced_opaque
-                    && !this.persistent_state.settings.reduced_motion
-                {
-                    let shell = this.ui.widget(cx, ids!(search_glass_shell));
-                    crate::glass::set_glass_refraction_scale(cx, &shell, 1.25);
-                }
             }
         };
 
@@ -1204,13 +1182,6 @@ impl App {
                     this.request_motion_frame(cx);
                 } else if let Some(target) = this.press_target.take() {
                     this.apply_press_scale(cx, &target, 1.0);
-                }
-                if !this.low_memory_mode
-                    && !this.backdrop_forced_opaque
-                    && !this.persistent_state.settings.reduced_motion
-                {
-                    let shell = this.ui.widget(cx, ids!(search_glass_shell));
-                    crate::glass::set_glass_refraction_scale(cx, &shell, 1.0);
                 }
             }
         };
@@ -1344,13 +1315,6 @@ impl App {
                     this.request_motion_frame(cx);
                 } else if let Some(target) = this.press_target.take() {
                     this.apply_press_scale(cx, &target, 1.0);
-                }
-                if !this.low_memory_mode
-                    && !this.backdrop_forced_opaque
-                    && !this.persistent_state.settings.reduced_motion
-                {
-                    let shell = this.ui.widget(cx, ids!(search_glass_shell));
-                    crate::glass::set_glass_refraction_scale(cx, &shell, 1.0);
                 }
             }
         };
@@ -2259,19 +2223,6 @@ impl AppMain for App {
                 }
             }
             self.perf_last_frame_at = Some(next.time);
-            if !self.backdrop_forced_opaque
-                && !self.low_memory_mode
-                && !self.persistent_state.settings.reduced_motion
-                && self.perf_frames.should_trigger_auto_opaque()
-            {
-                self.backdrop_forced_opaque = true;
-                self.sync_glass_surface_mode(cx);
-                #[cfg(debug_assertions)]
-                eprintln!(
-                    "[PERF] auto-opaque fallback engaged (p95 > {:.1}ms)",
-                    crate::perf::AUTO_OPAQUE_P95_MS
-                );
-            }
             let home_visible = matches!(
                 &self.route,
                 Some(routes::Route::Home | routes::Route::Shop | routes::Route::Shoes)
