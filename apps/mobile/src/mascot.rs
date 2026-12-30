@@ -29,22 +29,9 @@ const SECTOR_CELLS: [usize; 8] = [
     2, // up-right   (row 0, col 2)
 ];
 
-// Normalized look-lean vectors paired with each directional sector.
-const SECTOR_VECTORS: [(f32, f32); 8] = [
-    (1.0, 0.0),
-    (0.75, 0.75),
-    (0.0, 1.0),
-    (-0.75, 0.75),
-    (-1.0, 0.0),
-    (-0.75, -0.75),
-    (0.0, -1.0),
-    (0.75, -0.75),
-];
-
 // Reactions reside in rows 3..5 of the combined 3x6 atlas (indices 9..17; local 0..8):
 // 0=blink, 1=heart, 2=sparkle, 3=surprised, 4=starry, 5=blush, 6=sleepy, 7=dizzy, 8=delighted.
 const REACTION_BLINK: usize = 0;
-const REACTION_SLEEPY: usize = 6;
 const REACTION_DIZZY: usize = 7;
 const BOOP_PAYOFFS: [usize; 6] = [1, 2, 8, 4, 5, 3];
 const KICKS_BLINK_SECS: f64 = 0.065;
@@ -261,19 +248,6 @@ pub struct LiveMascotWidget {
     reaction_until: f64,
 
     #[rust]
-    blink_until: f64,
-    #[rust]
-    double_blink_at: f64,
-    #[rust]
-    next_blink_at: f64,
-    #[rust]
-    last_pointer_at: f64,
-    #[rust]
-    next_glance_at: f64,
-    #[rust]
-    glance_step: usize,
-
-    #[rust]
     current_sector: Option<usize>,
     #[rust]
     target_cell: usize,
@@ -315,33 +289,42 @@ impl LiveMascotWidget {
         } else {
             crate::perf::LOOP_HERO_MASCOT
         };
-        if active && !reduced_motion {
-            self.last_time = None;
-            crate::perf::set_loop_active(loop_bit, true);
-            self.next_frame = cx.new_next_frame();
-        } else {
-            self.last_time = None;
-            self.next_frame = NextFrame::default();
-            crate::perf::set_loop_active(loop_bit, false);
-            if !active {
-                self.pointer_starts.clear();
-            }
-            if reduced_motion {
-                self.draw_bg.anim_scale = vec2(1.0, 1.0);
-                self.draw_bg.anim_offset = vec2(0.0, 0.0);
-                self.draw_bg.anim_tilt = 0.0;
-                self.draw_bg.anim_bend = 0.0;
-                self.draw_bg.head_lag = 0.0;
-                self.draw_bg.shadow_scale = 1.0;
-                self.draw_bg.glow_strength = 0.0;
-                self.area.redraw(cx);
-            }
+        // Settled idle requests zero frames; only touch/aim/boop arm next_frame.
+        self.last_time = None;
+        self.next_frame = NextFrame::default();
+        crate::perf::set_loop_active(loop_bit, false);
+        if !active {
+            self.pointer_starts.clear();
         }
+        if reduced_motion {
+            self.draw_bg.anim_scale = vec2(1.0, 1.0);
+            self.draw_bg.anim_offset = vec2(0.0, 0.0);
+            self.draw_bg.anim_tilt = 0.0;
+            self.draw_bg.anim_bend = 0.0;
+            self.draw_bg.head_lag = 0.0;
+            self.draw_bg.shadow_scale = 1.0;
+            self.draw_bg.glow_strength = 0.0;
+            self.area.redraw(cx);
+        }
+    }
+
+    fn has_pending_motion(&self, now: f64) -> bool {
+        let interactive = self.boop_started.is_some()
+            || now < self.dizzy_until
+            || now < self.reaction_until
+            || self.payoff_reaction.is_some();
+        let settling = (self.aim.x - self.target_aim.x).abs() > 0.004
+            || (self.aim.y - self.target_aim.y).abs() > 0.004
+            || self.aim_vel.x.abs() > 0.01
+            || self.aim_vel.y.abs() > 0.01
+            || (self.head_lag_pos - self.aim.x).abs() > 0.004
+            || self.head_lag_vel.abs() > 0.01
+            || self.cell_blend_progress < 0.999;
+        interactive || settling
     }
 
     pub fn trigger_boop(&mut self, cx: &mut Cx) -> (u32, bool) {
         let now = Cx::monotonic_now();
-        self.last_pointer_at = now;
         self.boop_count = self.boop_count.saturating_add(1);
         self.rapid_boops = if now - self.last_boop_at < DIZZY_WINDOW_SECS {
             self.rapid_boops.saturating_add(1)
@@ -454,7 +437,7 @@ impl LiveMascotWidget {
         self.atlas = Some(dir_buf.into_new_texture(cx));
     }
 
-    fn aim_toward(&mut self, cx: &Cx, pointer: Vec2d, now: f64) {
+    fn aim_toward(&mut self, cx: &mut Cx, pointer: Vec2d) {
         if !self.area.is_valid(cx) {
             return;
         }
@@ -462,7 +445,6 @@ impl LiveMascotWidget {
         if rect.size.x <= 1.0 || rect.size.y <= 1.0 {
             return;
         }
-        self.last_pointer_at = now;
         let center_x = rect.pos.x + rect.size.x * 0.5;
         let center_y = rect.pos.y + rect.size.y * 0.44;
         let dx = pointer.x - center_x;
@@ -472,12 +454,18 @@ impl LiveMascotWidget {
             self.current_sector = None;
             self.target_cell = 4; // center
             self.target_aim = vec2(0.0, 0.0);
+            if self.active && !self.reduced_motion && self.next_frame.0 == 0 {
+                self.next_frame = cx.new_next_frame();
+            }
             return;
         }
 
         let norm_x = (dx / (rect.size.x * 0.9)).clamp(-1.0, 1.0) as f32;
         let norm_y = (dy / (rect.size.y * 0.9)).clamp(-1.0, 1.0) as f32;
         self.target_aim = vec2(norm_x, norm_y);
+        if self.active && !self.reduced_motion && self.next_frame.0 == 0 {
+            self.next_frame = cx.new_next_frame();
+        }
         if self.kicks_mode {
             self.current_sector = None;
             self.target_cell = 4;
@@ -515,11 +503,6 @@ impl LiveMascotWidget {
             self.blend_from_cell = start;
             self.cell_blend_progress = 1.0;
         }
-        if self.next_blink_at == 0.0 {
-            self.next_blink_at = now + 2.8;
-            self.last_pointer_at = now;
-            self.next_glance_at = now + 2.2;
-        }
 
         // Advance active boop reaction phases.
         if let Some(payoff) = self.payoff_reaction {
@@ -530,66 +513,6 @@ impl LiveMascotWidget {
         }
         if self.active_reaction.is_some() && now >= self.reaction_until {
             self.active_reaction = None;
-        }
-
-        // Natural autonomous blink cadence.
-        if self.active_reaction.is_none() && now >= self.next_blink_at {
-            self.blink_until = now + 0.13;
-            if self.double_blink_at <= 0.0 && (self.glance_step % 3 == 1) {
-                self.double_blink_at = now + 0.24;
-            } else {
-                self.double_blink_at = 0.0;
-            }
-            let jitter = ((self.anim_time * 17.3).sin().abs()) * 1.8;
-            self.next_blink_at = if self.double_blink_at > 0.0 {
-                self.double_blink_at
-            } else {
-                now + 3.1 + jitter
-            };
-        }
-
-        // Curious autonomous gaze + drowsy rest when user is not actively touching.
-        let idle_for = now - self.last_pointer_at;
-        if self.kicks_mode {
-            self.current_sector = None;
-            self.target_cell = 4;
-            if idle_for > 1.8 && self.active_reaction.is_none() {
-                self.target_aim = vec2(0.0, 0.0);
-            }
-        } else if idle_for > 1.8 && now >= self.next_glance_at && self.active_reaction.is_none() {
-            const IDLE_PATTERN: [Option<usize>; 8] = [
-                Some(5), // up-left
-                None,    // center
-                Some(0), // right
-                Some(1), // down-right
-                None,    // center
-                Some(4), // left
-                Some(7), // up-right
-                None,    // center
-            ];
-            let step = IDLE_PATTERN[self.glance_step % IDLE_PATTERN.len()];
-            self.glance_step = self.glance_step.wrapping_add(1);
-            match step {
-                Some(sector) => {
-                    self.current_sector = Some(sector);
-                    self.target_cell = SECTOR_CELLS[sector];
-                    let (vx, vy) = SECTOR_VECTORS[sector];
-                    self.target_aim = vec2(vx * 0.55, vy * 0.45);
-                }
-                None => {
-                    self.current_sector = None;
-                    self.target_cell = 4;
-                    self.target_aim = vec2(0.0, 0.0);
-                }
-            }
-            let pause = 2.0 + ((self.anim_time * 7.1).sin().abs()) * 1.5;
-            self.next_glance_at = now + pause;
-
-            // Gentle sleepy yawn every ~14s of stillness.
-            if idle_for > 14.0 && self.glance_step.is_multiple_of(4) {
-                self.active_reaction = Some(REACTION_SLEEPY);
-                self.reaction_until = now + 2.2;
-            }
         }
 
         // Smooth critically damped spring toward target look aim + secondary head-lag spring.
@@ -674,8 +597,6 @@ impl LiveMascotWidget {
         // Resolve active atlas cell (rows 0..2 = directions, rows 3..5 = reactions).
         let (cell_idx, row_base) = if let Some(reaction) = self.active_reaction {
             (reaction.min(8), 3.0_f32)
-        } else if now < self.blink_until {
-            (REACTION_BLINK, 3.0_f32)
         } else {
             (self.target_cell.min(8), 0.0_f32)
         };
@@ -746,10 +667,10 @@ impl Widget for LiveMascotWidget {
                     match touch.state {
                         TouchState::Start => {
                             self.pointer_starts.insert(touch.uid, touch.abs);
-                            self.aim_toward(cx, touch.abs, now);
+                            self.aim_toward(cx, touch.abs);
                         }
                         TouchState::Move => {
-                            self.aim_toward(cx, touch.abs, now);
+                            self.aim_toward(cx, touch.abs);
                         }
                         TouchState::Stop => {
                             if let Some(start) = self.pointer_starts.remove(&touch.uid) {
@@ -775,10 +696,10 @@ impl Widget for LiveMascotWidget {
             }
             Event::MouseDown(e) if e.button.is_primary() => {
                 self.pointer_starts.insert(MOUSE_POINTER_ID, e.abs);
-                self.aim_toward(cx, e.abs, now);
+                self.aim_toward(cx, e.abs);
             }
             Event::MouseMove(e) => {
-                self.aim_toward(cx, e.abs, now);
+                self.aim_toward(cx, e.abs);
             }
             Event::MouseUp(e) if e.button.is_primary() => {
                 if let Some(start) = self.pointer_starts.remove(&MOUSE_POINTER_ID) {
@@ -808,26 +729,17 @@ impl Widget for LiveMascotWidget {
             } else {
                 crate::perf::LOOP_HERO_MASCOT
             };
-            if self.active && visible && !self.reduced_motion {
-                let interactive = self.boop_started.is_some() || now < self.dizzy_until;
-                if !interactive && crate::kicks_fx::is_ambient_paused(now) {
-                    self.last_time = None;
-                    self.next_frame = NextFrame::default();
-                    crate::perf::set_loop_active(loop_bit, false);
-                    return;
-                }
-                if !interactive
-                    && self
-                        .last_time
-                        .is_some_and(|prev| now - prev < crate::kicks_fx::AMBIENT_MIN_FRAME_SECS)
-                {
-                    self.next_frame = cx.new_next_frame();
-                    return;
-                }
+            if self.active && visible && !self.reduced_motion && self.has_pending_motion(now) {
                 crate::perf::set_loop_active(loop_bit, true);
                 self.step_animation(now);
                 self.area.redraw(cx);
-                self.next_frame = cx.new_next_frame();
+                if self.has_pending_motion(now) {
+                    self.next_frame = cx.new_next_frame();
+                } else {
+                    self.last_time = None;
+                    self.next_frame = NextFrame::default();
+                    crate::perf::set_loop_active(loop_bit, false);
+                }
             } else {
                 self.last_time = None;
                 self.next_frame = NextFrame::default();
@@ -860,8 +772,13 @@ impl Widget for LiveMascotWidget {
 }
 
 pub(crate) fn resume_if_active(cx: &mut Cx, widget: &WidgetRef) {
+    let now = Cx::monotonic_now();
     if let Some(mut mascot) = widget.borrow_mut::<LiveMascotWidget>() {
-        if mascot.active && !mascot.reduced_motion && mascot.next_frame.0 == 0 {
+        if mascot.active
+            && !mascot.reduced_motion
+            && mascot.has_pending_motion(now)
+            && mascot.next_frame.0 == 0
+        {
             mascot.last_time = None;
             mascot.next_frame = cx.new_next_frame();
         }

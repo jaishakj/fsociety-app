@@ -2691,9 +2691,10 @@ impl FireflyFieldWidget {
         }
         self.active = active;
         self.last_time = None;
+        let running = active && self.shimmer > 0.5;
         let bit = self.loop_bit();
-        crate::perf::set_loop_active(bit, active);
-        self.next_frame = if active {
+        crate::perf::set_loop_active(bit, running);
+        self.next_frame = if running {
             cx.new_next_frame()
         } else {
             NextFrame::default()
@@ -2701,7 +2702,7 @@ impl FireflyFieldWidget {
     }
 
     fn resume_if_active(&mut self, cx: &mut Cx) {
-        if self.active && self.next_frame.0 == 0 {
+        if self.active && self.shimmer > 0.5 && self.next_frame.0 == 0 {
             self.last_time = None;
             self.next_frame = cx.new_next_frame();
         }
@@ -2715,7 +2716,7 @@ impl Widget for FireflyFieldWidget {
                 let rect = self.area.clipped_rect(cx);
                 rect.size.x > 0.0 && rect.size.y > 0.0
             };
-            if self.active && visible {
+            if self.active && self.shimmer > 0.5 && visible {
                 if crate::kicks_fx::is_ambient_paused(next.time) {
                     // Stop requesting NextFrame while scrolling; App resumes via WakeScheduler.
                     self.last_time = None;

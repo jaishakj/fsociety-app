@@ -535,18 +535,14 @@ impl KicksStageWidget {
         }
         self.active = active;
         self.last_time = None;
-        let running = active && !reduced_motion;
-        crate::perf::set_loop_active(crate::perf::LOOP_KICKS_STAGE, running);
-        self.next_frame = if running {
-            cx.new_next_frame()
-        } else {
-            NextFrame::default()
-        };
+        // Settled idle requests zero frames; only trigger_pulse animates.
+        crate::perf::set_loop_active(crate::perf::LOOP_KICKS_STAGE, false);
+        self.next_frame = NextFrame::default();
         self.area.redraw(cx);
     }
 
     pub fn resume_if_active(&mut self, cx: &mut Cx) {
-        if self.active && !self.reduced_motion && self.next_frame.0 == 0 {
+        if self.active && !self.reduced_motion && self.pulse > 0.005 && self.next_frame.0 == 0 {
             self.last_time = None;
             self.next_frame = cx.new_next_frame();
         }
@@ -569,35 +565,27 @@ impl Widget for KicksStageWidget {
                 let rect = self.area.clipped_rect(cx);
                 rect.size.x > 4.0 && rect.size.y > 4.0
             };
-            if self.active && visible && (!self.reduced_motion || self.pulse > 0.005) {
-                let paused = is_ambient_paused(next.time) && self.pulse <= 0.005;
-                if paused {
-                    self.last_time = None;
-                    self.next_frame = NextFrame::default();
-                    crate::perf::set_loop_active(crate::perf::LOOP_KICKS_STAGE, false);
-                    return;
-                }
+            if self.active && visible && self.pulse > 0.005 {
                 crate::perf::set_loop_active(crate::perf::LOOP_KICKS_STAGE, true);
                 let elapsed = self
                     .last_time
                     .map(|prev| (next.time - prev).max(0.0))
                     .unwrap_or(AMBIENT_MIN_FRAME_SECS);
-                if self.pulse <= 0.005 && elapsed < AMBIENT_MIN_FRAME_SECS {
-                    self.next_frame = cx.new_next_frame();
-                    return;
-                }
                 let dt = elapsed.clamp(0.0, 0.05) as f32;
                 self.last_time = Some(next.time);
-                if self.pulse > 0.0 {
-                    self.pulse = decay_pulse(self.pulse, dt);
-                    self.draw_bg.time += dt;
-                } else {
-                    self.draw_bg.time =
-                        crate::perf::shared_ambient_time(next.time, AMBIENT_MIN_FRAME_SECS);
-                }
+                self.pulse = decay_pulse(self.pulse, dt);
+                self.draw_bg.time += dt;
                 self.draw_bg.pulse = self.pulse;
                 self.area.redraw(cx);
-                self.next_frame = cx.new_next_frame();
+                if self.pulse > 0.005 {
+                    self.next_frame = cx.new_next_frame();
+                } else {
+                    self.pulse = 0.0;
+                    self.draw_bg.pulse = 0.0;
+                    self.last_time = None;
+                    self.next_frame = NextFrame::default();
+                    crate::perf::set_loop_active(crate::perf::LOOP_KICKS_STAGE, false);
+                }
             } else {
                 self.last_time = None;
                 self.next_frame = NextFrame::default();
@@ -770,6 +758,15 @@ impl ProductStageWidget {
         self.draw_bg.cop_pulse = self.cop_pulse;
     }
 
+    fn has_fx(&self) -> bool {
+        self.flash > 0.005
+            || self.cop_pulse > 0.005
+            || (self.touch_uv.x - self.target_touch_uv.x).abs() > 0.002
+            || (self.touch_uv.y - self.target_touch_uv.y).abs() > 0.002
+            || (self.tilt.x - self.target_tilt.x).abs() > 0.002
+            || (self.tilt.y - self.target_tilt.y).abs() > 0.002
+    }
+
     fn set_state(
         &mut self,
         cx: &mut Cx,
@@ -791,10 +788,10 @@ impl ProductStageWidget {
                 self.target_tilt = vec2(0.0, 0.0);
                 self.flash = 0.0;
                 self.cop_pulse = 0.0;
-                self.next_frame = NextFrame::default();
-            } else if !reduced_motion {
-                self.next_frame = cx.new_next_frame();
             }
+            // Settled idle requests zero frames for both apparel and footwear.
+            self.next_frame = NextFrame::default();
+            crate::perf::set_loop_active(crate::perf::LOOP_PRODUCT_STAGE, false);
         }
         self.sync_uniforms();
         self.area.redraw(cx);
@@ -866,27 +863,12 @@ impl Widget for ProductStageWidget {
                 let rect = self.area.clipped_rect(cx);
                 rect.size.x > 4.0 && rect.size.y > 4.0
             };
-            let has_fx = self.flash > 0.005
-                || self.cop_pulse > 0.005
-                || (self.touch_uv.x - self.target_touch_uv.x).abs() > 0.002
-                || (self.touch_uv.y - self.target_touch_uv.y).abs() > 0.002
-                || (self.tilt.x - self.target_tilt.x).abs() > 0.002
-                || (self.tilt.y - self.target_tilt.y).abs() > 0.002;
-            if self.active && visible && (!self.reduced_motion || has_fx) {
-                if !has_fx && is_ambient_paused(next.time) {
-                    self.last_time = None;
-                    self.next_frame = NextFrame::default();
-                    crate::perf::set_loop_active(crate::perf::LOOP_PRODUCT_STAGE, false);
-                    return;
-                }
+            let has_fx = self.has_fx();
+            if self.active && visible && has_fx {
                 let elapsed = self
                     .last_time
                     .map(|prev| (next.time - prev).max(0.0))
                     .unwrap_or(AMBIENT_MIN_FRAME_SECS);
-                if !has_fx && elapsed < AMBIENT_MIN_FRAME_SECS {
-                    self.next_frame = cx.new_next_frame();
-                    return;
-                }
                 let dt = elapsed.clamp(0.0, 0.05) as f32;
                 self.last_time = Some(next.time);
                 let lerp_k = (dt * 10.0).clamp(0.0, 1.0);
@@ -908,14 +890,13 @@ impl Widget for ProductStageWidget {
                     crate::perf::shared_ambient_time(next.time, AMBIENT_MIN_FRAME_SECS);
                 self.sync_uniforms();
                 self.area.redraw(cx);
-                if !has_fx && !self.is_footwear {
-                    // Non-footwear PDP backdrop stays completely still once interactive fx settle.
+                if self.has_fx() {
+                    crate::perf::set_loop_active(crate::perf::LOOP_PRODUCT_STAGE, true);
+                    self.next_frame = cx.new_next_frame();
+                } else {
                     self.last_time = None;
                     self.next_frame = NextFrame::default();
                     crate::perf::set_loop_active(crate::perf::LOOP_PRODUCT_STAGE, false);
-                } else {
-                    crate::perf::set_loop_active(crate::perf::LOOP_PRODUCT_STAGE, true);
-                    self.next_frame = cx.new_next_frame();
                 }
             } else {
                 self.last_time = None;
@@ -1036,6 +1017,12 @@ impl EditorialStageWidget {
         self.draw_bg.pulse = self.pulse;
     }
 
+    fn has_fx(&self) -> bool {
+        self.pulse > 0.005
+            || (self.touch_uv.x - self.target_touch_uv.x).abs() > 0.002
+            || (self.touch_uv.y - self.target_touch_uv.y).abs() > 0.002
+    }
+
     pub fn set_active(&mut self, cx: &mut Cx, active: bool, reduced_motion: bool) {
         self.reduced_motion = reduced_motion;
         if self.active == active {
@@ -1047,10 +1034,10 @@ impl EditorialStageWidget {
         if !active {
             self.pulse = 0.0;
             self.target_touch_uv = vec2(0.5, 0.45);
-            self.next_frame = NextFrame::default();
-        } else if !reduced_motion {
-            self.next_frame = cx.new_next_frame();
         }
+        // Settled idle requests zero frames; only touch/pulse animates.
+        self.next_frame = NextFrame::default();
+        crate::perf::set_loop_active(crate::perf::LOOP_EDITORIAL_STAGE, false);
         self.sync_uniforms();
         self.area.redraw(cx);
     }
@@ -1108,23 +1095,11 @@ impl Widget for EditorialStageWidget {
                 let rect = self.area.clipped_rect(cx);
                 rect.size.x > 4.0 && rect.size.y > 4.0
             };
-            if self.active && visible && (!self.reduced_motion || self.pulse > 0.005) {
-                let paused = is_ambient_paused(next.time) && self.pulse <= 0.005;
-                if paused {
-                    self.last_time = None;
-                    self.next_frame = NextFrame::default();
-                    crate::perf::set_loop_active(crate::perf::LOOP_EDITORIAL_STAGE, false);
-                    return;
-                }
-                crate::perf::set_loop_active(crate::perf::LOOP_EDITORIAL_STAGE, true);
+            if self.active && visible && self.has_fx() {
                 let elapsed = self
                     .last_time
                     .map(|prev| (next.time - prev).max(0.0))
                     .unwrap_or(AMBIENT_MIN_FRAME_SECS);
-                if self.pulse <= 0.005 && elapsed < AMBIENT_MIN_FRAME_SECS {
-                    self.next_frame = cx.new_next_frame();
-                    return;
-                }
                 let dt = elapsed.clamp(0.0, 0.05) as f32;
                 self.last_time = Some(next.time);
                 let lerp_k = (dt * 9.0).clamp(0.0, 1.0);
@@ -1139,7 +1114,14 @@ impl Widget for EditorialStageWidget {
                     crate::perf::shared_ambient_time(next.time, AMBIENT_MIN_FRAME_SECS);
                 self.sync_uniforms();
                 self.area.redraw(cx);
-                self.next_frame = cx.new_next_frame();
+                if self.has_fx() {
+                    crate::perf::set_loop_active(crate::perf::LOOP_EDITORIAL_STAGE, true);
+                    self.next_frame = cx.new_next_frame();
+                } else {
+                    self.last_time = None;
+                    self.next_frame = NextFrame::default();
+                    crate::perf::set_loop_active(crate::perf::LOOP_EDITORIAL_STAGE, false);
+                }
             } else {
                 self.last_time = None;
                 self.next_frame = NextFrame::default();
@@ -1305,7 +1287,7 @@ pub(crate) fn resume_kicks_stage_if_active(cx: &mut Cx, widget: &WidgetRef) {
 
 pub(crate) fn resume_product_stage_if_active(cx: &mut Cx, widget: &WidgetRef) {
     if let Some(mut stage) = widget.borrow_mut::<ProductStageWidget>() {
-        if stage.active && stage.is_footwear && !stage.reduced_motion && stage.next_frame.0 == 0 {
+        if stage.active && stage.has_fx() && stage.next_frame.0 == 0 {
             stage.last_time = None;
             stage.next_frame = cx.new_next_frame();
         }
@@ -1314,7 +1296,7 @@ pub(crate) fn resume_product_stage_if_active(cx: &mut Cx, widget: &WidgetRef) {
 
 pub(crate) fn resume_editorial_stage_if_active(cx: &mut Cx, widget: &WidgetRef) {
     if let Some(mut stage) = widget.borrow_mut::<EditorialStageWidget>() {
-        if stage.active && !stage.reduced_motion && stage.next_frame.0 == 0 {
+        if stage.active && stage.has_fx() && stage.next_frame.0 == 0 {
             stage.last_time = None;
             stage.next_frame = cx.new_next_frame();
         }
@@ -1478,8 +1460,8 @@ pub struct UrgencyBadgeWidget {
 
 impl UrgencyBadgeWidget {
     fn wants_animation(&self) -> bool {
-        // Pulse strictly for genuinely low stock (1..=3); normal in-stock kicks stay static.
-        self.active && !self.reduced_motion && (self.tone - 1.0).abs() < 0.05
+        // Static high-contrast badge dot/halo so low-stock cards cost zero idle frames.
+        false
     }
 
     fn sync_uniforms(&mut self) {
