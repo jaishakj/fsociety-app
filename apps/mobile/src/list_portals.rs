@@ -17,7 +17,6 @@ script_mod! {
     use mod.widgets.*
     use mod.widgets.KicksStage
     use mod.widgets.KicksSpotlight
-    use mod.widgets.KicksMascot3d
     use mod.widgets.UrgencyBadge
     use mod.widgets.LiveMascot
     use mod.widgets.EditorialStage
@@ -456,7 +455,7 @@ script_mod! {
                             padding: Inset{top: 6}
                             spacing: 2
                             Label{text: "STEP LOUD." width: Fill draw_text +: {color: theme_paper text_style: theme.font_bold{font_size: 34.0}}}
-                            Label{text: "3D sneaker editions & studio drops" width: Fill draw_text +: {color: theme_steel text_style: theme.font_regular{font_size: 12.0}}}
+                            Label{text: "Edition sneakers & studio drops" width: Fill draw_text +: {color: theme_steel text_style: theme.font_regular{font_size: 12.0}}}
                         }
                         Filler{}
                     }
@@ -466,9 +465,12 @@ script_mod! {
                         new_batch: true
                         align: Align{x: 0.5 y: 1.0}
                         padding: Inset{bottom: 6}
-                        kicks_mascot_image := KicksMascot3d{
-                            width: Fill
+                        kicks_mascot_image := LiveMascot{
+                            width: 280
                             height: 280
+                            kicks_mode: true
+                            directions_src: crate_resource("self:resources/shoes-directions.webp")
+                            reactions_src: crate_resource("self:resources/shoes-reactions.webp")
                             accent: theme_kicks_volt
                         }
                     }
@@ -495,7 +497,7 @@ script_mod! {
                         spacing: 2
                         Label{text: "KAIYO · SNEAKER LAB" width: Fit draw_text +: {color: theme_kicks_volt text_style: theme.font_code{font_size: 11.0}}}
                         kicks_mascot_status := Label{
-                            text: "Swipe 360° to orbit Kaiyo · Tap to flex sneakers"
+                            text: "Tap Kaiyo to flex sneakers"
                             width: Fill
                             draw_text +: {
                                 color: theme_paper
@@ -1618,7 +1620,7 @@ impl ShoesGridPortalWidget {
                     .clicked(actions)
                 {
                     let mascot = row_item.widget(cx, ids!(kicks_mascot_image));
-                    let _ = crate::kicks_3d::trigger_boop(cx, &mascot);
+                    let _ = crate::mascot::trigger_boop(cx, &mascot);
                     let stage = row_item.widget(cx, ids!(kicks_stage_bg));
                     crate::kicks_fx::trigger_kicks_stage_pulse(cx, &stage);
                     return ShoesPortalAction::BoopMascot;
@@ -1716,7 +1718,7 @@ impl ShoesGridPortalWidget {
         let stage = header.widget(cx, ids!(kicks_stage_bg));
         crate::kicks_fx::set_kicks_stage_active(cx, &stage, active, rm);
         let mascot = header.widget(cx, ids!(kicks_mascot_image));
-        crate::kicks_3d::set_active_with_motion(cx, &mascot, mascots, rm);
+        crate::mascot::set_active_with_motion(cx, &mascot, mascots, rm);
         header
             .view(cx, ids!(kicks_mascot_art))
             .set_visible(cx, mascots);
@@ -2524,7 +2526,7 @@ pub(crate) fn resume_shoes_animations(cx: &mut Cx, widget: &WidgetRef) {
         let stage = header.widget(cx, ids!(kicks_stage_bg));
         crate::kicks_fx::resume_kicks_stage_if_active(cx, &stage);
         let mascot = header.widget(cx, ids!(kicks_mascot_image));
-        crate::kicks_3d::resume_if_active(cx, &mascot);
+        crate::mascot::resume_if_active(cx, &mascot);
     }
 }
 

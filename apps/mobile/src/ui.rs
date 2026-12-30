@@ -11,7 +11,6 @@ script_mod! {
     use mod.widgets.VaultProgressBar
     use mod.widgets.UrgencyBadge
     use mod.widgets.LiveMascot
-    use mod.widgets.KicksMascot3d
     use mod.widgets.FloatingDock
     use mod.widgets.ScrimQuad
     use mod.widgets.SheetSurface
@@ -2774,7 +2773,6 @@ pub(crate) fn register_script_mod(vm: &mut ScriptVm) -> ScriptValue {
     makepad_widgets::script_mod(vm);
     crate::mascot::script_mod(vm);
     crate::kicks_fx::script_mod(vm);
-    crate::kicks_3d::script_mod(vm);
     crate::dock::script_mod(vm);
     crate::transitions::script_mod(vm);
     crate::shop_portal::script_mod(vm);

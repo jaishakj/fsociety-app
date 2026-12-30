@@ -18,7 +18,7 @@ pub(crate) const AUTO_OPAQUE_MIN_FRAMES: usize = 60;
 // Bitmask slots for every animation loop so settled screens can prove 0 active loops.
 pub(crate) const LOOP_APP_MOTION: u32 = 1 << 0;
 pub(crate) const LOOP_HERO_MASCOT: u32 = 1 << 1; // shared by Hope & Reality 2D LiveMascot
-pub(crate) const LOOP_KICKS_3D: u32 = 1 << 2;
+pub(crate) const LOOP_KICKS_MASCOT: u32 = 1 << 2;
 pub(crate) const LOOP_KICKS_STAGE: u32 = 1 << 3;
 pub(crate) const LOOP_PRODUCT_STAGE: u32 = 1 << 4;
 pub(crate) const LOOP_EDITORIAL_STAGE: u32 = 1 << 5;

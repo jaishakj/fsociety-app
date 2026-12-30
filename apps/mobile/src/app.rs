@@ -2903,7 +2903,7 @@ mod tests {
     }
 
     #[test]
-    fn ui_script_mod_registers_kicks_mascot_3d_without_errors() {
+    fn ui_script_mod_registers_without_3d_mascot_errors() {
         let mut cx = makepad_widgets::Cx::new(Box::new(|_, _| {}));
         cx.with_vm(|vm| {
             crate::ui::register_script_mod(vm);

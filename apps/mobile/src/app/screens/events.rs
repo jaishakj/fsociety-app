@@ -21,8 +21,7 @@ impl MatchEvent for App {
         self.data = Some(data_worker);
         self.persist_worker = Some(crate::persist::PersistWorker::new());
         self.wake_scheduler = Some(crate::perf::WakeScheduler::new());
-        self.kicks_mascot_status_text =
-            "Swipe 360° to orbit Kaiyo · Tap to flex sneakers".to_owned();
+        self.kicks_mascot_status_text = "Tap Kaiyo to flex sneakers".to_owned();
         self.reality_mascot_status_text = "The Reality companion is listening.".to_owned();
         let (image_loader, image_events) = images::ImageLoader::new(cache_dir.join("images"));
         self.low_memory_mode = data_degraded || image_loader.is_degraded();

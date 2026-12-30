@@ -45,7 +45,6 @@ def main() -> int:
             "EditorialStage",
             "VaultProgressBar",
             "LiveMascot",
-            "KicksMascot3d",
             "FloatingDock",
             "ScrimQuad",
             "SheetSurface",

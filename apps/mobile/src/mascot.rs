@@ -311,7 +311,7 @@ impl LiveMascotWidget {
         }
         self.active = active;
         let loop_bit = if self.kicks_mode {
-            crate::perf::LOOP_KICKS_3D
+            crate::perf::LOOP_KICKS_MASCOT
         } else {
             crate::perf::LOOP_HERO_MASCOT
         };
@@ -804,7 +804,7 @@ impl Widget for LiveMascotWidget {
                 rect.size.x > 4.0 && rect.size.y > 4.0
             };
             let loop_bit = if self.kicks_mode {
-                crate::perf::LOOP_KICKS_3D
+                crate::perf::LOOP_KICKS_MASCOT
             } else {
                 crate::perf::LOOP_HERO_MASCOT
             };
@@ -865,8 +865,6 @@ pub(crate) fn resume_if_active(cx: &mut Cx, widget: &WidgetRef) {
             mascot.last_time = None;
             mascot.next_frame = cx.new_next_frame();
         }
-    } else {
-        crate::kicks_3d::resume_if_active(cx, widget);
     }
 }
 
@@ -878,8 +876,6 @@ pub(crate) fn set_active_with_motion(
 ) {
     if let Some(mut mascot) = widget.borrow_mut::<LiveMascotWidget>() {
         mascot.set_active_with_motion(cx, active, reduced_motion);
-    } else {
-        crate::kicks_3d::set_active_with_motion(cx, widget, active, reduced_motion);
     }
 }
 
@@ -887,7 +883,6 @@ pub(crate) fn trigger_boop(cx: &mut Cx, widget: &WidgetRef) -> Option<(u32, bool
     widget
         .borrow_mut::<LiveMascotWidget>()
         .map(|mut mascot| mascot.trigger_boop(cx))
-        .or_else(|| crate::kicks_3d::trigger_boop(cx, widget))
 }
 
 pub(crate) fn booped_action(widget: &WidgetRef, actions: &Actions) -> Option<(u32, bool)> {
