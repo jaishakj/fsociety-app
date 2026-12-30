@@ -10,8 +10,8 @@
 use makepad_widgets::*;
 
 /// True when live full-screen backdrop capture is compiled into `WaterDropGlass`.
-#[cfg(test)]
 pub(crate) const BACKDROP_CAPTURE_ENABLED: bool = false;
+const _: () = assert!(!BACKDROP_CAPTURE_ENABLED);
 
 /// Circular dome height profile in `0.0..=1.0` for inside distance `depth`
 /// and edge band width `band`. Flat centre (`depth >= band`) returns `1.0`.
@@ -64,12 +64,7 @@ script_mod! {
 
 #[cfg(test)]
 mod tests {
-    use super::{dome_height, dome_tilt, rgb_split_scales, BACKDROP_CAPTURE_ENABLED};
-
-    #[test]
-    fn backdrop_capture_is_disabled_for_low_end_smoothness() {
-        assert!(!BACKDROP_CAPTURE_ENABLED);
-    }
+    use super::{dome_height, dome_tilt, rgb_split_scales};
 
     #[test]
     fn water_drop_dome_is_flat_and_fringe_free_in_centre() {

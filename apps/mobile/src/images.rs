@@ -18,7 +18,7 @@ use std::{
 };
 
 const WORKER_COUNT: usize = 4;
-const MEMORY_CACHE_BUDGET: usize = 24 * 1024 * 1024;
+pub(crate) const MEMORY_CACHE_BUDGET: usize = 24 * 1024 * 1024;
 const DISK_CACHE_BUDGET: u64 = 128 * 1024 * 1024;
 const DISK_TRIM_INTERVAL: u64 = 16;
 const MAX_IMAGE_BYTES: u64 = 8 * 1024 * 1024;
