@@ -2558,11 +2558,7 @@ impl AppMain for App {
         }
         if matches!(
             event,
-            Event::TouchUpdate(_)
-                | Event::Scroll(_)
-                | Event::MouseUp(_)
-                | Event::NextFrame(_)
-                | Event::Signal
+            Event::TouchUpdate(_) | Event::Scroll(_) | Event::MouseUp(_) | Event::Signal
         ) {
             self.maybe_load_more_products(cx);
             self.maybe_load_more_shoes(cx);

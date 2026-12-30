@@ -18,9 +18,11 @@ use std::{
 };
 
 const WORKER_COUNT: usize = 4;
-const MEMORY_CACHE_BUDGET: usize = 48 * 1024 * 1024;
+const MEMORY_CACHE_BUDGET: usize = 24 * 1024 * 1024;
 const DISK_CACHE_BUDGET: u64 = 128 * 1024 * 1024;
+const DISK_TRIM_INTERVAL: u64 = 16;
 const MAX_IMAGE_BYTES: u64 = 8 * 1024 * 1024;
+static DISK_WRITES: AtomicU64 = AtomicU64::new(0);
 pub const DISK_CACHE_LIMIT_BYTES: u64 = DISK_CACHE_BUDGET;
 /// Target decode bounds for product imagery (applied via Makepad `downscale_to_drawn_size`).
 #[allow(dead_code)]
@@ -605,7 +607,12 @@ fn fetch_bytes(
                     && file.sync_all().is_ok()
                     && fs::rename(&temporary, &path).is_ok()
                 {
-                    trim_disk_cache(parent, DISK_CACHE_BUDGET);
+                    if DISK_WRITES
+                        .fetch_add(1, Ordering::Relaxed)
+                        .is_multiple_of(DISK_TRIM_INTERVAL)
+                    {
+                        trim_disk_cache(parent, DISK_CACHE_BUDGET);
+                    }
                 } else {
                     let _ = fs::remove_file(temporary);
                 }

@@ -1561,6 +1561,7 @@ pub struct ShoesGridPortalWidget {
 
 impl ShoesGridPortalWidget {
     pub fn set_state(&mut self, cx: &mut Cx, state: ShoesPortalState) {
+        let was_active = self.route_active;
         self.items = state.items;
         self.filter_mode = state.filter_mode;
         self.show_badges = state.show_badges;
@@ -1572,12 +1573,18 @@ impl ShoesGridPortalWidget {
         self.has_raw_items = state.has_raw_items;
         self.status_text = state.status_text;
         self.mascot_status_text = state.mascot_status_text;
-        self.view.redraw(cx);
+        if was_active || self.route_active {
+            self.view.redraw(cx);
+        }
     }
 
     pub fn set_mascot_status(&mut self, cx: &mut Cx, text: String) {
-        self.mascot_status_text = text;
-        self.view.redraw(cx);
+        if self.mascot_status_text != text {
+            self.mascot_status_text = text;
+            if self.route_active {
+                self.view.redraw(cx);
+            }
+        }
     }
 
     pub fn set_image_loader(&mut self, loader: ImageLoader) {
@@ -2115,18 +2122,25 @@ impl RealityTopicsPortalWidget {
         reduced_motion: bool,
         route_active: bool,
     ) {
+        let was_active = self.route_active;
         self.topics = topics;
         self.status_text = status_text;
         self.mascot_status_text = mascot_status_text;
         self.mascots_enabled = mascots_enabled;
         self.reduced_motion = reduced_motion;
         self.route_active = route_active;
-        self.view.redraw(cx);
+        if was_active || self.route_active {
+            self.view.redraw(cx);
+        }
     }
 
     pub fn set_mascot_status(&mut self, cx: &mut Cx, text: String) {
-        self.mascot_status_text = text;
-        self.view.redraw(cx);
+        if self.mascot_status_text != text {
+            self.mascot_status_text = text;
+            if self.route_active {
+                self.view.redraw(cx);
+            }
+        }
     }
 
     pub fn handle_actions(&mut self, cx: &mut Cx, actions: &Actions) -> RealityTopicsAction {

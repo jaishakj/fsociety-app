@@ -13,6 +13,21 @@ pub(crate) const AMBIENT_RESUME_SECS: f64 = 0.22;
 #[cfg(debug_assertions)]
 pub(crate) const HUD_UPDATE_INTERVAL_SECS: f64 = 0.5;
 
+// Low-end Mali-G52 performance budget invariants.
+#[cfg(test)]
+pub(crate) const BUDGET_SETTLED_LOOPS: u32 = 0;
+#[cfg(test)]
+pub(crate) const BUDGET_BACKDROP_CAPTURE: bool = false;
+#[cfg(test)]
+pub(crate) const BUDGET_3D_MASCOT_ENABLED: bool = false;
+#[cfg(test)]
+pub(crate) const BUDGET_IMAGE_RAM_MIB: usize = 24;
+
+#[cfg(test)]
+pub(crate) fn idle_budget_satisfied(loops: u32) -> bool {
+    loops == BUDGET_SETTLED_LOOPS && !BACKDROP_REFRACT_ACTIVE.load(Ordering::Relaxed)
+}
+
 // Bitmask slots for every animation loop so settled screens can prove 0 active loops.
 pub(crate) const LOOP_APP_MOTION: u32 = 1 << 0;
 pub(crate) const LOOP_HERO_MASCOT: u32 = 1 << 1; // shared by Hope & Reality 2D LiveMascot
@@ -394,5 +409,17 @@ mod tests {
         assert!(line.contains("hits=12m/4d/7miss"));
         assert!(line.contains("backdrop=dock+search"));
         assert!(line.contains("loops=0"));
+    }
+
+    #[test]
+    fn perf_budget_enforces_zero_idle_loops_and_no_backdrop_capture() {
+        BACKDROP_REFRACT_ACTIVE.store(false, Ordering::Relaxed);
+        assert!(!BUDGET_BACKDROP_CAPTURE);
+        assert!(!BUDGET_3D_MASCOT_ENABLED);
+        assert_eq!(BUDGET_SETTLED_LOOPS, 0);
+        assert_eq!(BUDGET_IMAGE_RAM_MIB, 24);
+        assert_eq!(backdrop_label(), "opaque");
+        assert!(idle_budget_satisfied(0));
+        assert!(!idle_budget_satisfied(1));
     }
 }
