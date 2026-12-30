@@ -29,17 +29,9 @@ enum Request {
     Serviceability(String),
     ValidatePromo(PromoValidateRequest),
     CreateOrder(OrderCreateRequest),
-    GetOrder {
-        order_number: String,
-        email: String,
-    },
-    NotifyMe {
-        slug: String,
-        email: String,
-    },
-    ForgotPassword {
-        email: String,
-    },
+    GetOrder { order_number: String, email: String },
+    NotifyMe { slug: String, email: String },
+    ForgotPassword { email: String },
 }
 
 impl Request {
@@ -614,13 +606,15 @@ fn process_request(
         Request::ValidatePromo(input) => {
             DataEvent::PromoValidated(api.validate_promo(&input).map_err(err))
         }
-        Request::CreateOrder(input) => DataEvent::OrderCreated(auth_request(auth, api, |session| {
-            session
-                .get_token()
-                .map_err(err)?
-                .ok_or_else(|| "Please sign in to place an order.".to_owned())?;
-            api.create_order(&input).map_err(err)
-        })),
+        Request::CreateOrder(input) => {
+            DataEvent::OrderCreated(auth_request(auth, api, |session| {
+                session
+                    .get_token()
+                    .map_err(err)?
+                    .ok_or_else(|| "Please sign in to place an order.".to_owned())?;
+                api.create_order(&input).map_err(err)
+            }))
+        }
         Request::GetOrder {
             order_number,
             email,

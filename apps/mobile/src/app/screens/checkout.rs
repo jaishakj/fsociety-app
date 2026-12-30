@@ -363,7 +363,11 @@ impl App {
                     .text_input(cx, ids!(checkout_email_input))
                     .set_text(cx, &user.email);
             }
-            if let Some(name) = user.display_name.as_deref().filter(|s| !s.trim().is_empty()) {
+            if let Some(name) = user
+                .display_name
+                .as_deref()
+                .filter(|s| !s.trim().is_empty())
+            {
                 if self
                     .ui
                     .text_input(cx, ids!(checkout_name_input))
