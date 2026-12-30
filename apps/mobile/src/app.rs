@@ -2916,7 +2916,7 @@ mod tests {
             product_id: "huge".into(),
             slug: None,
             name: "Overflow Test".into(),
-            price: "9999999999999999999999999.99".into(),
+            price: "9999999999999999999999999999".into(),
             currency: "INR".into(),
             image: None,
             quantity: 99,
