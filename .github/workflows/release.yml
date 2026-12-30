@@ -50,9 +50,10 @@ jobs:
             echo "workflow_dispatch runs only verify the artifact; push a Fsociety-v* tag to publish."
             exit 0
           fi
-          NOTES="FSOCIETY Android  — performance regression fix (4 image workers, 48 MiB cache, downscaled decode 540px grid/1080px PDP, visible-first priority, no re-decode on scroll back, ambient loops capped, opaque chrome on low-end GPUs, 8s load watchdog with retry, perf instrumentation) and mature UI overhaul (PDP gallery cover-crop with dark frames, no white letterbox or red outlines, visible title/price/size text, header back+title, sticky buy bar clear of dock with labelled Add to bag, smaller radii, flat surfaces). Built by CI run #143 from commit . Release APK SHA-256: . Install fsociety-release-arm64.apk (arm64); allow install from unknown sources if prompted."
+          NOTES="FSOCIETY Android ${TAG} — performance regression fix (4 image workers, 48 MiB cache, downscaled decode 540px grid/1080px PDP, visible-first priority, no re-decode on scroll back, ambient loops capped, opaque chrome on low-end GPUs, 8s load watchdog with retry, perf instrumentation) and mature UI overhaul (PDP gallery cover-crop with dark frames, no white letterbox or red outlines, visible title/price/size text, header back+title, sticky buy bar clear of dock with labelled Add to bag, smaller radii, flat surfaces). Built by CI run #143 from commit ${SOURCE_COMMIT}. Release APK SHA-256: ${APK_SHA256}. Install fsociety-release-arm64.apk (arm64); allow install from unknown sources if prompted."
           if gh release view "${TAG}" --repo "${GITHUB_REPOSITORY}" >/dev/null 2>&1; then
             gh release upload "${TAG}" dist/fsociety-release-arm64.apk --repo "${GITHUB_REPOSITORY}" --clobber
+            gh release edit "${TAG}" --repo "${GITHUB_REPOSITORY}" --notes "${NOTES}" --latest
           else
             gh release create "${TAG}" dist/fsociety-release-arm64.apk \
               --repo "${GITHUB_REPOSITORY}" \
