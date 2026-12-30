@@ -14,23 +14,27 @@ script_mod! {
 
     let theme_paper = #(ScriptValue::from_color(fsociety_theme::PAPER.to_rgba_u32()))
     let theme_panel = #(ScriptValue::from_color(fsociety_theme::PANEL.to_rgba_u32()))
+    let theme_signal = #(ScriptValue::from_color(fsociety_theme::SIGNAL.to_rgba_u32()))
     let theme_signal_price = #(ScriptValue::from_color(fsociety_theme::SIGNAL_PRICE.to_rgba_u32()))
-    let theme_signal_dim = #(ScriptValue::from_color(fsociety_theme::SIGNAL_DIM.with_alpha(0xdc)))
+    let theme_signal_dim = #(ScriptValue::from_color(fsociety_theme::SIGNAL_DIM.with_alpha(0xe8)))
     let theme_image_surface = #(ScriptValue::from_color(fsociety_theme::IMAGE_SURFACE.to_rgba_u32()))
-    let theme_glass_border_soft = #(ScriptValue::from_color(fsociety_theme::GLASS_EDGE_LIGHT.with_alpha(0x1a)))
-    let theme_glass_border_hover = #(ScriptValue::from_color(fsociety_theme::GLASS_EDGE_LIGHT.with_alpha(0x48)))
-    let theme_glass_button = #(ScriptValue::from_color(fsociety_theme::GLASS_RAISED.with_alpha(0xc8)))
+    let theme_glass_border_soft = #(ScriptValue::from_color(fsociety_theme::GLASS_EDGE_LIGHT.with_alpha(0x14)))
+    let theme_glass_border_hover = #(ScriptValue::from_color(fsociety_theme::GLASS_EDGE_LIGHT.with_alpha(0x40)))
+    let theme_glass_button = #(ScriptValue::from_color(fsociety_theme::PANEL_RAISED.with_alpha(0xd8)))
+    let theme_transparent = #(ScriptValue::from_color(fsociety_theme::GLASS_RAISED.with_alpha(0x00)))
+    let theme_press_wash = #(ScriptValue::from_color(fsociety_theme::GLASS_EDGE_LIGHT.with_alpha(0x16)))
+    let theme_save_pill = #(ScriptValue::from_color(fsociety_theme::VOID.with_alpha(0xa6)))
     let theme_steel = #(ScriptValue::from_color(fsociety_theme::STEEL.to_rgba_u32()))
 
     mod.widgets.CategoryStripPortalBase = #(CategoryStripPortalWidget::register_widget(vm))
     mod.widgets.CategoryStripPortal = set_type_default() do mod.widgets.CategoryStripPortalBase{
         width: Fill
-        height: 44
+        height: 48
         flow: Right
 
         cat_chip_portal := PortalList{
             width: Fill
-            height: 44
+            height: 48
             flow: Right
             bounce_at_start: true
             bounce_at_end: true
@@ -40,15 +44,15 @@ script_mod! {
 
             CategoryChipItem := View{
                 width: Fit
-                height: 44
-                padding: Inset{right: 6}
+                height: 48
+                padding: Inset{right: 8}
                 align: Align{y: 0.5}
 
                 cat_chip_btn := Button{
                     text: ""
                     width: Fit
-                    height: 38
-                    padding: Inset{left: 14 right: 14}
+                    height: 48
+                    padding: Inset{left: 16 right: 16}
                     a11y: {role: Button label: "Filter by category"}
                     draw_bg +: {
                         color: theme_glass_button
@@ -57,14 +61,53 @@ script_mod! {
                         border_color: theme_glass_border_soft
                         border_color_hover: theme_glass_border_hover
                         border_size: 0.5
-                        border_radius: 19.0
+                        border_radius: 24.0
                     }
                     draw_text +: {
                         color: theme_paper
-                        text_style: theme.font_bold{font_size: 11.5}
+                        text_style: theme.font_bold{font_size: 12.0}
+                    }
+                    animator +: {
+                        open: {
+                            default: @off
+                            off: AnimatorState{
+                                ease: OutQuad
+                                from: {all: Forward {duration: 0.14}}
+                                apply: {
+                                    draw_bg: {
+                                        color: theme_glass_button
+                                        border_color: theme_glass_border_soft
+                                    }
+                                }
+                            }
+                            on: AnimatorState{
+                                ease: OutQuad
+                                from: {all: Forward {duration: 0.14}}
+                                apply: {
+                                    draw_bg: {
+                                        color: theme_signal_dim
+                                        border_color: theme_signal
+                                    }
+                                }
+                            }
+                        }
                     }
                 }
             }
+        }
+    }
+
+    let ShopCardSlot = RoundedView{
+        width: Fill
+        height: 316
+        new_batch: true
+        show_bg: true
+        flow: Overlay
+        draw_bg +: {
+            color: theme_panel
+            border_color: theme_glass_border_soft
+            border_size: 0.5
+            border_radius: 16.0
         }
     }
 
@@ -86,192 +129,250 @@ script_mod! {
 
             ShopRow := View{
                 width: Fill
-                height: 404
+                height: 328
                 flow: Right
-                spacing: 10
-                padding: Inset{bottom: 10}
+                spacing: 12
+                padding: Inset{bottom: 12}
 
-                portal_left_card := RoundedView{
-                    width: Fill
-                    height: 394
-                    new_batch: true
-                    show_bg: true
-                    flow: Down
-                    spacing: 6
-                    padding: Inset{left: 8 right: 8 top: 8 bottom: 8}
-                    draw_bg +: {
-                        color: theme_panel
-                        border_color: theme_glass_border_soft
-                        border_size: 0.5
-                        border_radius: 16.0
-                    }
-                    RoundedView{
+                portal_left_card := ShopCardSlot{
+                    View{
                         width: Fill
-                        height: 238
-                        show_bg: true
-                        align: Align{x: 0.5 y: 0.5}
-                        padding: Inset{left: 4 right: 4 top: 4 bottom: 4}
-                        draw_bg.color: theme_image_surface
-                        draw_bg.border_radius: 12.0
-                        portal_left_image := Image{
+                        height: Fill
+                        flow: Down
+                        spacing: 6
+                        RoundedView{
+                            width: Fill
+                            height: 224
+                            show_bg: true
+                            align: Align{x: 0.5 y: 0.5}
+                            draw_bg.color: theme_image_surface
+                            draw_bg.border_radius: 12.0
+                            portal_left_image := Image{
+                                width: Fill
+                                height: Fill
+                                fit: ImageFit.Smallest
+                                downscale_to_drawn_size: true
+                            }
+                        }
+                        View{
                             width: Fill
                             height: Fill
-                            fit: ImageFit.Smallest
-                            downscale_to_drawn_size: true
+                            flow: Down
+                            spacing: 4
+                            padding: Inset{left: 10 right: 10 top: 2 bottom: 8}
+                            portal_left_name := Label{
+                                width: Fill
+                                height: 38
+                                draw_text +: {
+                                    color: theme_paper
+                                    text_style: theme.font_bold{font_size: 14.0}
+                                }
+                            }
+                            portal_left_price := Label{
+                                width: Fill
+                                height: 20
+                                draw_text +: {
+                                    color: theme_signal_price
+                                    text_style: theme.font_code{font_size: 14.0}
+                                }
+                            }
+                            portal_left_meta := Label{
+                                width: Fill
+                                height: 16
+                                draw_text +: {
+                                    color: theme_steel
+                                    text_style: theme.font_code{font_size: 11.0}
+                                }
+                            }
                         }
                     }
-                    portal_left_name := Label{
+                    portal_left_open := Button{
+                        text: ""
                         width: Fill
-                        height: 38
-                        draw_text +: {
-                            color: theme_paper
-                            text_style: theme.font_bold{font_size: 12.5}
-                        }
-                    }
-                    portal_left_price := Label{
-                        width: Fill
-                        height: 20
-                        draw_text +: {
-                            color: theme_signal_price
-                            text_style: theme.font_bold{font_size: 14.0}
-                        }
-                    }
-                    portal_left_meta := Label{
-                        width: Fill
-                        height: 18
-                        draw_text +: {
-                            color: theme_steel
-                            text_style: theme.font_code{font_size: 11.0}
+                        height: Fill
+                        a11y: {role: Button label: "View product details"}
+                        draw_bg +: {
+                            color: theme_transparent
+                            color_hover: theme_press_wash
+                            color_down: theme_press_wash
+                            border_color: theme_transparent
+                            border_color_hover: theme_transparent
+                            border_color_down: theme_transparent
+                            border_size: 0.0
+                            border_radius: 16.0
                         }
                     }
                     View{
                         width: Fill
-                        height: 48
-                        flow: Right
-                        spacing: 6
-                        portal_left_open := Button{
-                            text: "View"
-                            width: Fill
-                            height: 48
-                            a11y: {role: Button label: "View product details"}
-                            draw_bg +: {
-                                color: theme_glass_button
-                                border_color: theme_glass_border_soft
-                                border_size: 0.5
-                                border_radius: 24.0
-                            }
-                            draw_text +: {
-                                color: theme_paper
-                                text_style: theme.font_bold{font_size: 11.5}
-                            }
-                        }
+                        height: Fill
+                        align: Align{x: 1.0 y: 0.0}
+                        padding: Inset{top: 4 right: 4}
                         portal_left_save := Button{
-                            text: "Save"
-                            width: 64
+                            text: ""
+                            width: 48
                             height: 48
+                            spacing: 0.
+                            padding: Inset{left: 0 right: 0}
+                            icon_walk: Walk{width: 17.0 height: Fit}
                             a11y: {role: Button label: "Save or remove from wishlist"}
                             draw_bg +: {
-                                color: theme_glass_button
+                                color: theme_save_pill
+                                color_hover: theme_save_pill
+                                color_down: theme_signal_dim
                                 border_color: theme_glass_border_soft
                                 border_size: 0.5
                                 border_radius: 24.0
                             }
-                            draw_text +: {
+                            draw_icon +: {
+                                svg: crate_resource("self:resources/icon-saved.svg")
                                 color: theme_paper
-                                text_style: theme.font_bold{font_size: 11.0}
+                            }
+                            animator +: {
+                                open: {
+                                    default: @off
+                                    off: AnimatorState{
+                                        ease: OutQuad
+                                        from: {all: Forward {duration: 0.14}}
+                                        apply: {
+                                            draw_bg: {
+                                                color: theme_save_pill
+                                                border_color: theme_glass_border_soft
+                                            }
+                                        }
+                                    }
+                                    on: AnimatorState{
+                                        ease: OutQuad
+                                        from: {all: Forward {duration: 0.14}}
+                                        apply: {
+                                            draw_bg: {
+                                                color: theme_signal_dim
+                                                border_color: theme_signal
+                                            }
+                                        }
+                                    }
+                                }
                             }
                         }
                     }
                 }
 
-                portal_right_card := RoundedView{
-                    width: Fill
-                    height: 394
-                    new_batch: true
-                    show_bg: true
-                    flow: Down
-                    spacing: 6
-                    padding: Inset{left: 8 right: 8 top: 8 bottom: 8}
-                    draw_bg +: {
-                        color: theme_panel
-                        border_color: theme_glass_border_soft
-                        border_size: 0.5
-                        border_radius: 16.0
-                    }
-                    RoundedView{
+                portal_right_card := ShopCardSlot{
+                    View{
                         width: Fill
-                        height: 238
-                        show_bg: true
-                        align: Align{x: 0.5 y: 0.5}
-                        padding: Inset{left: 4 right: 4 top: 4 bottom: 4}
-                        draw_bg.color: theme_image_surface
-                        draw_bg.border_radius: 12.0
-                        portal_right_image := Image{
+                        height: Fill
+                        flow: Down
+                        spacing: 6
+                        RoundedView{
+                            width: Fill
+                            height: 224
+                            show_bg: true
+                            align: Align{x: 0.5 y: 0.5}
+                            draw_bg.color: theme_image_surface
+                            draw_bg.border_radius: 12.0
+                            portal_right_image := Image{
+                                width: Fill
+                                height: Fill
+                                fit: ImageFit.Smallest
+                                downscale_to_drawn_size: true
+                            }
+                        }
+                        View{
                             width: Fill
                             height: Fill
-                            fit: ImageFit.Smallest
-                            downscale_to_drawn_size: true
+                            flow: Down
+                            spacing: 4
+                            padding: Inset{left: 10 right: 10 top: 2 bottom: 8}
+                            portal_right_name := Label{
+                                width: Fill
+                                height: 38
+                                draw_text +: {
+                                    color: theme_paper
+                                    text_style: theme.font_bold{font_size: 14.0}
+                                }
+                            }
+                            portal_right_price := Label{
+                                width: Fill
+                                height: 20
+                                draw_text +: {
+                                    color: theme_signal_price
+                                    text_style: theme.font_code{font_size: 14.0}
+                                }
+                            }
+                            portal_right_meta := Label{
+                                width: Fill
+                                height: 16
+                                draw_text +: {
+                                    color: theme_steel
+                                    text_style: theme.font_code{font_size: 11.0}
+                                }
+                            }
                         }
                     }
-                    portal_right_name := Label{
+                    portal_right_open := Button{
+                        text: ""
                         width: Fill
-                        height: 38
-                        draw_text +: {
-                            color: theme_paper
-                            text_style: theme.font_bold{font_size: 12.5}
-                        }
-                    }
-                    portal_right_price := Label{
-                        width: Fill
-                        height: 20
-                        draw_text +: {
-                            color: theme_signal_price
-                            text_style: theme.font_bold{font_size: 14.0}
-                        }
-                    }
-                    portal_right_meta := Label{
-                        width: Fill
-                        height: 18
-                        draw_text +: {
-                            color: theme_steel
-                            text_style: theme.font_code{font_size: 11.0}
+                        height: Fill
+                        a11y: {role: Button label: "View product details"}
+                        draw_bg +: {
+                            color: theme_transparent
+                            color_hover: theme_press_wash
+                            color_down: theme_press_wash
+                            border_color: theme_transparent
+                            border_color_hover: theme_transparent
+                            border_color_down: theme_transparent
+                            border_size: 0.0
+                            border_radius: 16.0
                         }
                     }
                     View{
                         width: Fill
-                        height: 48
-                        flow: Right
-                        spacing: 6
-                        portal_right_open := Button{
-                            text: "View"
-                            width: Fill
-                            height: 48
-                            a11y: {role: Button label: "View product details"}
-                            draw_bg +: {
-                                color: theme_glass_button
-                                border_color: theme_glass_border_soft
-                                border_size: 0.5
-                                border_radius: 24.0
-                            }
-                            draw_text +: {
-                                color: theme_paper
-                                text_style: theme.font_bold{font_size: 11.5}
-                            }
-                        }
+                        height: Fill
+                        align: Align{x: 1.0 y: 0.0}
+                        padding: Inset{top: 4 right: 4}
                         portal_right_save := Button{
-                            text: "Save"
-                            width: 64
+                            text: ""
+                            width: 48
                             height: 48
+                            spacing: 0.
+                            padding: Inset{left: 0 right: 0}
+                            icon_walk: Walk{width: 17.0 height: Fit}
                             a11y: {role: Button label: "Save or remove from wishlist"}
                             draw_bg +: {
-                                color: theme_glass_button
+                                color: theme_save_pill
+                                color_hover: theme_save_pill
+                                color_down: theme_signal_dim
                                 border_color: theme_glass_border_soft
                                 border_size: 0.5
                                 border_radius: 24.0
                             }
-                            draw_text +: {
+                            draw_icon +: {
+                                svg: crate_resource("self:resources/icon-saved.svg")
                                 color: theme_paper
-                                text_style: theme.font_bold{font_size: 11.0}
+                            }
+                            animator +: {
+                                open: {
+                                    default: @off
+                                    off: AnimatorState{
+                                        ease: OutQuad
+                                        from: {all: Forward {duration: 0.14}}
+                                        apply: {
+                                            draw_bg: {
+                                                color: theme_save_pill
+                                                border_color: theme_glass_border_soft
+                                            }
+                                        }
+                                    }
+                                    on: AnimatorState{
+                                        ease: OutQuad
+                                        from: {all: Forward {duration: 0.14}}
+                                        apply: {
+                                            draw_bg: {
+                                                color: theme_signal_dim
+                                                border_color: theme_signal
+                                            }
+                                        }
+                                    }
+                                }
                             }
                         }
                     }
@@ -286,7 +387,7 @@ struct ShopSlotCache {
     name: String,
     price: String,
     meta: String,
-    save_label: &'static str,
+    saved: bool,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -413,15 +514,14 @@ impl ShopGridPortalWidget {
         let price_text = format!("{} {}", product.currency, product.price);
         let meta_text = if self.show_badges {
             match product.stock {
-                0 => "SOLD OUT".to_owned(),
-                1..=3 => format!("ONLY {} LEFT", product.stock),
-                _ => product.category.name.to_uppercase(),
+                0 => "Sold out".to_owned(),
+                1..=3 => format!("Only {} left", product.stock),
+                _ => product.category.name.clone(),
             }
         } else {
-            product.category.name.to_uppercase()
+            product.category.name.clone()
         };
         let saved = self.saved_ids.iter().any(|id| id == &product.id);
-        let save_label = if saved { "Saved" } else { "Save" };
         let prev = self.row_text_cache.get(&key);
         if prev.is_none_or(|c| c.name != product.name) {
             row_item.label(cx, name_id).set_text(cx, &product.name);
@@ -432,8 +532,8 @@ impl ShopGridPortalWidget {
         if prev.is_none_or(|c| c.meta != meta_text) {
             row_item.label(cx, meta_id).set_text(cx, &meta_text);
         }
-        if prev.is_none_or(|c| c.save_label != save_label) {
-            row_item.button(cx, save_id).set_text(cx, save_label);
+        if prev.is_none_or(|c| c.saved != saved) {
+            row_item.button(cx, save_id).set_open(cx, saved);
         }
         self.row_text_cache.insert(
             key,
@@ -441,7 +541,7 @@ impl ShopGridPortalWidget {
                 name: product.name.clone(),
                 price: price_text,
                 meta: meta_text,
-                save_label,
+                saved,
             },
         );
         if let Some(url) = product

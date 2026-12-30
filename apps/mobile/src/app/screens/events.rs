@@ -130,6 +130,13 @@ impl MatchEvent for App {
         if self.ui.button(cx, ids!(bag_undo_button)).clicked(actions) {
             self.undo_remove_bag_item(cx);
         }
+        if self
+            .ui
+            .button(cx, ids!(wishlist_undo_button))
+            .clicked(actions)
+        {
+            self.undo_remove_wishlist_item(cx);
+        }
 
         let bag_portal_widget = self.ui.widget(cx, ids!(bag_items_portal));
         match crate::list_portals::handle_bag_portal_actions(cx, &bag_portal_widget, actions) {

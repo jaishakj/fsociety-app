@@ -50,6 +50,8 @@ script_mod! {
     let theme_glass_border_soft = #(ScriptValue::from_color(fsociety_theme::GLASS_EDGE_LIGHT.with_alpha(0x18)))
     let theme_glass_border = #(ScriptValue::from_color(fsociety_theme::GLASS_EDGE_LIGHT.with_alpha(0x28)))
     let theme_glass_border_hover = #(ScriptValue::from_color(fsociety_theme::GLASS_EDGE_LIGHT.with_alpha(0x48)))
+    let theme_press_wash = #(ScriptValue::from_color(fsociety_theme::GLASS_EDGE_LIGHT.with_alpha(0x16)))
+    let theme_save_pill = #(ScriptValue::from_color(fsociety_theme::VOID.with_alpha(0xa6)))
     let theme_glass_button = #(ScriptValue::from_color(fsociety_theme::GLASS_RAISED.with_alpha(0xb8)))
     let theme_glass_button_hover = #(ScriptValue::from_color(fsociety_theme::PANEL_HOVER.with_alpha(0xd8)))
     let theme_glass_tab_idle = #(ScriptValue::from_color(fsociety_theme::GLASS_RAISED.with_alpha(0x00)))
@@ -91,7 +93,7 @@ script_mod! {
         font_family: FontFamily{
             inter_bold_face := FontMember{res: crate_resource("self:resources/Inter.ttf") weight: 700.0 asc: 0.0 desc: 0.0}
         }
-        font_size: 24.0
+        font_size: 22.0
         line_spacing: 1.2
     }
     let font_mono_data = TextStyle{
@@ -104,7 +106,7 @@ script_mod! {
 
     let BodyLabel = Label{width: Fill draw_text +: {text_style: font_inter_regular{font_size: 14.0}}}
     let FitLabel = Label{width: Fit draw_text +: {text_style: font_inter_regular{font_size: 14.0}}}
-    let DisplayLabel = Label{width: Fill draw_text +: {text_style: font_inter_bold{font_size: 24.0}}}
+    let DisplayLabel = Label{width: Fill draw_text +: {text_style: font_inter_bold{font_size: 22.0}}}
     let DisplayFitLabel = Label{width: Fit draw_text +: {text_style: font_inter_bold{font_size: 16.0}}}
     let MonoLabel = Label{width: Fill draw_text +: {text_style: font_mono_data{font_size: 11.0}}}
     let MonoFitLabel = Label{width: Fit draw_text +: {text_style: font_mono_data{font_size: 11.0}}}
@@ -130,8 +132,8 @@ script_mod! {
         draw_bg +: {
             color: theme_glass_surface
             border_color: theme_glass_border_soft
-            border_size: 0.75
-            border_radius: 10.0
+            border_size: 0.5
+            border_radius: 16.0
             pixel: fn() {
                 let sdf = Sdf2d.viewport(self.pos * self.rect_size)
                 let inset = self.border_size
@@ -178,8 +180,8 @@ script_mod! {
             border_color_hover: theme_glass_border_hover
             border_color_focus: theme_signal
             border_color_empty: theme_glass_border_soft
-            border_radius: 7.0
-            border_size: 1.0
+            border_radius: 12.0
+            border_size: 0.5
         }
         draw_text +: {
             color: theme_paper
@@ -189,7 +191,7 @@ script_mod! {
             color_empty: theme_steel
             color_empty_hover: theme_steel
             color_empty_focus: theme_steel
-            text_style +: {font_size: 13.0}
+            text_style +: {font_size: 14.0}
         }
     }
 
@@ -284,7 +286,7 @@ script_mod! {
             color_hover: theme_paper
             color_down: theme_paper
             color_disabled: theme_steel
-            text_style +: {font_size: 13.0}
+            text_style +: {font_size: 14.0}
         }
     }
 
@@ -326,15 +328,15 @@ script_mod! {
         }
         draw_text +: {
             color: theme_paper
-            text_style: font_inter_bold{font_size: 15.0}
+            text_style: font_inter_bold{font_size: 14.0}
         }
     }
 
     let GlassActionButton = GhostButton{
-        height: 44
+        height: 48
         padding: Inset{left: 16 right: 16}
         draw_bg +: {
-            border_radius: 22.0
+            border_radius: 24.0
         }
         draw_text +: {
             text_style: font_inter_bold{font_size: 14.0}
@@ -355,55 +357,119 @@ script_mod! {
 
     let CatalogueCard = RoundedView{
         width: Fill
-        height: 406
+        height: 318
         new_batch: true
         show_bg: true
-        flow: Down
-        spacing: 5
-        padding: Inset{left: 7 right: 7 top: 7 bottom: 8}
+        flow: Overlay
         draw_bg +: {
             color: theme_card_surface
             border_color: theme_glass_border_soft
             border_size: 0.5
             border_radius: 16.0
         }
-        RoundedView{
-            width: Fill
-            height: 246
-            align: Align{x: 0.5 y: 0.5}
-            padding: Inset{left: 4 right: 4 top: 4 bottom: 4}
-            show_bg: true
-            draw_bg.color: theme_image_surface
-            draw_bg.border_radius: 12.0
-            catalogue_image := Image{
-                width: Fill
-                height: Fill
-                fit: ImageFit.Smallest
-                downscale_to_drawn_size: true
-            }
-        }
-        catalogue_name := DisplayLabel{text: "" height: 40 draw_text.color: theme_paper draw_text.text_style.font_size: 12}
-        catalogue_price := DisplayLabel{text: "" height: 20 draw_text.color: theme_signal_price draw_text.text_style.font_size: 14}
         View{
             width: Fill
-            height: 24
-            flow: Overlay
-            catalogue_badge := UrgencyBadge{width: Fill height: Fill}
+            height: Fill
+            flow: Down
+            spacing: 6
+            RoundedView{
+                width: Fill
+                height: 220
+                align: Align{x: 0.5 y: 0.5}
+                show_bg: true
+                draw_bg.color: theme_image_surface
+                draw_bg.border_radius: 12.0
+                catalogue_image := Image{
+                    width: Fill
+                    height: Fill
+                    fit: ImageFit.Smallest
+                    downscale_to_drawn_size: true
+                }
+            }
             View{
                 width: Fill
                 height: Fill
-                padding: Inset{left: 15 right: 7}
-                align: Align{y: 0.5}
-                catalogue_meta := MonoLabel{text: "" draw_text.color: theme_paper draw_text.text_style.font_size: 11.0}
+                flow: Down
+                spacing: 4
+                padding: Inset{left: 10 right: 10 top: 2 bottom: 8}
+                catalogue_name := DisplayLabel{text: "" height: 38 draw_text.color: theme_paper draw_text.text_style.font_size: 14.0}
+                catalogue_price := MonoLabel{text: "" height: 20 draw_text.color: theme_signal_price draw_text.text_style.font_size: 14.0}
+                View{
+                    width: Fill
+                    height: 18
+                    flow: Overlay
+                    catalogue_badge := UrgencyBadge{width: Fill height: Fill}
+                    View{
+                        width: Fill
+                        height: Fill
+                        padding: Inset{left: 14 right: 6}
+                        align: Align{y: 0.5}
+                        catalogue_meta := MonoLabel{text: "" draw_text.color: theme_paper draw_text.text_style.font_size: 11.0}
+                    }
+                }
+            }
+        }
+        catalogue_open := Button{
+            text: ""
+            width: Fill
+            height: Fill
+            a11y: {role: Button label: "View product details"}
+            draw_bg +: {
+                color: theme_glass_tab_idle
+                color_hover: theme_press_wash
+                color_down: theme_press_wash
+                border_color: theme_glass_border_none
+                border_color_hover: theme_glass_border_none
+                border_color_down: theme_glass_border_none
+                border_size: 0.0
+                border_radius: 16.0
             }
         }
         View{
             width: Fill
-            height: 36
-            flow: Right
-            spacing: 6
-            catalogue_open := GlassActionButton{text: "View" width: Fill height: 48 draw_bg.border_radius: 24.0}
-            catalogue_save := ChipButton{text: "Save" width: 58 height: 48 draw_bg.border_radius: 24.0 draw_text.text_style.font_size: 11.0}
+            height: Fill
+            align: Align{x: 1.0 y: 0.0}
+            padding: Inset{top: 4 right: 4}
+            catalogue_save := Button{
+                text: ""
+                width: 48
+                height: 48
+                spacing: 0.
+                padding: Inset{left: 0 right: 0}
+                icon_walk: Walk{width: 17.0 height: Fit}
+                a11y: {role: Button label: "Save or remove from wishlist"}
+                draw_bg +: {
+                    color: theme_save_pill
+                    color_hover: theme_save_pill
+                    color_down: theme_glass_chip_active
+                    border_color: theme_glass_border_soft
+                    border_size: 0.5
+                    border_radius: 24.0
+                }
+                draw_icon +: {
+                    svg: crate_resource("self:resources/icon-saved.svg")
+                    color: theme_paper
+                }
+                animator +: {
+                    open: {
+                        default: @off
+                        off: AnimatorState{
+                            ease: OutQuad
+                            from: {all: Forward {duration: 0.14}}
+                            apply: {
+                                draw_bg: {color: theme_save_pill border_color: theme_glass_border_soft}
+                            }
+                        }
+                        on: AnimatorState{
+                            ease: OutQuad
+                            from: {all: Forward {duration: 0.14}}
+                            apply: {
+                                draw_bg: {color: theme_glass_chip_active border_color: theme_signal}
+                            }
+                        }
+                    }
+                }
+            }
         }
     }
 
@@ -488,14 +554,14 @@ script_mod! {
     }
 
     let KicksGlassButton = LiquidGlassButton{
-        height: 44
+        height: 48
         draw_bg +: {
             color: theme_kicks_raised
             color_hover: theme_kicks_volt_dim
             color_down: theme_kicks_well
             border_color: theme_kicks_volt_border
             border_color_hover: theme_kicks_volt
-            border_radius: 22.0
+            border_radius: 24.0
             glass_rim_strength: 0.36
             glass_dome_strength: 0.10
         }
@@ -507,18 +573,18 @@ script_mod! {
     }
 
     let KicksGlassChip = GhostButton{
-        height: 40
-        padding: Inset{left: 10 right: 10}
+        height: 48
+        padding: Inset{left: 12 right: 12}
         draw_bg +: {
             color: theme_kicks_well
             border_color: theme_glass_border_soft
-            border_radius: 20.0
+            border_radius: 24.0
             glass_rim_strength: 0.26
             glass_dome_strength: 0.07
         }
         draw_text +: {
             color: theme_paper
-            text_style +: {font_size: 11.5}
+            text_style +: {font_size: 12.0}
         }
         animator +: {
             open: {
@@ -574,7 +640,7 @@ script_mod! {
                 downscale_to_drawn_size: true
             }
         }
-        drop_name := DisplayLabel{text: "" height: 36 draw_text.color: theme_paper draw_text.text_style.font_size: 12.5}
+        drop_name := DisplayLabel{text: "" height: 36 draw_text.color: theme_paper draw_text.text_style.font_size: 14.0}
         View{
             width: Fill
             height: 22
@@ -629,7 +695,7 @@ script_mod! {
                 downscale_to_drawn_size: true
             }
         }
-        kicks_name := DisplayLabel{text: "" height: 36 draw_text.color: theme_paper draw_text.text_style.font_size: 12.5}
+        kicks_name := DisplayLabel{text: "" height: 36 draw_text.color: theme_paper draw_text.text_style.font_size: 14.0}
         View{
             width: Fill
             height: 22
@@ -655,38 +721,14 @@ script_mod! {
 
     let HomeStripPosterCard = RoundedView{
         width: 152
-        height: 228
+        height: 204
         align: Align{x: 0.5 y: 0.5}
-        padding: Inset{left: 5 right: 5 top: 5 bottom: 5}
         show_bg: true
         draw_bg +: {
             color: theme_image_surface
             border_color: theme_glass_border_soft
-            border_size: 1.0
+            border_size: 0.5
             border_radius: 12.0
-            pixel: fn() {
-                let sdf = Sdf2d.viewport(self.pos * self.rect_size)
-                let inset = self.border_size
-                let max_r = min(self.rect_size.x - inset * 2.0, self.rect_size.y - inset * 2.0) * 0.5
-                let r = min(self.border_radius, max(max_r, 1.0))
-                sdf.box_all(
-                    inset
-                    inset
-                    max(self.rect_size.x - inset * 2.0, 1.0)
-                    max(self.rect_size.y - inset * 2.0, 1.0)
-                    r
-                    r
-                    r
-                    r
-                )
-                let uv = self.pos
-                let top_sheen = (1.0 - smoothstep(0.0, 0.25, uv.y)) * 0.03
-                let col = clamp(self.color.rgb + vec3(top_sheen, top_sheen, top_sheen), vec3(0.0, 0.0, 0.0), vec3(1.0, 1.0, 1.0))
-                sdf.fill_keep(vec4(col, self.color.a))
-                let rim = mix(vec3(1.0, 0.24, 0.34), vec3(0.95, 0.96, 0.98), clamp(uv.y * 1.2, 0.0, 1.0))
-                sdf.stroke(vec4(rim, 0.28), self.border_size)
-                return sdf.result
-            }
         }
         strip_image := Image{
             width: Fill
@@ -697,8 +739,8 @@ script_mod! {
     }
 
     let ChipButton = GhostButton{
-        height: 46
-        draw_bg +: {border_radius: 9.0}
+        height: 48
+        draw_bg +: {border_radius: 24.0}
         animator +: {
             open: {
                 default: @off
@@ -721,10 +763,10 @@ script_mod! {
     }
 
     let SettingChip = ChipButton{
-        height: 42
-        padding: Inset{left: 10 right: 10}
+        height: 48
+        padding: Inset{left: 12 right: 12}
         draw_text +: {
-            text_style +: {font_size: 11.5}
+            text_style +: {font_size: 12.0}
         }
     }
 
@@ -874,39 +916,34 @@ script_mod! {
                 let sdf = Sdf2d.viewport(uv * self.rect_size)
                 let w = max(self.rect_size.x, 1.0)
                 let h = max(self.rect_size.y, 1.0)
-                let r = min(10.0, min(w, h) * 0.12)
-                sdf.box_all(1.0, 1.0, max(w - 2.0, 1.0), max(h - 2.0, 1.0), r, r, r, r)
+                let r = min(16.0, min(w, h) * 0.12)
+                sdf.box_all(0.5, 0.5, max(w - 1.0, 1.0), max(h - 1.0, 1.0), r, r, r, r)
 
-                let bone_img = smoothstep(0.05, 0.07, uv.x)
-                    * (1.0 - smoothstep(0.93, 0.95, uv.x))
-                    * smoothstep(0.04, 0.06, uv.y)
-                    * (1.0 - smoothstep(0.59, 0.61, uv.y))
-                let bone_title = smoothstep(0.06, 0.08, uv.x)
-                    * (1.0 - smoothstep(0.84, 0.87, uv.x))
-                    * smoothstep(0.66, 0.68, uv.y)
-                    * (1.0 - smoothstep(0.73, 0.75, uv.y))
-                let bone_price = smoothstep(0.06, 0.08, uv.x)
-                    * (1.0 - smoothstep(0.48, 0.51, uv.x))
-                    * smoothstep(0.78, 0.80, uv.y)
-                    * (1.0 - smoothstep(0.84, 0.86, uv.y))
-                let bone_pill = smoothstep(0.06, 0.08, uv.x)
-                    * (1.0 - smoothstep(0.92, 0.94, uv.x))
-                    * smoothstep(0.88, 0.90, uv.y)
-                    * (1.0 - smoothstep(0.95, 0.96, uv.y))
-                let bones = clamp(bone_img + bone_title + bone_price + bone_pill, 0.0, 1.0)
+                let bone_img = smoothstep(0.0, 0.01, uv.x)
+                    * (1.0 - smoothstep(0.99, 1.0, uv.x))
+                    * smoothstep(0.0, 0.01, uv.y)
+                    * (1.0 - smoothstep(0.69, 0.70, uv.y))
+                let bone_title = smoothstep(0.06, 0.07, uv.x)
+                    * (1.0 - smoothstep(0.84, 0.86, uv.x))
+                    * smoothstep(0.75, 0.76, uv.y)
+                    * (1.0 - smoothstep(0.81, 0.82, uv.y))
+                let bone_price = smoothstep(0.06, 0.07, uv.x)
+                    * (1.0 - smoothstep(0.46, 0.48, uv.x))
+                    * smoothstep(0.86, 0.87, uv.y)
+                    * (1.0 - smoothstep(0.92, 0.93, uv.y))
+                let bones = clamp(bone_img + bone_title + bone_price, 0.0, 1.0)
 
                 let diag = uv.x * 0.72 + uv.y * 0.28
-                let sweep = fract(self.time * 0.48) * 1.6 - 0.3
-                let sheen = (1.0 - smoothstep(0.0, 0.20, abs(diag - sweep))) * 0.11
-                let card_bg = vec3(0.082, 0.086, 0.105)
-                    + vec3(sheen * 0.25, sheen * 0.25, sheen * 0.32)
-                let bone_col = vec3(0.135, 0.142, 0.172)
-                    + vec3(sheen, sheen, sheen * 1.15)
-                let top_dome = (1.0 - smoothstep(0.0, 0.35, uv.y)) * 0.035
-                let skel_col = mix(card_bg, bone_col, bones) + vec3(top_dome, top_dome, top_dome)
+                let sweep = fract(self.time * 0.7143) * 1.6 - 0.3
+                let sheen = (1.0 - smoothstep(0.0, 0.20, abs(diag - sweep))) * 0.10
+                let card_bg = vec3(0.090, 0.094, 0.110)
+                    + vec3(sheen * 0.20, sheen * 0.20, sheen * 0.26)
+                let bone_col = vec3(0.145, 0.152, 0.178)
+                    + vec3(sheen, sheen, sheen * 1.12)
+                let skel_col = mix(card_bg, bone_col, bones)
                 let skel_clamped = clamp(skel_col, vec3(0.0, 0.0, 0.0), vec3(1.0, 1.0, 1.0))
                 sdf.fill_keep(vec4(skel_clamped, 1.0))
-                sdf.stroke(vec4(0.32, 0.34, 0.40, 0.42), 0.9)
+                sdf.stroke(vec4(0.96, 0.96, 0.97, 0.08), 0.5)
                 return sdf.result
             }
 
@@ -996,12 +1033,12 @@ script_mod! {
                             hero_title := DisplayLabel{
                                 text: "HIT HARD."
                                 draw_text.color: theme_paper
-                                draw_text.text_style.font_size: 38
+                                draw_text.text_style.font_size: 34.0
                             }
                             hero_description := BodyLabel{
                                 text: "Dresses built for the person who refuses to blend in."
                                 draw_text.color: theme_steel
-                                draw_text.text_style.font_size: 15
+                                draw_text.text_style.font_size: 14.0
                             }
                         home_mascot_screen := View{
                             width: Fill
@@ -1061,26 +1098,26 @@ script_mod! {
                                     }
                                 }
                                 boop_button := GhostButton{
-                                    text: "BOOP ♥"
+                                    text: "Boop ♥"
                                     width: Fit
-                                    height: 38
+                                    height: 48
                                     padding: Inset{left: 16 right: 16}
-                                    draw_bg.border_radius: 19.0
+                                    draw_bg.border_radius: 24.0
                                 }
                             }
                         }
 
                             shop_cta := PrimaryButton{
-                                text: "SHOP THE COLLECTION"
+                                text: "Shop collection"
                                 width: Fill
-                                height: 54
+                                height: 52
                             }
 
                             home_firefly_container := View{
                                 width: Fill
-                                height: 104
+                                height: 28
                                 new_batch: true
-                                firefly_field := FireflyField{}
+                                firefly_field := FireflyField{height: 28}
                             }
 
                             home_category_section := View{
@@ -1110,23 +1147,23 @@ script_mod! {
                                     home_category_see_all_button := GhostButton{
                                         text: "See all →"
                                         width: Fit
-                                        height: 36
-                                        padding: Inset{left: 12 right: 12}
-                                        draw_bg.border_radius: 18.0
-                                        draw_text.text_style.font_size: 11.5
+                                        height: 48
+                                        padding: Inset{left: 14 right: 14}
+                                        draw_bg.border_radius: 24.0
+                                        draw_text.text_style.font_size: 12.0
                                     }
                                 }
                                 home_category_subtitle := BodyLabel{
                                     text: "Swipe through today's category edit"
                                     draw_text.color: theme_steel
-                                    draw_text.text_style.font_size: 12
+                                    draw_text.text_style.font_size: 12.0
                                 }
                                 home_category_strip_scroll := View{
                                     width: Fill
-                                    height: 236
+                                    height: 212
                                     new_batch: true
                                     flow: Right
-                                    spacing: 10
+                                    spacing: 12
                                     clip_x: true
                                     clip_y: true
                                     scroll_bars: ScrollBars{
@@ -1179,10 +1216,10 @@ script_mod! {
                                 }
                                 home_recent_strip_scroll := View{
                                     width: Fill
-                                    height: 236
+                                    height: 212
                                     new_batch: true
                                     flow: Right
-                                    spacing: 10
+                                    spacing: 12
                                     clip_x: true
                                     clip_y: true
                                     scroll_bars: ScrollBars{
@@ -1216,7 +1253,7 @@ script_mod! {
                             DisplayLabel{
                                 text: "New arrivals"
                                 draw_text.color: theme_paper
-                                draw_text.text_style.font_size: 25
+                                draw_text.text_style.font_size: 22.0
                             }
                             featured_product_showcase := View{
                                 width: Fill
@@ -1258,7 +1295,6 @@ script_mod! {
                                         width: Fill
                                         height: 256
                                         align: Align{x: 0.5 y: 0.5}
-                                        padding: Inset{left: 8 right: 8 top: 8 bottom: 8}
                                         show_bg: true
                                         draw_bg +: {
                                             color: theme_image_surface
@@ -1282,8 +1318,8 @@ script_mod! {
                                             height: Fit
                                             flow: Down
                                             spacing: 2
-                                            featured_product_name := DisplayLabel{text: "Featured Piece" draw_text.color: theme_paper draw_text.text_style.font_size: 15.5}
-                                            featured_product_sub := BodyLabel{text: "FSOCIETY EDITION" draw_text.color: theme_steel draw_text.text_style.font_size: 11.0}
+                                            featured_product_name := DisplayLabel{text: "Featured Piece" draw_text.color: theme_paper draw_text.text_style.font_size: 16.0}
+                                            featured_product_sub := BodyLabel{text: "FSOCIETY edition" draw_text.color: theme_steel draw_text.text_style.font_size: 11.0}
                                         }
                                         View{
                                             width: Fit
@@ -1291,35 +1327,35 @@ script_mod! {
                                             flow: Down
                                             align: Align{x: 1.0}
                                             spacing: 2
-                                            featured_product_price := DisplayFitLabel{text: "" width: Fit draw_text.color: theme_signal_price draw_text.text_style.font_size: 16}
-                                            MonoFitLabel{text: "INSPECT →" width: Fit draw_text.color: theme_steel draw_text.text_style.font_size: 11.0}
+                                            featured_product_price := MonoFitLabel{text: "" width: Fit draw_text.color: theme_signal_price draw_text.text_style.font_size: 16.0}
+                                            MonoFitLabel{text: "Inspect →" width: Fit draw_text.color: theme_steel draw_text.text_style.font_size: 11.0}
                                         }
                                     }
-                                    featured_open_button := GlassActionButton{text: "View This Piece" width: Fill height: 42 draw_bg.border_radius: 21.0}
+                                    featured_open_button := GlassActionButton{text: "View piece" width: Fill height: 48 draw_bg.border_radius: 24.0}
                                 }
                             }
                             home_dress_edit := View{
                                 width: Fill
                                 height: Fit
                                 flow: Down
-                                spacing: 10
+                                spacing: 12
                                 MonoLabel{text: "FRESH PICKS" draw_text.color: theme_signal draw_text.text_style.font_size: 11.0}
-                                DisplayLabel{text: "Pieces worth a second look" draw_text.color: theme_paper draw_text.text_style.font_size: 24}
-                                home_dress_status := BodyLabel{text: "Finding your next favorite…" draw_text.color: theme_steel draw_text.text_style.font_size: 12}
+                                DisplayLabel{text: "Pieces worth a second look" draw_text.color: theme_paper draw_text.text_style.font_size: 22.0}
+                                home_dress_status := BodyLabel{text: "Finding your next favorite…" draw_text.color: theme_steel draw_text.text_style.font_size: 12.0}
                             home_dress_loading_skeleton := View{
                                 width: Fill
-                                height: 174
+                                height: 318
                                 new_batch: true
                                 flow: Right
-                                spacing: 10
-                                home_dress_skeleton_0 := FireflyField{width: Fill height: 174 shimmer: 1.0}
-                                home_dress_skeleton_1 := FireflyField{width: Fill height: 174 shimmer: 1.0}
+                                spacing: 12
+                                home_dress_skeleton_0 := FireflyField{width: Fill height: 318 shimmer: 1.0}
+                                home_dress_skeleton_1 := FireflyField{width: Fill height: 318 shimmer: 1.0}
                             }
                                 View{
                                     width: Fill
                                     height: Fit
                                     flow: Right
-                                    spacing: 10
+                                    spacing: 12
                                     home_dress_card_0 := CatalogueCard{}
                                     home_dress_card_1 := CatalogueCard{}
                                 }
@@ -1327,7 +1363,7 @@ script_mod! {
                                     width: Fill
                                     height: Fit
                                     flow: Right
-                                    spacing: 10
+                                    spacing: 12
                                     home_dress_card_2 := CatalogueCard{}
                                     home_dress_card_3 := CatalogueCard{}
                                 }
@@ -1343,11 +1379,11 @@ script_mod! {
                             spacing: 14
                             View{
                                 width: Fill
-                                height: 42
+                                height: 48
                                 flow: Right
-                                spacing: 10
+                                spacing: 12
                                 align: Align{y: 0.5}
-                                product_back_button := GlassActionButton{text: "Back" width: 72 height: 40 draw_bg.border_radius: 20.0}
+                                product_back_button := GlassActionButton{text: "Back" width: 76 height: 48 draw_bg.border_radius: 24.0}
                                 MonoLabel{text: "PRODUCT / LIVE CATALOGUE" width: Fill draw_text.color: theme_signal draw_text.text_style.font_size: 11.0}
                             }
                             product_image_frame := View{
@@ -1376,7 +1412,6 @@ script_mod! {
                                         width: Fill
                                         height: Fill
                                         align: Align{x: 0.5 y: 0.5}
-                                        padding: Inset{left: 8 right: 8 top: 8 bottom: 8}
                                         show_bg: true
                                         draw_bg +: {
                                             color: theme_kicks_studio
@@ -1396,10 +1431,10 @@ script_mod! {
                                 height: 82
                                 flow: Right
                                 spacing: 8
-                                product_thumb_frame_0 := View{width: 66 height: 82 flow: Overlay product_thumb_ring_0 := ProductThumbRing{} RoundedView{width: Fill height: Fill margin: Inset{left: 3 right: 3 top: 3 bottom: 3} align: Align{x: 0.5 y: 0.5} padding: Inset{left: 2 right: 2 top: 2 bottom: 2} show_bg: true draw_bg.color: theme_kicks_studio draw_bg.border_radius: 5.5 product_thumb_0 := Image{width: Fill height: Fill fit: ImageFit.Smallest downscale_to_drawn_size: true}}}
-                                product_thumb_frame_1 := View{width: 66 height: 82 flow: Overlay product_thumb_ring_1 := ProductThumbRing{} RoundedView{width: Fill height: Fill margin: Inset{left: 3 right: 3 top: 3 bottom: 3} align: Align{x: 0.5 y: 0.5} padding: Inset{left: 2 right: 2 top: 2 bottom: 2} show_bg: true draw_bg.color: theme_kicks_studio draw_bg.border_radius: 5.5 product_thumb_1 := Image{width: Fill height: Fill fit: ImageFit.Smallest downscale_to_drawn_size: true}}}
-                                product_thumb_frame_2 := View{width: 66 height: 82 flow: Overlay product_thumb_ring_2 := ProductThumbRing{} RoundedView{width: Fill height: Fill margin: Inset{left: 3 right: 3 top: 3 bottom: 3} align: Align{x: 0.5 y: 0.5} padding: Inset{left: 2 right: 2 top: 2 bottom: 2} show_bg: true draw_bg.color: theme_kicks_studio draw_bg.border_radius: 5.5 product_thumb_2 := Image{width: Fill height: Fill fit: ImageFit.Smallest downscale_to_drawn_size: true}}}
-                                product_thumb_frame_3 := View{width: 66 height: 82 flow: Overlay product_thumb_ring_3 := ProductThumbRing{} RoundedView{width: Fill height: Fill margin: Inset{left: 3 right: 3 top: 3 bottom: 3} align: Align{x: 0.5 y: 0.5} padding: Inset{left: 2 right: 2 top: 2 bottom: 2} show_bg: true draw_bg.color: theme_kicks_studio draw_bg.border_radius: 5.5 product_thumb_3 := Image{width: Fill height: Fill fit: ImageFit.Smallest downscale_to_drawn_size: true}}}
+                                product_thumb_frame_0 := View{width: 66 height: 82 flow: Overlay product_thumb_ring_0 := ProductThumbRing{} RoundedView{width: Fill height: Fill margin: Inset{left: 3 right: 3 top: 3 bottom: 3} align: Align{x: 0.5 y: 0.5} show_bg: true draw_bg.color: theme_kicks_studio draw_bg.border_radius: 12.0 product_thumb_0 := Image{width: Fill height: Fill fit: ImageFit.Smallest downscale_to_drawn_size: true}}}
+                                product_thumb_frame_1 := View{width: 66 height: 82 flow: Overlay product_thumb_ring_1 := ProductThumbRing{} RoundedView{width: Fill height: Fill margin: Inset{left: 3 right: 3 top: 3 bottom: 3} align: Align{x: 0.5 y: 0.5} show_bg: true draw_bg.color: theme_kicks_studio draw_bg.border_radius: 12.0 product_thumb_1 := Image{width: Fill height: Fill fit: ImageFit.Smallest downscale_to_drawn_size: true}}}
+                                product_thumb_frame_2 := View{width: 66 height: 82 flow: Overlay product_thumb_ring_2 := ProductThumbRing{} RoundedView{width: Fill height: Fill margin: Inset{left: 3 right: 3 top: 3 bottom: 3} align: Align{x: 0.5 y: 0.5} show_bg: true draw_bg.color: theme_kicks_studio draw_bg.border_radius: 12.0 product_thumb_2 := Image{width: Fill height: Fill fit: ImageFit.Smallest downscale_to_drawn_size: true}}}
+                                product_thumb_frame_3 := View{width: 66 height: 82 flow: Overlay product_thumb_ring_3 := ProductThumbRing{} RoundedView{width: Fill height: Fill margin: Inset{left: 3 right: 3 top: 3 bottom: 3} align: Align{x: 0.5 y: 0.5} show_bg: true draw_bg.color: theme_kicks_studio draw_bg.border_radius: 12.0 product_thumb_3 := Image{width: Fill height: Fill fit: ImageFit.Smallest downscale_to_drawn_size: true}}}
                             }
                             product_image_indicator := MonoLabel{
                                 text: "IMAGE 1 / 1 · SWIPE TO EXPLORE"
@@ -1412,67 +1447,67 @@ script_mod! {
                                 text: "Select a piece from the catalogue"
                                 width: Fill
                                 draw_text.color: theme_paper
-                                draw_text.text_style.font_size: 24
+                                draw_text.text_style.font_size: 22.0
                             }
                             GlassCardView{
                                 width: Fill
-                                height: 72
+                                height: 76
                                 flow: Right
                                 spacing: 12
-                                padding: Inset{left: 16 right: 16 top: 10 bottom: 10}
+                                padding: Inset{left: 16 right: 12 top: 12 bottom: 12}
                                 align: Align{y: 0.5}
                                 draw_bg.color: theme_glass_well
                                 draw_bg.border_color: theme_glass_border_soft
-                                draw_bg.border_radius: 8.0
+                                draw_bg.border_radius: 16.0
                                 View{
                                     width: Fill
                                     height: Fit
                                     flow: Down
-                                    spacing: 3
+                                    spacing: 4
                                     MonoLabel{text: "LIVE PRICE" draw_text.color: theme_steel draw_text.text_style.font_size: 11.0}
-                                    product_price_label := DisplayLabel{text: "—" draw_text.color: theme_signal_price draw_text.text_style.font_size: 23}
+                                    product_price_label := MonoLabel{text: "—" draw_text.color: theme_signal_price draw_text.text_style.font_size: 22.0}
                                 }
-                                product_save_button := GlassActionButton{text: "Save" width: 76 height: 42 draw_bg.border_radius: 21.0}
-                                product_share_button := GlassActionButton{text: "Share" width: 76 height: 42 draw_bg.border_radius: 21.0}
+                                product_save_button := GlassActionButton{text: "Save" width: 76 height: 48 draw_bg.border_radius: 24.0}
+                                product_share_button := GlassActionButton{text: "Share" width: 76 height: 48 draw_bg.border_radius: 24.0}
                             }
                             product_spec_strip := View{
                                 width: Fill
-                                height: 54
+                                height: 56
                                 flow: Right
                                 spacing: 8
                                 GlassCardView{
                                     width: Fill
-                                    height: 54
+                                    height: 56
                                     flow: Down
-                                    spacing: 2
-                                    padding: Inset{left: 10 right: 10 top: 8 bottom: 8}
+                                    spacing: 4
+                                    padding: Inset{left: 12 right: 12 top: 8 bottom: 8}
                                     draw_bg.color: theme_glass_well
                                     draw_bg.border_color: theme_glass_border_soft
-                                    draw_bg.border_radius: 8.0
+                                    draw_bg.border_radius: 12.0
                                     MonoLabel{text: "EDITION" draw_text.color: theme_steel draw_text.text_style.font_size: 11.0}
                                     product_spec_edition := MonoLabel{text: "STUDIO RUN" draw_text.color: theme_paper draw_text.text_style.font_size: 11.0}
                                 }
                                 GlassCardView{
                                     width: Fill
-                                    height: 54
+                                    height: 56
                                     flow: Down
-                                    spacing: 2
-                                    padding: Inset{left: 10 right: 10 top: 8 bottom: 8}
+                                    spacing: 4
+                                    padding: Inset{left: 12 right: 12 top: 8 bottom: 8}
                                     draw_bg.color: theme_glass_well
                                     draw_bg.border_color: theme_glass_border_soft
-                                    draw_bg.border_radius: 8.0
+                                    draw_bg.border_radius: 12.0
                                     MonoLabel{text: "STATUS" draw_text.color: theme_steel draw_text.text_style.font_size: 11.0}
                                     product_spec_dispatch := MonoLabel{text: "LIVE STOCK" draw_text.color: theme_kicks_mint draw_text.text_style.font_size: 11.0}
                                 }
                                 GlassCardView{
                                     width: Fill
-                                    height: 54
+                                    height: 56
                                     flow: Down
-                                    spacing: 2
-                                    padding: Inset{left: 10 right: 10 top: 8 bottom: 8}
+                                    spacing: 4
+                                    padding: Inset{left: 12 right: 12 top: 8 bottom: 8}
                                     draw_bg.color: theme_glass_well
                                     draw_bg.border_color: theme_glass_border_soft
-                                    draw_bg.border_radius: 8.0
+                                    draw_bg.border_radius: 12.0
                                     MonoLabel{text: "VERIFY" draw_text.color: theme_steel draw_text.text_style.font_size: 11.0}
                                     product_spec_verify := MonoLabel{text: "FSOCIETY AUTH" draw_text.color: theme_paper draw_text.text_style.font_size: 11.0}
                                 }
@@ -1481,17 +1516,17 @@ script_mod! {
                                 text: ""
                                 width: Fill
                                 draw_text.color: theme_steel
-                                draw_text.text_style.font_size: 14
+                                draw_text.text_style.font_size: 14.0
                             }
                             View{
                                 width: Fill
-                                height: 38
+                                height: 48
                                 flow: Right
                                 spacing: 8
                                 align: Align{y: 0.5}
                                 View{
                                     width: Fill
-                                    height: 26
+                                    height: 28
                                     flow: Overlay
                                     product_stock_badge := UrgencyBadge{width: Fill height: Fill}
                                     View{
@@ -1503,65 +1538,65 @@ script_mod! {
                                     }
                                 }
                                 product_quantity_label := MonoFitLabel{text: "QTY" width: Fit draw_text.color: theme_steel draw_text.text_style.font_size: 11.0}
-                                product_quantity_minus := GlassActionButton{text: "-" width: 40 height: 38 draw_bg.border_radius: 19.0}
-                                product_quantity_value := DisplayFitLabel{text: "1" width: 22 draw_text.color: theme_paper draw_text.text_style.font_size: 14}
-                                product_quantity_plus := GlassActionButton{text: "+" width: 40 height: 38 draw_bg.border_radius: 19.0}
+                                product_quantity_minus := GlassActionButton{text: "-" width: 48 height: 48 draw_bg.border_radius: 24.0}
+                                product_quantity_value := MonoFitLabel{text: "1" width: 24 draw_text.color: theme_paper draw_text.text_style.font_size: 14.0}
+                                product_quantity_plus := GlassActionButton{text: "+" width: 48 height: 48 draw_bg.border_radius: 24.0}
                             }
                             product_size_heading := MonoLabel{text: "CHOOSE A SIZE" draw_text.color: theme_steel draw_text.text_style.font_size: 11.0}
                             product_size_row := View{
                                 width: Fill
-                                height: 44
+                                height: 48
                                 flow: Right
-                                spacing: 6
-                                product_size_xs := ChipButton{text: "XS" width: Fill height: 42}
-                                product_size_s := ChipButton{text: "S" width: Fill height: 42}
-                                product_size_m := ChipButton{text: "M" width: Fill height: 42}
-                                product_size_l := ChipButton{text: "L" width: Fill height: 42}
-                                product_size_xl := ChipButton{text: "XL" width: Fill height: 42}
-                                product_size_xxl := ChipButton{text: "XXL" width: Fill height: 42}
+                                spacing: 8
+                                product_size_xs := ChipButton{text: "XS" width: Fill height: 48}
+                                product_size_s := ChipButton{text: "S" width: Fill height: 48}
+                                product_size_m := ChipButton{text: "M" width: Fill height: 48}
+                                product_size_l := ChipButton{text: "L" width: Fill height: 48}
+                                product_size_xl := ChipButton{text: "XL" width: Fill height: 48}
+                                product_size_xxl := ChipButton{text: "XXL" width: Fill height: 48}
                             }
-                            product_size_status := BodyLabel{text: "" draw_text.color: theme_steel draw_text.text_style.font_size: 11}
-                            product_fit_toggle := GlassActionButton{text: "Sizing & Fit Guide +" width: Fill height: 42 draw_bg.border_radius: 10.0}
+                            product_size_status := BodyLabel{text: "" draw_text.color: theme_steel draw_text.text_style.font_size: 12.0}
+                            product_fit_toggle := GlassActionButton{text: "Sizing & fit guide +" width: Fill height: 48 draw_bg.border_radius: 12.0}
                             product_fit_panel := GlassCardView{
                                 visible: false
                                 width: Fill
                                 height: Fit
                                 flow: Down
-                                spacing: 6
-                                padding: Inset{left: 12 right: 12 top: 10 bottom: 12}
+                                spacing: 8
+                                padding: Inset{left: 16 right: 16 top: 12 bottom: 12}
                                 draw_bg.color: theme_glass_well
                                 draw_bg.border_color: theme_glass_border_soft
-                                draw_bg.border_radius: 10.0
+                                draw_bg.border_radius: 12.0
                                 product_fit_matrix := MonoLabel{text: "" draw_text.color: theme_paper draw_text.text_style.font_size: 11.0}
-                                product_fit_body := BodyLabel{text: "" draw_text.color: theme_steel draw_text.text_style.font_size: 12}
+                                product_fit_body := BodyLabel{text: "" draw_text.color: theme_steel draw_text.text_style.font_size: 12.0}
                             }
-                            product_auth_toggle := GlassActionButton{text: "Authenticity & Dispatch +" width: Fill height: 42 draw_bg.border_radius: 10.0}
+                            product_auth_toggle := GlassActionButton{text: "Authenticity & dispatch +" width: Fill height: 48 draw_bg.border_radius: 12.0}
                             product_auth_panel := GlassCardView{
                                 visible: false
                                 width: Fill
                                 height: Fit
                                 flow: Down
-                                spacing: 6
-                                padding: Inset{left: 12 right: 12 top: 10 bottom: 12}
+                                spacing: 8
+                                padding: Inset{left: 16 right: 16 top: 12 bottom: 12}
                                 draw_bg.color: theme_glass_well
                                 draw_bg.border_color: theme_glass_border_soft
-                                draw_bg.border_radius: 10.0
+                                draw_bg.border_radius: 12.0
                                 product_auth_code := MonoLabel{text: "" draw_text.color: theme_kicks_mint draw_text.text_style.font_size: 11.0}
-                                product_auth_body := BodyLabel{text: "" draw_text.color: theme_steel draw_text.text_style.font_size: 12}
+                                product_auth_body := BodyLabel{text: "" draw_text.color: theme_steel draw_text.text_style.font_size: 12.0}
                             }
-                            product_action_status := BodyLabel{text: "" draw_text.color: theme_steel draw_text.text_style.font_size: 11}
+                            product_action_status := BodyLabel{text: "" draw_text.color: theme_steel draw_text.text_style.font_size: 12.0}
                             View{
                                 width: Fill
                                 height: 52
                                 flow: Right
-                                spacing: 10
+                                spacing: 12
                                 product_add_to_bag_button := PrimaryButton{
-                                    text: "Add to Bag"
+                                    text: "Add to bag"
                                     width: Fill
                                     height: 52
                                 }
                                 product_view_bag_button := GhostButton{
-                                    text: "VIEW BAG"
+                                    text: "View bag"
                                     width: Fill
                                     height: 52
                                 }
@@ -1570,14 +1605,14 @@ script_mod! {
                                 width: Fill
                                 height: Fit
                                 flow: Down
-                                spacing: 10
+                                spacing: 12
                                 MonoLabel{text: "YOU MAY ALSO LOVE" draw_text.color: theme_signal draw_text.text_style.font_size: 11.0}
-                                DisplayLabel{text: "More pieces to explore" draw_text.color: theme_paper draw_text.text_style.font_size: 22}
+                                DisplayLabel{text: "More pieces to explore" draw_text.color: theme_paper draw_text.text_style.font_size: 22.0}
                                 View{
                                     width: Fill
                                     height: Fit
                                     flow: Right
-                                    spacing: 10
+                                    spacing: 12
                                     related_product_card_0 := CatalogueCard{}
                                     related_product_card_1 := CatalogueCard{}
                                 }
@@ -1594,22 +1629,22 @@ script_mod! {
                             width: Fill
                             height: Fit
                             flow: Down
-                            spacing: 14
-                            padding: Inset{top: 24 bottom: 28 left: 18 right: 18}
+                            spacing: 16
+                            padding: Inset{top: 24 bottom: 24 left: 16 right: 16}
                             draw_bg.color: theme_glass_surface
-                            draw_bg.border_radius: 11.0
+                            draw_bg.border_radius: 16.0
                             MonoLabel{text: "PAYMENT / SECURE CHECKOUT" draw_text.color: theme_signal draw_text.text_style.font_size: 11.0}
                             payment_heading := DisplayLabel{
                                 text: "Payment isn't ready yet."
                                 width: Fill
                                 draw_text.color: theme_paper
-                                draw_text.text_style.font_size: 26
+                                draw_text.text_style.font_size: 22.0
                             }
                             BodyLabel{
                                 text: "The live service does not yet create orders or verify payments. No order has been placed and no money has been taken."
                                 width: Fill
                                 draw_text.color: theme_steel
-                                draw_text.text_style.font_size: 14
+                                draw_text.text_style.font_size: 14.0
                             }
                             GlassCardView{
                                 width: Fill
@@ -1619,34 +1654,34 @@ script_mod! {
                                 padding: Inset{top: 16 bottom: 16 left: 16 right: 16}
                                 draw_bg.color: theme_glass_well
                                 draw_bg.border_color: theme_glass_border_soft
-                                draw_bg.border_radius: 8.0
+                                draw_bg.border_radius: 12.0
                                 MonoLabel{text: "SAVED BAG SUBTOTAL · NOT A PAYMENT TOTAL" width: Fill draw_text.color: theme_steel draw_text.text_style.font_size: 11.0}
-                                payment_subtotal := DisplayLabel{text: "" width: Fill draw_text.color: theme_signal_price draw_text.text_style.font_size: 24}
-                                payment_item_count := BodyLabel{text: "" width: Fill draw_text.color: theme_steel draw_text.text_style.font_size: 12}
+                                payment_subtotal := MonoLabel{text: "" width: Fill draw_text.color: theme_signal_price draw_text.text_style.font_size: 22.0}
+                                payment_item_count := BodyLabel{text: "" width: Fill draw_text.color: theme_steel draw_text.text_style.font_size: 12.0}
                             }
                             BodyLabel{
                                 text: "Shipping, tax, stock, and the final payable amount still need server-side confirmation. Your saved bag is unchanged."
                                 width: Fill
                                 draw_text.color: theme_steel
-                                draw_text.text_style.font_size: 12
+                                draw_text.text_style.font_size: 12.0
                             }
-                            payment_start_button := PrimaryButton{text: "Payment Unavailable" width: Fill height: 52}
-                            payment_back_button := GhostButton{text: "Back to Bag" width: Fill height: 48}
+                            payment_start_button := PrimaryButton{text: "Payment unavailable" width: Fill height: 52}
+                            payment_back_button := GhostButton{text: "Back to bag" width: Fill height: 48}
                         }
 
                         account_screen := GlassCardView{
                             width: Fill
                             height: Fit
                             flow: Down
-                            spacing: 14
-                            padding: Inset{top: 24 bottom: 28 left: 18 right: 18}
+                            spacing: 16
+                            padding: Inset{top: 24 bottom: 24 left: 16 right: 16}
                             draw_bg.color: theme_glass_surface
-                            draw_bg.border_radius: 11.0
+                            draw_bg.border_radius: 16.0
                             View{
                                 width: Fill
                                 height: Fit
                                 flow: Right
-                                spacing: 10
+                                spacing: 12
                                 align: Align{y: 0.5}
                                 View{
                                     width: Fill
@@ -1654,44 +1689,44 @@ script_mod! {
                                     flow: Down
                                     spacing: 4
                                     MonoLabel{text: "ACCOUNT / YOUR SPACE" draw_text.color: theme_signal draw_text.text_style.font_size: 11.0}
-                                    DisplayLabel{text: "Your FSOCIETY." draw_text.color: theme_paper draw_text.text_style.font_size: 28}
+                                    DisplayLabel{text: "Your FSOCIETY." draw_text.color: theme_paper draw_text.text_style.font_size: 30.0}
                                 }
                                 account_settings_button := GlassActionButton{
                                     width: Fit
-                                    height: 40
+                                    height: 48
                                     spacing: 6
                                     text: "Settings"
-                                    padding: Inset{left: 12 right: 14}
+                                    padding: Inset{left: 14 right: 16}
                                     icon_walk: Walk{width: 17.0 height: Fit}
-                                    draw_bg.border_radius: 20.0
+                                    draw_bg.border_radius: 24.0
                                     draw_icon +: {
                                         svg: crate_resource("self:resources/icon-settings.svg")
                                         color: theme_paper
                                     }
                                     draw_text +: {
                                         color: theme_paper
-                                        text_style +: {font_size: 11.5}
+                                        text_style +: {font_size: 12.0}
                                     }
                                 }
                             }
-                            account_greeting := BodyLabel{text: "A little space that's yours." draw_text.color: theme_steel draw_text.text_style.font_size: 14}
+                            account_greeting := BodyLabel{text: "A little space that's yours." draw_text.color: theme_steel draw_text.text_style.font_size: 14.0}
                             View{
                                 width: Fill
-                                height: 42
+                                height: 48
                                 flow: Right
                                 spacing: 8
-                                account_saved_chip := GlassActionButton{text: "SAVED (0)" width: Fill height: 40 draw_bg.border_radius: 20.0 draw_text.text_style.font_size: 11.5}
-                                account_bag_chip := GlassActionButton{text: "BAG (0)" width: Fill height: 40 draw_bg.border_radius: 20.0 draw_text.text_style.font_size: 11.5}
+                                account_saved_chip := GlassActionButton{text: "Saved (0)" width: Fill height: 48 draw_bg.border_radius: 24.0 draw_text.text_style.font_size: 12.0}
+                                account_bag_chip := GlassActionButton{text: "Bag (0)" width: Fill height: 48 draw_bg.border_radius: 24.0 draw_text.text_style.font_size: 12.0}
                             }
                             account_milestone_card := GlassCardView{
                                 width: Fill
                                 height: Fit
                                 flow: Down
                                 spacing: 8
-                                padding: Inset{top: 12 bottom: 14 left: 14 right: 14}
+                                padding: Inset{top: 12 bottom: 16 left: 16 right: 16}
                                 draw_bg.color: theme_glass_well
                                 draw_bg.border_color: theme_glass_border_soft
-                                draw_bg.border_radius: 10.0
+                                draw_bg.border_radius: 16.0
                                 View{
                                     width: Fill
                                     height: Fit
@@ -1713,12 +1748,12 @@ script_mod! {
                                         }
                                     }
                                 }
-                                account_milestone_title := DisplayLabel{text: "First Look Tier · 0 pts" width: Fill draw_text.color: theme_paper draw_text.text_style.font_size: 16}
+                                account_milestone_title := DisplayLabel{text: "First Look Tier · 0 pts" width: Fill draw_text.color: theme_paper draw_text.text_style.font_size: 16.0}
                                 View{
                                     width: Fill
-                                    height: 46
+                                    height: 48
                                     flow: Right
-                                    spacing: 6
+                                    spacing: 8
                                     GlassCardView{
                                         width: Fill
                                         height: Fill
@@ -1727,9 +1762,9 @@ script_mod! {
                                         padding: Inset{left: 8 right: 8 top: 6 bottom: 6}
                                         draw_bg.color: theme_glass_surface
                                         draw_bg.border_color: theme_glass_border_soft
-                                        draw_bg.border_radius: 7.0
+                                        draw_bg.border_radius: 12.0
                                         MonoLabel{text: "EXPLORED" draw_text.color: theme_steel draw_text.text_style.font_size: 11.0}
-                                        account_stat_explored := DisplayLabel{text: "0" draw_text.color: theme_paper draw_text.text_style.font_size: 14}
+                                        account_stat_explored := MonoLabel{text: "0" draw_text.color: theme_paper draw_text.text_style.font_size: 14.0}
                                     }
                                     GlassCardView{
                                         width: Fill
@@ -1739,9 +1774,9 @@ script_mod! {
                                         padding: Inset{left: 8 right: 8 top: 6 bottom: 6}
                                         draw_bg.color: theme_glass_surface
                                         draw_bg.border_color: theme_glass_border_soft
-                                        draw_bg.border_radius: 7.0
+                                        draw_bg.border_radius: 12.0
                                         MonoLabel{text: "SAVED" draw_text.color: theme_steel draw_text.text_style.font_size: 11.0}
-                                        account_stat_saved := DisplayLabel{text: "0" draw_text.color: theme_kicks_mint draw_text.text_style.font_size: 14}
+                                        account_stat_saved := MonoLabel{text: "0" draw_text.color: theme_kicks_mint draw_text.text_style.font_size: 14.0}
                                     }
                                     GlassCardView{
                                         width: Fill
@@ -1751,40 +1786,40 @@ script_mod! {
                                         padding: Inset{left: 8 right: 8 top: 6 bottom: 6}
                                         draw_bg.color: theme_glass_surface
                                         draw_bg.border_color: theme_glass_border_soft
-                                        draw_bg.border_radius: 7.0
+                                        draw_bg.border_radius: 12.0
                                         MonoLabel{text: "IN BAG" draw_text.color: theme_steel draw_text.text_style.font_size: 11.0}
-                                        account_stat_bag := DisplayLabel{text: "0" draw_text.color: theme_signal_price draw_text.text_style.font_size: 14}
+                                        account_stat_bag := MonoLabel{text: "0" draw_text.color: theme_signal_price draw_text.text_style.font_size: 14.0}
                                     }
                                 }
-                                account_milestone_detail := BodyLabel{text: "0 explored · 0 saved · 0 in bag" width: Fill draw_text.color: theme_steel draw_text.text_style.font_size: 11.5}
+                                account_milestone_detail := BodyLabel{text: "0 explored · 0 saved · 0 in bag" width: Fill draw_text.color: theme_steel draw_text.text_style.font_size: 12.0}
                                 account_milestone_progress := VaultProgressBar{height: 8 volt_mode: 1.0}
                             }
-                            BodyLabel{text: "Sign in to keep your profile close on every device." draw_text.color: theme_steel draw_text.text_style.font_size: 14}
+                            BodyLabel{text: "Sign in to keep your profile close on every device." draw_text.color: theme_steel draw_text.text_style.font_size: 14.0}
                             account_auth_panel := View{
                                 width: Fill
                                 height: Fit
                                 flow: Down
-                                spacing: 10
-                                account_auth_title := DisplayLabel{text: "Welcome back" draw_text.color: theme_paper draw_text.text_style.font_size: 20}
+                                spacing: 12
+                                account_auth_title := DisplayLabel{text: "Welcome back" draw_text.color: theme_paper draw_text.text_style.font_size: 20.0}
                                 account_display_name_input := GlassTextInput{width: Fill height: 48 empty_text: "Your name"}
                                 account_email_input := GlassTextInput{width: Fill height: 48 empty_text: "Email address"}
                                 account_password_input := GlassTextInput{width: Fill height: 48 empty_text: "Password" is_password: true}
-                                account_auth_status := BodyLabel{text: "Your FSOCIETY website login works here too." draw_text.color: theme_steel draw_text.text_style.font_size: 12}
+                                account_auth_status := BodyLabel{text: "Your FSOCIETY website login works here too." draw_text.color: theme_steel draw_text.text_style.font_size: 12.0}
                                 View{
                                     width: Fill
-                                    height: 50
+                                    height: 48
                                     flow: Right
                                     spacing: 8
                                     account_submit_button := PrimaryButton{text: "Sign in" width: Fill height: 48}
-                                    account_mode_button := GhostButton{text: "Create Account" width: Fill height: 48}
+                                    account_mode_button := GhostButton{text: "Create account" width: Fill height: 48}
                                 }
                             }
                             account_signed_in_panel := View{
                                 width: Fill
                                 height: Fit
                                 flow: Down
-                                spacing: 10
-                                account_signed_in_label := DisplayLabel{text: "Signed in" draw_text.color: theme_paper draw_text.text_style.font_size: 18}
+                                spacing: 12
+                                account_signed_in_label := DisplayLabel{text: "Signed in" draw_text.color: theme_paper draw_text.text_style.font_size: 20.0}
                                 MonoLabel{text: "SHIPPING DETAILS" draw_text.color: theme_signal draw_text.text_style.font_size: 11.0}
                                 account_phone_input := GlassTextInput{width: Fill height: 48 empty_text: "Phone number"}
                                 account_address_1_input := GlassTextInput{width: Fill height: 48 empty_text: "Address line 1"}
@@ -1793,23 +1828,23 @@ script_mod! {
                                 account_region_input := GlassTextInput{width: Fill height: 48 empty_text: "State or region"}
                                 account_postal_input := GlassTextInput{width: Fill height: 48 empty_text: "Postal code"}
                                 account_country_input := GlassTextInput{width: Fill height: 48 empty_text: "Country"}
-                                account_profile_status := BodyLabel{text: "Save your shipping details to your account." draw_text.color: theme_steel draw_text.text_style.font_size: 12}
+                                account_profile_status := BodyLabel{text: "Save your shipping details to your account." draw_text.color: theme_steel draw_text.text_style.font_size: 12.0}
                                 View{
                                     width: Fill
-                                    height: 50
+                                    height: 48
                                     flow: Right
                                     spacing: 8
-                                    account_save_profile_button := PrimaryButton{text: "Save Address" width: Fill height: 48}
-                                    account_sign_out_button := GhostButton{text: "Sign Out" width: Fill height: 48}
+                                    account_save_profile_button := PrimaryButton{text: "Save address" width: Fill height: 48}
+                                    account_sign_out_button := GhostButton{text: "Sign out" width: Fill height: 48}
                                 }
                             }
                             account_open_settings_button := GlassActionButton{
                                 width: Fill
-                                height: 46
+                                height: 48
                                 spacing: 8
-                                text: "APP PREFERENCES, CACHE & PRIVACY"
+                                text: "Preferences, cache & privacy"
                                 icon_walk: Walk{width: 16.0 height: Fit}
-                                draw_bg.border_radius: 23.0
+                                draw_bg.border_radius: 24.0
                                 draw_icon +: {
                                     svg: crate_resource("self:resources/icon-settings.svg")
                                     color: theme_paper
@@ -1821,46 +1856,46 @@ script_mod! {
                             width: Fill
                             height: Fit
                             flow: Down
-                            spacing: 14
-                            padding: Inset{top: 24 bottom: 28 left: 16 right: 16}
+                            spacing: 16
+                            padding: Inset{top: 24 bottom: 24 left: 16 right: 16}
                             draw_bg.color: theme_glass_surface
-                            draw_bg.border_radius: 11.0
+                            draw_bg.border_radius: 16.0
                             MonoLabel{text: "SYSTEM / PREFERENCES" draw_text.color: theme_signal draw_text.text_style.font_size: 11.0}
-                            DisplayLabel{text: "Settings" draw_text.color: theme_paper draw_text.text_style.font_size: 28}
+                            DisplayLabel{text: "Settings" draw_text.color: theme_paper draw_text.text_style.font_size: 30.0}
                             BodyLabel{
                                 text: "Customize shopping defaults, motion, mascots, glass style, storage cache, and legal details."
                                 draw_text.color: theme_steel
-                                draw_text.text_style.font_size: 13
+                                draw_text.text_style.font_size: 14.0
                             }
 
                             SettingGroupCard{
                                 MonoLabel{text: "STOREFRONT & SHOPPING" draw_text.color: theme_signal draw_text.text_style.font_size: 11.0}
-                                BodyLabel{text: "Default catalogue sort" draw_text.color: theme_paper draw_text.text_style.font_size: 13}
+                                BodyLabel{text: "Default catalogue sort" draw_text.color: theme_paper draw_text.text_style.font_size: 14.0}
                                 View{
                                     width: Fill
-                                    height: 44
+                                    height: 48
                                     flow: Right
-                                    spacing: 6
+                                    spacing: 8
                                     settings_sort_newest := SettingChip{text: "Newest" width: Fill}
                                     settings_sort_price_asc := SettingChip{text: "Low → High" width: Fill}
                                     settings_sort_price_desc := SettingChip{text: "High → Low" width: Fill}
                                 }
-                                BodyLabel{text: "Preferred apparel size (auto-selected on product open)" draw_text.color: theme_paper draw_text.text_style.font_size: 13}
+                                BodyLabel{text: "Preferred apparel size (auto-selected on product open)" draw_text.color: theme_paper draw_text.text_style.font_size: 14.0}
                                 View{
                                     width: Fill
-                                    height: 44
+                                    height: 48
                                     flow: Right
-                                    spacing: 6
-                                    settings_size_none := SettingChip{text: "ASK" width: Fill}
+                                    spacing: 8
+                                    settings_size_none := SettingChip{text: "Ask" width: Fill}
                                     settings_size_xs := SettingChip{text: "XS" width: Fill}
                                     settings_size_s := SettingChip{text: "S" width: Fill}
                                     settings_size_m := SettingChip{text: "M" width: Fill}
                                 }
                                 View{
                                     width: Fill
-                                    height: 44
+                                    height: 48
                                     flow: Right
-                                    spacing: 6
+                                    spacing: 8
                                     settings_size_l := SettingChip{text: "L" width: Fill}
                                     settings_size_xl := SettingChip{text: "XL" width: Fill}
                                     settings_size_xxl := SettingChip{text: "XXL" width: Fill}
@@ -1914,28 +1949,28 @@ script_mod! {
 
                             SettingGroupCard{
                                 MonoLabel{text: "SYSTEM & LEGAL" draw_text.color: theme_signal draw_text.text_style.font_size: 11.0}
-                                settings_system_info := BodyLabel{text: "" draw_text.color: theme_steel draw_text.text_style.font_size: 12}
-                                settings_crash_log_text := BodyLabel{text: "No crash recorded on this device." draw_text.color: theme_steel draw_text.text_style.font_size: 11.5}
+                                settings_system_info := BodyLabel{text: "" draw_text.color: theme_steel draw_text.text_style.font_size: 12.0}
+                                settings_crash_log_text := BodyLabel{text: "No crash recorded on this device." draw_text.color: theme_steel draw_text.text_style.font_size: 12.0}
                                 View{
                                     width: Fill
                                     height: 48
                                     flow: Right
                                     spacing: 8
-                                    settings_copy_crash_button := GlassActionButton{text: "Share / Copy Crash Log" width: Fill height: 48 draw_bg.border_radius: 24.0}
-                                    settings_clear_crash_button := GlassActionButton{text: "Clear Log" width: Fill height: 48 draw_bg.border_radius: 24.0}
+                                    settings_copy_crash_button := GlassActionButton{text: "Share / copy crash log" width: Fill height: 48 draw_bg.border_radius: 24.0}
+                                    settings_clear_crash_button := GlassActionButton{text: "Clear log" width: Fill height: 48 draw_bg.border_radius: 24.0}
                                 }
                                 View{
                                     width: Fill
                                     height: 48
                                     flow: Right
                                     spacing: 8
-                                    settings_privacy_button := GlassActionButton{text: "Privacy Policy" width: Fill height: 48 draw_bg.border_radius: 24.0}
-                                    settings_terms_button := GlassActionButton{text: "Terms of Service" width: Fill height: 48 draw_bg.border_radius: 24.0}
+                                    settings_privacy_button := GlassActionButton{text: "Privacy policy" width: Fill height: 48 draw_bg.border_radius: 24.0}
+                                    settings_terms_button := GlassActionButton{text: "Terms of service" width: Fill height: 48 draw_bg.border_radius: 24.0}
                                 }
                             }
 
-                            settings_status := BodyLabel{text: "" draw_text.color: theme_signal_price draw_text.text_style.font_size: 12}
-                            settings_back_button := PrimaryButton{text: "Back to Account" width: Fill height: 50}
+                            settings_status := BodyLabel{text: "" draw_text.color: theme_signal_price draw_text.text_style.font_size: 12.0}
+                            settings_back_button := PrimaryButton{text: "Back to account" width: Fill height: 52}
                         }
 
                         legal_screen := GlassCardView{
@@ -1943,13 +1978,13 @@ script_mod! {
                             height: Fit
                             flow: Down
                             spacing: 12
-                            padding: Inset{top: 24 bottom: 28 left: 18 right: 18}
+                            padding: Inset{top: 24 bottom: 24 left: 16 right: 16}
                             draw_bg.color: theme_glass_surface
                             draw_bg.border_radius: 16.0
                             legal_eyebrow := MonoLabel{text: "LEGAL / POLICY" draw_text.color: theme_signal draw_text.text_style.font_size: 11.0}
-                            legal_heading := DisplayLabel{text: "Privacy Policy" draw_text.color: theme_paper draw_text.text_style.font_size: 26}
-                            legal_body := BodyLabel{text: "" draw_text.color: theme_steel draw_text.text_style.font_size: 14}
-                            legal_back_button := GlassActionButton{text: "Back to Settings" width: Fill height: 48 draw_bg.border_radius: 24.0}
+                            legal_heading := DisplayLabel{text: "Privacy policy" draw_text.color: theme_paper draw_text.text_style.font_size: 22.0}
+                            legal_body := BodyLabel{text: "" draw_text.color: theme_steel draw_text.text_style.font_size: 14.0}
+                            legal_back_button := GlassActionButton{text: "Back to settings" width: Fill height: 48 draw_bg.border_radius: 24.0}
                         }
 
                         reality_screen := GlassCardView{
@@ -1957,18 +1992,18 @@ script_mod! {
                             width: Fill
                             height: Fit
                             flow: Down
-                            spacing: 10
-                            padding: Inset{top: 18 bottom: 18 left: 16 right: 16}
+                            spacing: 12
+                            padding: Inset{top: 16 bottom: 16 left: 16 right: 16}
                             draw_bg.color: theme_glass_surface
-                            draw_bg.border_radius: 11.0
+                            draw_bg.border_radius: 16.0
                             reality_concept_detail := View{
                                 width: Fill
                                 height: Fit
                                 flow: Down
-                                spacing: 10
-                                concept_detail_heading := DisplayLabel{text: "CONCEPT" draw_text.color: theme_paper draw_text.text_style.font_size: 22}
-                                concept_detail_text := BodyLabel{text: "Select a concept to read more." draw_text.color: theme_steel draw_text.text_style.font_size: 13}
-                                concept_detail_back_button := GlassActionButton{text: "Back to Topics" width: Fill height: 46}
+                                spacing: 12
+                                concept_detail_heading := DisplayLabel{text: "Concept" draw_text.color: theme_paper draw_text.text_style.font_size: 22.0}
+                                concept_detail_text := BodyLabel{text: "Select a concept to read more." draw_text.color: theme_steel draw_text.text_style.font_size: 14.0}
+                                concept_detail_back_button := GlassActionButton{text: "Back to topics" width: Fill height: 48}
                             }
                         }
                     }
@@ -1983,11 +2018,11 @@ script_mod! {
                         shop_portal_status := MonoLabel{
                             text: "SHOP // LIVE CATALOGUE"
                             draw_text.color: theme_signal
-                            draw_text.text_style.font_size: 11
+                            draw_text.text_style.font_size: 11.0
                         }
                         shop_category_portal := CategoryStripPortal{
                             width: Fill
-                            height: 44
+                            height: 48
                         }
                         View{
                             width: Fill
@@ -1995,31 +2030,31 @@ script_mod! {
                             flow: Right
                             spacing: 8
                             portal_sort_segment := SegmentedControl{width: Fill height: 48}
-                            portal_stock_chip := SettingChip{text: "In Stock" width: Fit height: 48 padding: Inset{left: 12 right: 12} draw_bg.border_radius: 24.0}
+                            portal_stock_chip := SettingChip{text: "In stock" width: Fit height: 48 padding: Inset{left: 14 right: 14} draw_bg.border_radius: 24.0}
                         }
                         shop_portal_clear_search_button := GlassActionButton{
                             visible: false
-                            text: "Clear Search"
+                            text: "Clear search"
                             width: Fill
-                            height: 38
-                            draw_bg.border_radius: 19.0
-                            draw_text.text_style.font_size: 11.5
+                            height: 48
+                            draw_bg.border_radius: 24.0
+                            draw_text.text_style.font_size: 12.0
                         }
                         shop_portal_retry_button := GlassActionButton{
                             visible: false
-                            text: "RETRY LOADING PIECES"
+                            text: "Retry loading pieces"
                             width: Fill
-                            height: 44
+                            height: 48
                         }
                         shop_portal_loading_skeleton := View{
                             visible: false
                             width: Fill
-                            height: 174
+                            height: 316
                             new_batch: true
                             flow: Right
-                            spacing: 10
-                            shop_skeleton_0 := FireflyField{width: Fill height: 174 shimmer: 1.0}
-                            shop_skeleton_1 := FireflyField{width: Fill height: 174 shimmer: 1.0}
+                            spacing: 12
+                            shop_skeleton_0 := FireflyField{width: Fill height: 316 shimmer: 1.0}
+                            shop_skeleton_1 := FireflyField{width: Fill height: 316 shimmer: 1.0}
                         }
                         shop_grid_portal := ShopGridPortal{
                             width: Fill
@@ -2032,45 +2067,45 @@ script_mod! {
                         width: Fill
                         height: Fill
                         flow: Down
-                        spacing: 10
+                        spacing: 12
                         padding: Inset{left: 16 right: 16 top: 76 bottom: 102}
                         GlassCardView{
                             width: Fill
                             height: Fill
                             flow: Down
-                            spacing: 10
-                            padding: Inset{top: 18 bottom: 16 left: 16 right: 16}
+                            spacing: 12
+                            padding: Inset{top: 16 bottom: 16 left: 16 right: 16}
                             draw_bg.color: theme_glass_surface
-                            draw_bg.border_radius: 14.0
+                            draw_bg.border_radius: 16.0
                             MonoLabel{text: "BAG / CHECKOUT" draw_text.color: theme_signal draw_text.text_style.font_size: 11.0}
-                            bag_heading := DisplayLabel{text: "Your bag is ready when you are." draw_text.color: theme_paper draw_text.text_style.font_size: 22}
+                            bag_heading := DisplayLabel{text: "Your bag is ready when you are." draw_text.color: theme_paper draw_text.text_style.font_size: 22.0}
                             bag_intro := BodyLabel{
                                 text: "Your bag uses current catalogue prices. Checkout and payment are not available in the app yet."
                                 draw_text.color: theme_steel
-                                draw_text.text_style.font_size: 13
+                                draw_text.text_style.font_size: 14.0
                             }
-                            bag_empty_state := BodyLabel{text: "Your bag is empty. Add a piece from the collection to get started." draw_text.color: theme_steel draw_text.text_style.font_size: 14}
+                            bag_empty_state := BodyLabel{text: "Your bag is empty. Add a piece from the collection to get started." draw_text.color: theme_steel draw_text.text_style.font_size: 14.0}
                             bag_undo_bar := GlassCardView{
                                 visible: false
                                 width: Fill
-                                height: 50
+                                height: 56
                                 flow: Right
-                                spacing: 10
+                                spacing: 12
                                 align: Align{y: 0.5}
-                                padding: Inset{left: 14 right: 8}
+                                padding: Inset{left: 16 right: 4}
                                 draw_bg.color: theme_panel_raised
-                                draw_bg.border_radius: 14.0
+                                draw_bg.border_radius: 16.0
                                 bag_undo_label := BodyLabel{
                                     text: "Removed item"
                                     width: Fill
                                     draw_text.color: theme_paper
-                                    draw_text.text_style.font_size: 12.5
+                                    draw_text.text_style.font_size: 12.0
                                 }
                                 bag_undo_button := PrimaryButton{
-                                    text: "UNDO"
-                                    width: 78
-                                    height: 34
-                                    draw_bg.border_radius: 17.0
+                                    text: "Undo"
+                                    width: 80
+                                    height: 48
+                                    draw_bg.border_radius: 24.0
                                 }
                             }
                             bag_items_portal := BagPortal{
@@ -2078,15 +2113,15 @@ script_mod! {
                                 height: Fill
                             }
                             bag_readiness_bar := VaultProgressBar{height: 8}
-                            bag_shipping_hint := BodyLabel{text: "" draw_text.color: theme_steel draw_text.text_style.font_size: 12}
-                            bag_subtotal_label := DisplayLabel{text: "" draw_text.color: theme_signal_price draw_text.text_style.font_size: 19}
-                            bag_status := BodyLabel{text: "" draw_text.color: theme_steel draw_text.text_style.font_size: 11.5}
+                            bag_shipping_hint := BodyLabel{text: "" draw_text.color: theme_steel draw_text.text_style.font_size: 12.0}
+                            bag_subtotal_label := MonoLabel{text: "" draw_text.color: theme_signal_price draw_text.text_style.font_size: 20.0}
+                            bag_status := BodyLabel{text: "" draw_text.color: theme_steel draw_text.text_style.font_size: 12.0}
                             View{
                                 width: Fill
                                 height: 48
                                 flow: Right
                                 spacing: 8
-                                bag_checkout_button := PrimaryButton{text: "Continue to Payment" width: Fill height: 48}
+                                bag_checkout_button := PrimaryButton{text: "Continue to payment" width: Fill height: 48}
                                 checkout_back_button := GlassActionButton{text: "Shop" width: 88 height: 48 draw_bg.border_radius: 24.0}
                             }
                         }
@@ -2097,31 +2132,54 @@ script_mod! {
                         width: Fill
                         height: Fill
                         flow: Down
-                        spacing: 10
+                        spacing: 12
                         padding: Inset{left: 16 right: 16 top: 76 bottom: 102}
                         GlassCardView{
                             width: Fill
                             height: Fill
                             flow: Down
-                            spacing: 10
-                            padding: Inset{top: 18 bottom: 16 left: 16 right: 16}
+                            spacing: 12
+                            padding: Inset{top: 16 bottom: 16 left: 16 right: 16}
                             draw_bg.color: theme_glass_surface
-                            draw_bg.border_radius: 14.0
+                            draw_bg.border_radius: 16.0
                             MonoLabel{text: "SAVED / WISHLIST" draw_text.color: theme_signal draw_text.text_style.font_size: 11.0}
-                            wishlist_heading := DisplayLabel{text: "Your saved pieces." draw_text.color: theme_paper draw_text.text_style.font_size: 22}
+                            wishlist_heading := DisplayLabel{text: "Your saved pieces." draw_text.color: theme_paper draw_text.text_style.font_size: 22.0}
                             wishlist_intro := BodyLabel{
                                 text: "Tap Open on any saved piece to view sizes and details, or tap X to remove it."
                                 draw_text.color: theme_steel
-                                draw_text.text_style.font_size: 13
+                                draw_text.text_style.font_size: 14.0
                             }
-                            wishlist_empty_state := BodyLabel{text: "No saved pieces yet. Tap Save on any product to keep it here." draw_text.color: theme_steel draw_text.text_style.font_size: 14}
+                            wishlist_empty_state := BodyLabel{text: "No saved pieces yet. Tap Save on any product to keep it here." draw_text.color: theme_steel draw_text.text_style.font_size: 14.0}
+                            wishlist_undo_bar := GlassCardView{
+                                visible: false
+                                width: Fill
+                                height: 56
+                                flow: Right
+                                spacing: 12
+                                align: Align{y: 0.5}
+                                padding: Inset{left: 16 right: 4}
+                                draw_bg.color: theme_panel_raised
+                                draw_bg.border_radius: 16.0
+                                wishlist_undo_label := BodyLabel{
+                                    text: "Removed item"
+                                    width: Fill
+                                    draw_text.color: theme_paper
+                                    draw_text.text_style.font_size: 12.0
+                                }
+                                wishlist_undo_button := PrimaryButton{
+                                    text: "Undo"
+                                    width: 80
+                                    height: 48
+                                    draw_bg.border_radius: 24.0
+                                }
+                            }
                             wishlist_items_portal := WishlistPortal{
                                 width: Fill
                                 height: Fill
                             }
-                            wishlist_status := BodyLabel{text: "" draw_text.color: theme_steel draw_text.text_style.font_size: 12}
-                            wishlist_shop_button := PrimaryButton{text: "Explore Shop" width: Fill height: 48}
-                            wishlist_back_button := GlassActionButton{text: "Continue Browsing" width: Fill height: 46 draw_bg.border_radius: 23.0}
+                            wishlist_status := BodyLabel{text: "" draw_text.color: theme_steel draw_text.text_style.font_size: 12.0}
+                            wishlist_shop_button := PrimaryButton{text: "Explore shop" width: Fill height: 48}
+                            wishlist_back_button := GlassActionButton{text: "Continue browsing" width: Fill height: 48 draw_bg.border_radius: 24.0}
                         }
                     }
 
@@ -2147,9 +2205,9 @@ script_mod! {
                             width: Fill
                             height: Fill
                             flow: Down
-                            padding: Inset{top: 14 bottom: 12 left: 14 right: 14}
+                            padding: Inset{top: 16 bottom: 16 left: 16 right: 16}
                             draw_bg.color: theme_glass_surface
-                            draw_bg.border_radius: 14.0
+                            draw_bg.border_radius: 16.0
                             reality_topics_portal_view := RealityTopicsPortal{
                                 width: Fill
                                 height: Fill
@@ -2167,21 +2225,21 @@ script_mod! {
                             width: Fill
                             height: Fill
                             flow: Down
-                            spacing: 10
-                            padding: Inset{top: 16 bottom: 14 left: 14 right: 14}
+                            spacing: 12
+                            padding: Inset{top: 16 bottom: 16 left: 16 right: 16}
                             draw_bg.color: theme_glass_surface
-                            draw_bg.border_radius: 14.0
-                            reality_topic_heading := DisplayLabel{text: "TOPIC" draw_text.color: theme_paper draw_text.text_style.font_size: 22}
+                            draw_bg.border_radius: 16.0
+                            reality_topic_heading := DisplayLabel{text: "Topic" draw_text.color: theme_paper draw_text.text_style.font_size: 22.0}
                             reality_diff_segment := SegmentedControl{
                                 width: Fill
                                 height: 48
                             }
-                            concept_status := BodyLabel{text: "Loading concepts…" draw_text.color: theme_steel draw_text.text_style.font_size: 12}
+                            concept_status := BodyLabel{text: "Loading concepts…" draw_text.color: theme_steel draw_text.text_style.font_size: 12.0}
                             reality_concepts_portal_view := RealityConceptsPortal{
                                 width: Fill
                                 height: Fill
                             }
-                            reality_back_button := GlassActionButton{text: "Back to Reality" width: Fill height: 46}
+                            reality_back_button := GlassActionButton{text: "Back to Reality" width: Fill height: 48}
                         }
                     }
 
@@ -2219,7 +2277,7 @@ script_mod! {
                             app_wordmark := DisplayFitLabel{
                                 text: "FSOCIETY"
                                 draw_text.color: theme_paper
-                                draw_text.text_style.font_size: 17
+                                draw_text.text_style.font_size: 16.0
                             }
                             Filler{}
                             saved_button_wrap := View{
@@ -2281,7 +2339,7 @@ script_mod! {
                                 draw_bg.corner_radius: 15.0
                                 search_input := TextInputFlat{
                                     width: Fill
-                                    height: 46
+                                    height: 48
                                     margin: 0
                                     padding: Inset{left: 14 right: 14 top: 0 bottom: 0}
                                     label_align: Align{y: 0.5}
@@ -2296,7 +2354,7 @@ script_mod! {
                                         border_color: theme_glass_border_soft
                                         border_color_focus: theme_signal
                                         border_radius: 12.0
-                                        border_size: 1.0
+                                        border_size: 0.5
                                     }
                                     draw_text +: {
                                         color: theme_paper
@@ -2386,8 +2444,8 @@ script_mod! {
                                 align: Align{y: 0.5}
                                 padding: Inset{left: 18 right: 8 top: 6 bottom: 6}
                                 draw_bg.corner_radius: 15.0
-                                product_sticky_price := DisplayLabel{text: "LIVE PRICE · —" draw_text.color: theme_signal_price draw_text.text_style.font_size: 15}
-                                product_sticky_add_button := PrimaryButton{text: "Add to Bag" width: 156 height: 48}
+                                product_sticky_price := MonoLabel{text: "—" draw_text.color: theme_signal_price draw_text.text_style.font_size: 16.0}
+                                product_sticky_add_button := PrimaryButton{text: "Add to bag" width: 156 height: 48}
                             }
                         }
 
@@ -2520,10 +2578,10 @@ script_mod! {
                                         flow: Right
                                         align: Align{y: 0.5}
                                         sheet_title := DisplayLabel{
-                                            text: "DETAILS"
+                                            text: "Details"
                                             width: Fill
                                             draw_text.color: theme_paper
-                                            draw_text.text_style.font_size: 18
+                                            draw_text.text_style.font_size: 20.0
                                         }
                                         sheet_close_button := CloseIconButton{
                                             width: 48

@@ -175,9 +175,9 @@ pub(in crate::app) fn build_named_card_paths(
 
 pub(crate) fn stock_summary(stock: u32) -> String {
     match stock {
-        0 => "SOLD OUT".to_owned(),
-        1..=3 => format!("ONLY {stock} LEFT"),
-        _ => "IN STOCK".to_owned(),
+        0 => "Sold out".to_owned(),
+        1..=3 => format!("Only {stock} left"),
+        _ => "In stock".to_owned(),
     }
 }
 
@@ -466,8 +466,6 @@ impl App {
         }
         if !card.save.is_empty() {
             let is_saved = self.persistent_state.wishlist.has(&product.id);
-            let save_label = if is_saved { "Saved" } else { "Save" };
-            self.ui.widget(cx, &card.save).set_text(cx, save_label);
             self.ui.button(cx, &card.save).set_open(cx, is_saved);
         }
         let image_url = product

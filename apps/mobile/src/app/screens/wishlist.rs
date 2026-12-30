@@ -70,9 +70,9 @@ impl App {
             for item in &items {
                 if let Some(product) = self.find_cached_product(&item.id) {
                     let note = match product.stock {
-                        0 => " · SOLD OUT".to_owned(),
-                        1..=3 => format!(" · ONLY {} LEFT", product.stock),
-                        _ => " · IN STOCK".to_owned(),
+                        0 => " · Sold out".to_owned(),
+                        1..=3 => format!(" · Only {} left", product.stock),
+                        _ => " · In stock".to_owned(),
                     };
                     stock_notes.insert(item.id.clone(), note);
                 }
@@ -101,11 +101,40 @@ impl App {
     }
 
     pub(in crate::app) fn remove_wishlist_item(&mut self, cx: &mut Cx, product_id: &str) {
-        if !self.persistent_state.wishlist.has(product_id) {
+        let Some(index) = self
+            .persistent_state
+            .wishlist
+            .items
+            .iter()
+            .position(|item| item.id == product_id)
+        else {
             return;
-        }
-        self.persistent_state.wishlist.remove(product_id);
+        };
+        let Some(removed) = self.persistent_state.wishlist.items.get(index).cloned() else {
+            return;
+        };
+        self.last_removed_wishlist = Some((index, removed.clone()));
+        self.persistent_state.wishlist.remove(&removed.id);
         self.persist_state();
+        self.render_wishlist(cx);
+        self.ui
+            .label(cx, ids!(wishlist_undo_label))
+            .set_text(cx, &format!("Removed {}", removed.name));
+        self.ui
+            .view(cx, ids!(wishlist_undo_bar))
+            .set_visible(cx, true);
+    }
+
+    pub(in crate::app) fn undo_remove_wishlist_item(&mut self, cx: &mut Cx) {
+        let Some((index, item)) = self.last_removed_wishlist.take() else {
+            return;
+        };
+        let insert_at = index.min(self.persistent_state.wishlist.items.len());
+        self.persistent_state.wishlist.items.insert(insert_at, item);
+        self.persist_state();
+        self.ui
+            .view(cx, ids!(wishlist_undo_bar))
+            .set_visible(cx, false);
         self.render_wishlist(cx);
     }
 }

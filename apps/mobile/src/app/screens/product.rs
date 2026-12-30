@@ -152,10 +152,10 @@ impl App {
         let show_badges = self.persistent_state.settings.show_stock_badges;
         let is_product_route = matches!(&self.route, Some(routes::Route::Product(_)));
         let stock_text = match available_stock {
-            0 => "SOLD OUT".to_owned(),
-            1..=3 if show_badges => format!("ONLY {available_stock} LEFT · EXPRESS"),
-            _ if show_badges => format!("IN STOCK · {available_stock} READY"),
-            _ => "IN STOCK".to_owned(),
+            0 => "Sold out".to_owned(),
+            1..=3 if show_badges => format!("Only {available_stock} left"),
+            _ if show_badges => format!("In stock · {available_stock} ready"),
+            _ => "In stock".to_owned(),
         };
         let stock_tone =
             crate::kicks_fx::urgency_tone_for_stock(available_stock, is_footwear, show_badges);

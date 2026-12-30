@@ -174,6 +174,8 @@ pub struct App {
     #[rust]
     last_removed_bag: Option<(usize, fsociety_store::CartItem)>,
     #[rust]
+    last_removed_wishlist: Option<(usize, fsociety_store::WishlistItem)>,
+    #[rust]
     hero_title_target: String,
     #[rust]
     hero_decrypt_started: Option<f64>,

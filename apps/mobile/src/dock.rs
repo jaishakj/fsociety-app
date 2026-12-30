@@ -235,10 +235,10 @@ script_mod! {
         width: Fill
         height: 62
         draw_label +: {
-            text_style +: {font_size: 10.0}
+            text_style +: {font_size: 11.0}
         }
         draw_badge_text +: {
-            text_style +: {font_size: 10.0}
+            text_style +: {font_size: 11.0}
         }
     }
 }

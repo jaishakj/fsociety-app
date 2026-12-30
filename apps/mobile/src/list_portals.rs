@@ -28,86 +28,98 @@ script_mod! {
     let theme_signal_price = #(ScriptValue::from_color(fsociety_theme::SIGNAL_PRICE.to_rgba_u32()))
     let theme_image_surface = #(ScriptValue::from_color(fsociety_theme::IMAGE_SURFACE.to_rgba_u32()))
     let theme_glass_well = #(ScriptValue::from_color(fsociety_theme::VOID.with_alpha(0xaa)))
-    let theme_glass_border_soft = #(ScriptValue::from_color(fsociety_theme::GLASS_EDGE_LIGHT.with_alpha(0x1a)))
-    let theme_glass_button = #(ScriptValue::from_color(fsociety_theme::GLASS_RAISED.with_alpha(0xc8)))
-    let theme_glass_icon = #(ScriptValue::from_color(fsociety_theme::GLASS_RAISED.with_alpha(0xa8)))
+    let theme_glass_border_soft = #(ScriptValue::from_color(fsociety_theme::GLASS_EDGE_LIGHT.with_alpha(0x14)))
+    let theme_glass_button = #(ScriptValue::from_color(fsociety_theme::PANEL_RAISED.with_alpha(0xd8)))
+    let theme_glass_icon = #(ScriptValue::from_color(fsociety_theme::PANEL_RAISED.with_alpha(0xc8)))
+    let theme_transparent = #(ScriptValue::from_color(fsociety_theme::GLASS_RAISED.with_alpha(0x00)))
+    let theme_press_wash = #(ScriptValue::from_color(fsociety_theme::GLASS_EDGE_LIGHT.with_alpha(0x16)))
     let theme_steel = #(ScriptValue::from_color(fsociety_theme::STEEL.to_rgba_u32()))
     let theme_kicks_surface = #(ScriptValue::from_color(fsociety_theme::KICKS_SURFACE.with_alpha(0xee)))
     let theme_kicks_raised = #(ScriptValue::from_color(fsociety_theme::KICKS_RAISED.with_alpha(0xe4)))
     let theme_kicks_studio = #(ScriptValue::from_color(fsociety_theme::KICKS_STUDIO.to_rgba_u32()))
-    let theme_kicks_steel_border = #(ScriptValue::from_color(fsociety_theme::STEEL.with_alpha(0x36)))
+    let theme_kicks_steel_border = #(ScriptValue::from_color(fsociety_theme::STEEL.with_alpha(0x28)))
     let theme_kicks_volt = #(ScriptValue::from_color(fsociety_theme::KICKS_VOLT.to_rgba_u32()))
     let theme_kicks_mint = #(ScriptValue::from_color(fsociety_theme::KICKS_MINT.to_rgba_u32()))
     let theme_kicks_violet = #(ScriptValue::from_color(fsociety_theme::KICKS_VIOLET.to_rgba_u32()))
-    let theme_kicks_violet_border = #(ScriptValue::from_color(fsociety_theme::KICKS_VIOLET.with_alpha(0x62)))
+    let theme_kicks_violet_border = #(ScriptValue::from_color(fsociety_theme::KICKS_VIOLET.with_alpha(0x52)))
 
     let ShoesDropPreviewCard = RoundedView{
         width: 158
-        height: 274
+        height: 248
         new_batch: true
         show_bg: true
-        flow: Down
-        spacing: 5
-        padding: Inset{left: 8 right: 8 top: 8 bottom: 8}
+        flow: Overlay
         draw_bg +: {
             color: theme_kicks_surface
-            border_color: theme_kicks_violet_border
-            border_size: 1.0
-            border_radius: 14.0
+            border_color: theme_kicks_steel_border
+            border_size: 0.5
+            border_radius: 16.0
         }
-        RoundedView{
+        View{
             width: Fill
-            height: 126
-            align: Align{x: 0.5 y: 0.5}
-            padding: Inset{left: 6 right: 6 top: 6 bottom: 6}
-            show_bg: true
-            draw_bg.color: theme_kicks_studio
-            draw_bg.border_radius: 10.0
-            dp_image := Image{
+            height: Fill
+            flow: Down
+            spacing: 6
+            RoundedView{
+                width: Fill
+                height: 156
+                align: Align{x: 0.5 y: 0.5}
+                show_bg: true
+                draw_bg.color: theme_kicks_studio
+                draw_bg.border_radius: 12.0
+                dp_image := Image{
+                    width: Fill
+                    height: Fill
+                    fit: ImageFit.Smallest
+                    downscale_to_drawn_size: true
+                }
+            }
+            View{
                 width: Fill
                 height: Fill
-                fit: ImageFit.Smallest
-                downscale_to_drawn_size: true
-            }
-        }
-        dp_stock := Label{
-            width: Fill
-            height: 16
-            draw_text +: {
-                color: theme_kicks_mint
-                text_style: theme.font_code{font_size: 10.0}
-            }
-        }
-        dp_name := Label{
-            width: Fill
-            height: 34
-            draw_text +: {
-                color: theme_paper
-                text_style: theme.font_bold{font_size: 11.5}
-            }
-        }
-        dp_price := Label{
-            width: Fill
-            height: 18
-            draw_text +: {
-                color: theme_kicks_volt
-                text_style: theme.font_bold{font_size: 12.5}
+                flow: Down
+                spacing: 4
+                padding: Inset{left: 10 right: 10 top: 2 bottom: 8}
+                dp_stock := Label{
+                    width: Fill
+                    height: 16
+                    draw_text +: {
+                        color: theme_kicks_mint
+                        text_style: theme.font_code{font_size: 11.0}
+                    }
+                }
+                dp_name := Label{
+                    width: Fill
+                    height: 36
+                    draw_text +: {
+                        color: theme_paper
+                        text_style: theme.font_bold{font_size: 12.0}
+                    }
+                }
+                dp_price := Label{
+                    width: Fill
+                    height: 18
+                    draw_text +: {
+                        color: theme_kicks_volt
+                        text_style: theme.font_code{font_size: 14.0}
+                    }
+                }
             }
         }
         dp_open := Button{
-            text: "Inspect"
+            text: ""
             width: Fill
-            height: 36
+            height: Fill
             a11y: {role: Button label: "Inspect preview shoe"}
             draw_bg +: {
-                color: theme_kicks_raised
-                border_color: theme_kicks_steel_border
-                border_size: 0.5
-                border_radius: 18.0
-            }
-            draw_text +: {
-                color: theme_paper
-                text_style: theme.font_bold{font_size: 11.0}
+                color: theme_transparent
+                color_hover: theme_press_wash
+                color_down: theme_press_wash
+                border_color: theme_transparent
+                border_color_hover: theme_transparent
+                border_color_down: theme_transparent
+                border_size: 0.0
+                border_radius: 16.0
             }
         }
     }
@@ -130,32 +142,31 @@ script_mod! {
 
             BagRow := View{
                 width: Fill
-                height: 146
-                padding: Inset{bottom: 10}
+                height: 152
+                padding: Inset{bottom: 12}
 
                 RoundedView{
                     width: Fill
-                    height: 136
+                    height: 140
                     new_batch: true
                     show_bg: true
                     flow: Right
-                    spacing: 10
-                    padding: Inset{left: 10 right: 10 top: 8 bottom: 8}
+                    spacing: 12
+                    padding: Inset{left: 12 right: 12 top: 10 bottom: 10}
                     align: Align{y: 0.5}
                     draw_bg +: {
-                        color: theme_glass_well
+                        color: theme_panel
                         border_color: theme_glass_border_soft
                         border_size: 0.5
-                        border_radius: 12.0
+                        border_radius: 16.0
                     }
                     RoundedView{
-                        width: 66
-                        height: 88
+                        width: 78
+                        height: 104
                         align: Align{x: 0.5 y: 0.5}
-                        padding: Inset{left: 3 right: 3 top: 3 bottom: 3}
                         show_bg: true
                         draw_bg.color: theme_image_surface
-                        draw_bg.border_radius: 8.0
+                        draw_bg.border_radius: 12.0
                         bag_row_image := Image{
                             width: Fill
                             height: Fill
@@ -179,20 +190,20 @@ script_mod! {
                                 height: 42
                                 draw_text +: {
                                     color: theme_paper
-                                    text_style: theme.font_regular{font_size: 12.0}
+                                    text_style: theme.font_regular{font_size: 14.0}
                                 }
                             }
                             bag_row_remove := Button{
                                 text: ""
-                                width: 44
-                                height: 44
+                                width: 48
+                                height: 48
                                 padding: Inset{left: 0 right: 0}
                                 a11y: {role: Button label: "Remove from bag"}
                                 draw_bg +: {
                                     color: theme_glass_icon
                                     border_color: theme_glass_border_soft
                                     border_size: 0.5
-                                    border_radius: 22.0
+                                    border_radius: 24.0
                                 }
                                 draw_icon +: {
                                     svg: crate_resource("self:resources/icon-close.svg")
@@ -202,10 +213,10 @@ script_mod! {
                         }
                         bag_row_line_total := Label{
                             width: Fill
-                            height: 18
+                            height: 20
                             draw_text +: {
                                 color: theme_signal_price
-                                text_style: theme.font_bold{font_size: 12.0}
+                                text_style: theme.font_code{font_size: 14.0}
                             }
                         }
                         View{
@@ -228,7 +239,7 @@ script_mod! {
                                 }
                                 draw_text +: {
                                     color: theme_paper
-                                    text_style: theme.font_bold{font_size: 14.0}
+                                    text_style: theme.font_bold{font_size: 16.0}
                                 }
                             }
                             bag_row_qty := Label{
@@ -236,7 +247,7 @@ script_mod! {
                                 width: Fit
                                 draw_text +: {
                                     color: theme_paper
-                                    text_style: theme.font_bold{font_size: 12.5}
+                                    text_style: theme.font_code{font_size: 14.0}
                                 }
                             }
                             bag_row_plus := Button{
@@ -253,21 +264,21 @@ script_mod! {
                                 }
                                 draw_text +: {
                                     color: theme_paper
-                                    text_style: theme.font_bold{font_size: 14.0}
+                                    text_style: theme.font_bold{font_size: 16.0}
                                 }
                             }
                             Filler{}
                             bag_row_save := Button{
                                 text: "Save"
-                                width: 54
-                                height: 44
+                                width: 56
+                                height: 48
                                 padding: Inset{left: 6 right: 6}
                                 a11y: {role: Button label: "Save item for later"}
                                 draw_bg +: {
                                     color: theme_glass_button
                                     border_color: theme_glass_border_soft
                                     border_size: 0.5
-                                    border_radius: 22.0
+                                    border_radius: 24.0
                                 }
                                 draw_text +: {
                                     color: theme_paper
@@ -276,15 +287,15 @@ script_mod! {
                             }
                             bag_row_open := Button{
                                 text: "View"
-                                width: 54
-                                height: 44
+                                width: 56
+                                height: 48
                                 padding: Inset{left: 6 right: 6}
                                 a11y: {role: Button label: "View product details"}
                                 draw_bg +: {
                                     color: theme_glass_button
                                     border_color: theme_glass_border_soft
                                     border_size: 0.5
-                                    border_radius: 22.0
+                                    border_radius: 24.0
                                 }
                                 draw_text +: {
                                     color: theme_paper
@@ -316,32 +327,31 @@ script_mod! {
 
             WishlistRow := View{
                 width: Fill
-                height: 112
-                padding: Inset{bottom: 10}
+                height: 128
+                padding: Inset{bottom: 12}
 
                 RoundedView{
                     width: Fill
-                    height: 102
+                    height: 116
                     new_batch: true
                     show_bg: true
                     flow: Right
-                    spacing: 8
-                    padding: Inset{left: 10 right: 10 top: 8 bottom: 8}
+                    spacing: 12
+                    padding: Inset{left: 12 right: 12 top: 10 bottom: 10}
                     align: Align{y: 0.5}
                     draw_bg +: {
-                        color: theme_glass_well
+                        color: theme_panel
                         border_color: theme_glass_border_soft
                         border_size: 0.5
-                        border_radius: 10.0
+                        border_radius: 16.0
                     }
                     RoundedView{
-                        width: 62
-                        height: 80
+                        width: 72
+                        height: 96
                         align: Align{x: 0.5 y: 0.5}
-                        padding: Inset{left: 3 right: 3 top: 3 bottom: 3}
                         show_bg: true
                         draw_bg.color: theme_image_surface
-                        draw_bg.border_radius: 7.0
+                        draw_bg.border_radius: 12.0
                         wish_row_image := Image{
                             width: Fill
                             height: Fill
@@ -351,40 +361,40 @@ script_mod! {
                     }
                     wish_row_details := Label{
                         width: Fill
-                        height: 60
+                        height: 68
                         draw_text +: {
                             color: theme_paper
-                            text_style: theme.font_regular{font_size: 12.0}
+                            text_style: theme.font_regular{font_size: 14.0}
                         }
                     }
                     wish_row_open := Button{
                         text: "Open"
-                        width: 58
-                        height: 44
+                        width: 60
+                        height: 48
                         padding: Inset{left: 8 right: 8}
                         a11y: {role: Button label: "Open saved piece"}
                         draw_bg +: {
                             color: theme_glass_button
                             border_color: theme_glass_border_soft
                             border_size: 0.5
-                            border_radius: 22.0
+                            border_radius: 24.0
                         }
                         draw_text +: {
                             color: theme_paper
-                            text_style: theme.font_bold{font_size: 11.0}
+                            text_style: theme.font_bold{font_size: 12.0}
                         }
                     }
                     wish_row_remove := Button{
                         text: ""
-                        width: 44
-                        height: 44
+                        width: 48
+                        height: 48
                         padding: Inset{left: 0 right: 0}
                         a11y: {role: Button label: "Remove from saved"}
                         draw_bg +: {
                             color: theme_glass_icon
                             border_color: theme_glass_border_soft
                             border_size: 0.5
-                            border_radius: 22.0
+                            border_radius: 24.0
                         }
                         draw_icon +: {
                             svg: crate_resource("self:resources/icon-close.svg")
@@ -445,7 +455,7 @@ script_mod! {
                             flow: Down
                             padding: Inset{top: 6}
                             spacing: 2
-                            Label{text: "STEP LOUD." width: Fill draw_text +: {color: theme_paper text_style: theme.font_bold{font_size: 36.0}}}
+                            Label{text: "STEP LOUD." width: Fill draw_text +: {color: theme_paper text_style: theme.font_bold{font_size: 34.0}}}
                             Label{text: "3D sneaker editions & studio drops" width: Fill draw_text +: {color: theme_steel text_style: theme.font_regular{font_size: 12.0}}}
                         }
                         Filler{}
@@ -494,19 +504,19 @@ script_mod! {
                         }
                     }
                     kicks_boop_button := Button{
-                        text: "FLEX ↻"
+                        text: "Flex ↻"
                         width: Fit
-                        height: 36
-                        padding: Inset{left: 14 right: 14}
+                        height: 48
+                        padding: Inset{left: 16 right: 16}
                         draw_bg +: {
                             color: theme_kicks_raised
                             border_color: theme_kicks_steel_border
                             border_size: 0.5
-                            border_radius: 18.0
+                            border_radius: 24.0
                         }
                         draw_text +: {
                             color: theme_paper
-                            text_style: theme.font_bold{font_size: 11.5}
+                            text_style: theme.font_bold{font_size: 12.0}
                         }
                     }
                 }
@@ -541,7 +551,7 @@ script_mod! {
                                     height: Fill
                                     padding: Inset{left: 15 right: 8}
                                     align: Align{x: 0.5 y: 0.5}
-                                    shoes_lead_stock := Label{text: "In Stock" width: Fit draw_text +: {color: theme_kicks_mint text_style: theme.font_code{font_size: 10.5}}}
+                                    shoes_lead_stock := Label{text: "In Stock" width: Fit draw_text +: {color: theme_kicks_mint text_style: theme.font_code{font_size: 11.0}}}
                                 }
                             }
                         }
@@ -549,10 +559,9 @@ script_mod! {
                             width: Fill
                             height: 196
                             align: Align{x: 0.5 y: 0.5}
-                            padding: Inset{left: 10 right: 10 top: 10 bottom: 10}
                             show_bg: true
                             draw_bg.color: theme_kicks_studio
-                            draw_bg.border_radius: 14.0
+                            draw_bg.border_radius: 12.0
                             shoes_lead_image := Image{
                                 width: Fill
                                 height: Fill
@@ -572,23 +581,23 @@ script_mod! {
                                 flow: Down
                                 spacing: 2
                                 shoes_lead_name := Label{text: "" width: Fill draw_text +: {color: theme_paper text_style: theme.font_bold{font_size: 16.0}}}
-                                shoes_lead_sub := Label{text: "" width: Fill draw_text +: {color: theme_steel text_style: theme.font_regular{font_size: 11.0}}}
-                                shoes_lead_price := Label{text: "" width: Fit draw_text +: {color: theme_kicks_volt text_style: theme.font_bold{font_size: 16.0}}}
+                                shoes_lead_sub := Label{text: "" width: Fill draw_text +: {color: theme_steel text_style: theme.font_regular{font_size: 12.0}}}
+                                shoes_lead_price := Label{text: "" width: Fit draw_text +: {color: theme_kicks_volt text_style: theme.font_code{font_size: 16.0}}}
                             }
                             shoes_lead_open := Button{
                                 text: "Inspect →"
                                 width: Fit
-                                height: 42
-                                padding: Inset{left: 14 right: 14}
+                                height: 48
+                                padding: Inset{left: 16 right: 16}
                                 draw_bg +: {
                                     color: theme_kicks_raised
                                     border_color: theme_kicks_steel_border
                                     border_size: 0.5
-                                    border_radius: 21.0
+                                    border_radius: 24.0
                                 }
                                 draw_text +: {
                                     color: theme_paper
-                                    text_style: theme.font_bold{font_size: 11.5}
+                                    text_style: theme.font_bold{font_size: 12.0}
                                 }
                             }
                         }
@@ -607,13 +616,13 @@ script_mod! {
                         flow: Right
                         align: Align{y: 0.5}
                         padding: Inset{left: 2 right: 2}
-                        Label{text: "LIVE ROTATION PREVIEW" width: Fit draw_text +: {color: theme_paper text_style: theme.font_bold{font_size: 15.0}}}
+                        Label{text: "Latest drops" width: Fit draw_text +: {color: theme_paper text_style: theme.font_bold{font_size: 16.0}}}
                         Filler{}
-                        shoes_carousel_counter := Label{text: "PREVIEW · ALL BELOW" width: Fit draw_text +: {color: theme_steel text_style: theme.font_code{font_size: 10.5}}}
+                        shoes_carousel_counter := Label{text: "Preview · all below" width: Fit draw_text +: {color: theme_steel text_style: theme.font_code{font_size: 11.0}}}
                     }
                     shoes_carousel_scroll := View{
                         width: Fill
-                        height: 282
+                        height: 256
                         new_batch: true
                         flow: Right
                         spacing: 10
@@ -649,13 +658,13 @@ script_mod! {
                     }
                     View{
                         width: Fill
-                        height: 40
+                        height: 48
                         flow: Right
                         spacing: 6
-                        shoes_filter_all := Button{text: "All" width: Fill height: 40 draw_bg +: {color: theme_kicks_raised border_color: theme_kicks_steel_border border_size: 0.5 border_radius: 20.0} draw_text +: {color: theme_paper text_style: theme.font_bold{font_size: 11.5}}}
-                        shoes_filter_low := Button{text: "LOW ↑" width: Fill height: 40 draw_bg +: {color: theme_kicks_raised border_color: theme_kicks_steel_border border_size: 0.5 border_radius: 20.0} draw_text +: {color: theme_paper text_style: theme.font_bold{font_size: 11.5}}}
-                        shoes_filter_high := Button{text: "HIGH ↓" width: Fill height: 40 draw_bg +: {color: theme_kicks_raised border_color: theme_kicks_steel_border border_size: 0.5 border_radius: 20.0} draw_text +: {color: theme_paper text_style: theme.font_bold{font_size: 11.5}}}
-                        shoes_filter_stock := Button{text: "READY" width: Fit height: 40 padding: Inset{left: 12 right: 12} draw_bg +: {color: theme_kicks_raised border_color: theme_kicks_steel_border border_size: 0.5 border_radius: 20.0} draw_text +: {color: theme_paper text_style: theme.font_bold{font_size: 11.5}}}
+                        shoes_filter_all := Button{text: "All" width: Fill height: 48 draw_bg +: {color: theme_kicks_raised border_color: theme_kicks_steel_border border_size: 0.5 border_radius: 24.0} draw_text +: {color: theme_paper text_style: theme.font_bold{font_size: 12.0}}}
+                        shoes_filter_low := Button{text: "Low ↑" width: Fill height: 48 draw_bg +: {color: theme_kicks_raised border_color: theme_kicks_steel_border border_size: 0.5 border_radius: 24.0} draw_text +: {color: theme_paper text_style: theme.font_bold{font_size: 12.0}}}
+                        shoes_filter_high := Button{text: "High ↓" width: Fill height: 48 draw_bg +: {color: theme_kicks_raised border_color: theme_kicks_steel_border border_size: 0.5 border_radius: 24.0} draw_text +: {color: theme_paper text_style: theme.font_bold{font_size: 12.0}}}
+                        shoes_filter_stock := Button{text: "In stock" width: Fit height: 48 padding: Inset{left: 12 right: 12} draw_bg +: {color: theme_kicks_raised border_color: theme_kicks_steel_border border_size: 0.5 border_radius: 24.0} draw_text +: {color: theme_paper text_style: theme.font_bold{font_size: 12.0}}}
                     }
                 }
 
@@ -670,14 +679,14 @@ script_mod! {
 
                 shoes_retry_button := Button{
                     visible: false
-                    text: "RETRY FOOTWEAR VAULT"
+                    text: "Retry Footwear Vault"
                     width: Fill
-                    height: 44
+                    height: 48
                     draw_bg +: {
                         color: theme_kicks_raised
                         border_color: theme_kicks_steel_border
-                        border_size: 0.75
-                        border_radius: 22.0
+                        border_size: 0.5
+                        border_radius: 24.0
                     }
                     draw_text +: {
                         color: theme_paper
@@ -691,51 +700,51 @@ script_mod! {
                     height: Fit
                     show_bg: true
                     flow: Down
-                    spacing: 10
-                    padding: Inset{top: 18 bottom: 18 left: 16 right: 16}
+                    spacing: 12
+                    padding: Inset{top: 16 bottom: 16 left: 16 right: 16}
                     draw_bg +: {
                         color: theme_kicks_surface
                         border_color: theme_kicks_steel_border
-                        border_size: 1.0
-                        border_radius: 18.0
+                        border_size: 0.5
+                        border_radius: 16.0
                     }
                     Label{text: "FOOTWEAR ARCHIVE" width: Fit draw_text +: {color: theme_kicks_mint text_style: theme.font_code{font_size: 11.0}}}
-                    shoes_empty_title := Label{text: "VAULT AWAITING NEXT DROP" width: Fill draw_text +: {color: theme_paper text_style: theme.font_bold{font_size: 18.0}}}
-                    shoes_empty_body := Label{text: "Footwear releases added to Foot Wears appear here automatically." width: Fill draw_text +: {color: theme_steel text_style: theme.font_regular{font_size: 12.0}}}
+                    shoes_empty_title := Label{text: "Vault awaiting next drop" width: Fill draw_text +: {color: theme_paper text_style: theme.font_bold{font_size: 20.0}}}
+                    shoes_empty_body := Label{text: "Footwear releases added to Foot Wears appear here automatically." width: Fill draw_text +: {color: theme_steel text_style: theme.font_regular{font_size: 14.0}}}
                     View{
                         width: Fill
-                        height: 42
+                        height: 48
                         flow: Right
                         spacing: 8
                         shoes_empty_browse_button := Button{
-                            text: "BROWSE ALL →"
+                            text: "Browse shop →"
                             width: Fill
-                            height: 42
+                            height: 48
                             draw_bg +: {
                                 color: theme_kicks_raised
                                 border_color: theme_kicks_steel_border
                                 border_size: 0.5
-                                border_radius: 21.0
+                                border_radius: 24.0
                             }
                             draw_text +: {
                                 color: theme_paper
-                                text_style: theme.font_bold{font_size: 11.5}
+                                text_style: theme.font_bold{font_size: 12.0}
                             }
                         }
                         shoes_empty_refresh_button := Button{
-                            text: "REFRESH ↻"
+                            text: "Refresh ↻"
                             width: Fit
-                            height: 42
-                            padding: Inset{left: 14 right: 14}
+                            height: 48
+                            padding: Inset{left: 16 right: 16}
                             draw_bg +: {
                                 color: theme_kicks_raised
                                 border_color: theme_kicks_steel_border
                                 border_size: 0.5
-                                border_radius: 21.0
+                                border_radius: 24.0
                             }
                             draw_text +: {
                                 color: theme_paper
-                                text_style: theme.font_bold{font_size: 11.5}
+                                text_style: theme.font_bold{font_size: 12.0}
                             }
                         }
                     }
@@ -744,149 +753,169 @@ script_mod! {
 
             ShoesRow := View{
                 width: Fill
-                height: 318
+                height: 292
                 flow: Right
-                spacing: 10
-                padding: Inset{bottom: 10}
+                spacing: 12
+                padding: Inset{bottom: 12}
 
                 shoes_left_card := RoundedView{
                     width: Fill
-                    height: 308
+                    height: 280
                     new_batch: true
                     show_bg: true
-                    flow: Down
-                    spacing: 5
-                    padding: Inset{left: 8 right: 8 top: 8 bottom: 8}
+                    flow: Overlay
                     draw_bg +: {
                         color: theme_kicks_surface
                         border_color: theme_kicks_steel_border
-                        border_size: 0.75
-                        border_radius: 14.0
+                        border_size: 0.5
+                        border_radius: 16.0
                     }
-                    RoundedView{
+                    View{
                         width: Fill
-                        height: 158
-                        show_bg: true
-                        align: Align{x: 0.5 y: 0.5}
-                        padding: Inset{left: 6 right: 6 top: 6 bottom: 6}
-                        draw_bg.color: theme_kicks_studio
-                        draw_bg.border_radius: 10.0
-                        shoes_left_image := Image{
+                        height: Fill
+                        flow: Down
+                        spacing: 6
+                        RoundedView{
+                            width: Fill
+                            height: 184
+                            show_bg: true
+                            align: Align{x: 0.5 y: 0.5}
+                            draw_bg.color: theme_kicks_studio
+                            draw_bg.border_radius: 12.0
+                            shoes_left_image := Image{
+                                width: Fill
+                                height: Fill
+                                fit: ImageFit.Smallest
+                                downscale_to_drawn_size: true
+                            }
+                        }
+                        View{
                             width: Fill
                             height: Fill
-                            fit: ImageFit.Smallest
-                            downscale_to_drawn_size: true
-                        }
-                    }
-                    shoes_left_name := Label{
-                        width: Fill
-                        height: 34
-                        draw_text +: {
-                            color: theme_paper
-                            text_style: theme.font_bold{font_size: 12.0}
-                        }
-                    }
-                    shoes_left_price := Label{
-                        width: Fill
-                        height: 18
-                        draw_text +: {
-                            color: theme_kicks_volt
-                            text_style: theme.font_bold{font_size: 13.5}
-                        }
-                    }
-                    shoes_left_meta := Label{
-                        width: Fill
-                        height: 16
-                        draw_text +: {
-                            color: theme_kicks_mint
-                            text_style: theme.font_code{font_size: 10.5}
+                            flow: Down
+                            spacing: 4
+                            padding: Inset{left: 10 right: 10 top: 2 bottom: 8}
+                            shoes_left_name := Label{
+                                width: Fill
+                                height: 36
+                                draw_text +: {
+                                    color: theme_paper
+                                    text_style: theme.font_bold{font_size: 14.0}
+                                }
+                            }
+                            shoes_left_price := Label{
+                                width: Fill
+                                height: 18
+                                draw_text +: {
+                                    color: theme_kicks_volt
+                                    text_style: theme.font_code{font_size: 14.0}
+                                }
+                            }
+                            shoes_left_meta := Label{
+                                width: Fill
+                                height: 16
+                                draw_text +: {
+                                    color: theme_kicks_mint
+                                    text_style: theme.font_code{font_size: 11.0}
+                                }
+                            }
                         }
                     }
                     shoes_left_open := Button{
-                        text: "Inspect"
+                        text: ""
                         width: Fill
-                        height: 40
+                        height: Fill
                         a11y: {role: Button label: "Inspect shoe"}
                         draw_bg +: {
-                            color: theme_kicks_raised
-                            border_color: theme_kicks_steel_border
-                            border_size: 0.5
-                            border_radius: 20.0
-                        }
-                        draw_text +: {
-                            color: theme_paper
-                            text_style: theme.font_bold{font_size: 11.5}
+                            color: theme_transparent
+                            color_hover: theme_press_wash
+                            color_down: theme_press_wash
+                            border_color: theme_transparent
+                            border_color_hover: theme_transparent
+                            border_color_down: theme_transparent
+                            border_size: 0.0
+                            border_radius: 16.0
                         }
                     }
                 }
 
                 shoes_right_card := RoundedView{
                     width: Fill
-                    height: 308
+                    height: 280
                     new_batch: true
                     show_bg: true
-                    flow: Down
-                    spacing: 5
-                    padding: Inset{left: 8 right: 8 top: 8 bottom: 8}
+                    flow: Overlay
                     draw_bg +: {
                         color: theme_kicks_surface
                         border_color: theme_kicks_steel_border
-                        border_size: 0.75
-                        border_radius: 14.0
+                        border_size: 0.5
+                        border_radius: 16.0
                     }
-                    RoundedView{
+                    View{
                         width: Fill
-                        height: 158
-                        show_bg: true
-                        align: Align{x: 0.5 y: 0.5}
-                        padding: Inset{left: 6 right: 6 top: 6 bottom: 6}
-                        draw_bg.color: theme_kicks_studio
-                        draw_bg.border_radius: 10.0
-                        shoes_right_image := Image{
+                        height: Fill
+                        flow: Down
+                        spacing: 6
+                        RoundedView{
+                            width: Fill
+                            height: 184
+                            show_bg: true
+                            align: Align{x: 0.5 y: 0.5}
+                            draw_bg.color: theme_kicks_studio
+                            draw_bg.border_radius: 12.0
+                            shoes_right_image := Image{
+                                width: Fill
+                                height: Fill
+                                fit: ImageFit.Smallest
+                                downscale_to_drawn_size: true
+                            }
+                        }
+                        View{
                             width: Fill
                             height: Fill
-                            fit: ImageFit.Smallest
-                            downscale_to_drawn_size: true
-                        }
-                    }
-                    shoes_right_name := Label{
-                        width: Fill
-                        height: 34
-                        draw_text +: {
-                            color: theme_paper
-                            text_style: theme.font_bold{font_size: 12.0}
-                        }
-                    }
-                    shoes_right_price := Label{
-                        width: Fill
-                        height: 18
-                        draw_text +: {
-                            color: theme_kicks_volt
-                            text_style: theme.font_bold{font_size: 13.5}
-                        }
-                    }
-                    shoes_right_meta := Label{
-                        width: Fill
-                        height: 16
-                        draw_text +: {
-                            color: theme_kicks_mint
-                            text_style: theme.font_code{font_size: 10.5}
+                            flow: Down
+                            spacing: 4
+                            padding: Inset{left: 10 right: 10 top: 2 bottom: 8}
+                            shoes_right_name := Label{
+                                width: Fill
+                                height: 36
+                                draw_text +: {
+                                    color: theme_paper
+                                    text_style: theme.font_bold{font_size: 14.0}
+                                }
+                            }
+                            shoes_right_price := Label{
+                                width: Fill
+                                height: 18
+                                draw_text +: {
+                                    color: theme_kicks_volt
+                                    text_style: theme.font_code{font_size: 14.0}
+                                }
+                            }
+                            shoes_right_meta := Label{
+                                width: Fill
+                                height: 16
+                                draw_text +: {
+                                    color: theme_kicks_mint
+                                    text_style: theme.font_code{font_size: 11.0}
+                                }
+                            }
                         }
                     }
                     shoes_right_open := Button{
-                        text: "Inspect"
+                        text: ""
                         width: Fill
-                        height: 40
+                        height: Fill
                         a11y: {role: Button label: "Inspect shoe"}
                         draw_bg +: {
-                            color: theme_kicks_raised
-                            border_color: theme_kicks_steel_border
-                            border_size: 0.5
-                            border_radius: 20.0
-                        }
-                        draw_text +: {
-                            color: theme_paper
-                            text_style: theme.font_bold{font_size: 11.5}
+                            color: theme_transparent
+                            color_hover: theme_press_wash
+                            color_down: theme_press_wash
+                            border_color: theme_transparent
+                            border_color_hover: theme_transparent
+                            border_color_down: theme_transparent
+                            border_size: 0.0
+                            border_radius: 16.0
                         }
                     }
                 }
@@ -930,7 +959,7 @@ script_mod! {
                     width: Fill
                     draw_text +: {
                         color: theme_paper
-                        text_style: theme.font_bold{font_size: 18.0}
+                        text_style: theme.font_bold{font_size: 20.0}
                     }
                 }
                 reality_mascot_art := View{
@@ -1009,15 +1038,15 @@ script_mod! {
                         }
                     }
                     reality_boop_button := Button{
-                        text: "PING ↻"
+                        text: "Ping ↻"
                         width: Fit
-                        height: 38
+                        height: 48
                         padding: Inset{left: 16 right: 16}
                         draw_bg +: {
                             color: theme_glass_button
                             border_color: theme_glass_border_soft
                             border_size: 0.5
-                            border_radius: 19.0
+                            border_radius: 24.0
                         }
                         draw_text +: {
                             color: theme_paper
@@ -1049,33 +1078,33 @@ script_mod! {
                         color: theme_glass_button
                         border_color: theme_glass_border_soft
                         border_size: 0.5
-                        border_radius: 22.0
+                        border_radius: 16.0
                     }
                     draw_text +: {
                         color: theme_paper
-                        text_style: theme.font_bold{font_size: 13.5}
+                        text_style: theme.font_bold{font_size: 14.0}
                     }
                 }
             }
 
             RealityTopicsFooter := View{
                 width: Fill
-                height: 58
+                height: 60
                 padding: Inset{top: 4 bottom: 8}
 
                 all_concepts_button := Button{
-                    text: "Explore All Concepts"
+                    text: "Explore all concepts"
                     width: Fill
-                    height: 46
+                    height: 48
                     draw_bg +: {
                         color: theme_panel
                         border_color: theme_glass_border_soft
-                        border_size: 0.75
-                        border_radius: 23.0
+                        border_size: 0.5
+                        border_radius: 24.0
                     }
                     draw_text +: {
                         color: theme_paper
-                        text_style: theme.font_bold{font_size: 13.5}
+                        text_style: theme.font_bold{font_size: 14.0}
                     }
                 }
             }
@@ -1112,11 +1141,11 @@ script_mod! {
                         color: theme_glass_button
                         border_color: theme_glass_border_soft
                         border_size: 0.5
-                        border_radius: 20.0
+                        border_radius: 16.0
                     }
                     draw_text +: {
                         color: theme_paper
-                        text_style: theme.font_bold{font_size: 13.0}
+                        text_style: theme.font_bold{font_size: 14.0}
                     }
                 }
             }
