@@ -366,7 +366,8 @@ impl App {
             self.ui
                 .view(cx, ids!(product_sticky_buy_bar))
                 .set_visible(cx, false);
-            self.motion.set_immediate(super::MOTION_BUY_BAR_PROGRESS, 0.0);
+            self.motion
+                .set_immediate(super::MOTION_BUY_BAR_PROGRESS, 0.0);
             self.apply_buy_bar_visual(cx, 0.0);
         }
         self.ui
