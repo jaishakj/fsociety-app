@@ -229,9 +229,14 @@ impl App {
                 "Keep your favorite pieces close and jump back into any fit.",
             ),
             routes::Route::Payment => (
-                "PAYMENT SETUP.",
-                "PAYMENT / SECURE CHECKOUT",
-                "Your bag is preserved while secure payment is being configured.",
+                "CASH ON DELIVERY.",
+                "CHECKOUT / CASH ON DELIVERY",
+                "Place a COD order in the app or complete prepaid checkout on the website.",
+            ),
+            routes::Route::OrderTrack => (
+                "TRACK ORDER.",
+                "ORDERS / TRACKING",
+                "Look up status, items, and server totals by order number and email.",
             ),
             routes::Route::Product(_) => (
                 "THE DETAILS.",
@@ -259,7 +264,8 @@ impl App {
                 routes::Route::Product(_) => "Product",
                 routes::Route::Checkout => "Bag",
                 routes::Route::Wishlist => "Saved",
-                routes::Route::Payment => "Payment",
+                routes::Route::Payment => "Checkout",
+                routes::Route::OrderTrack => "Track order",
                 routes::Route::Settings => "Settings",
                 routes::Route::Privacy => "Privacy",
                 routes::Route::Terms => "Terms",
@@ -373,6 +379,9 @@ impl App {
         self.ui
             .view(cx, ids!(payment_screen))
             .set_visible(cx, matches!(&route, routes::Route::Payment));
+        self.ui
+            .view(cx, ids!(order_track_screen))
+            .set_visible(cx, matches!(&route, routes::Route::OrderTrack));
         self.ui.view(cx, ids!(account_screen)).set_visible(
             cx,
             matches!(
@@ -399,6 +408,9 @@ impl App {
         self.ui
             .widget(cx, ids!(account_display_name_input))
             .set_visible(cx, self.account_mode_signup && self.account_user.is_none());
+        self.ui
+            .widget(cx, ids!(account_forgot_password_button))
+            .set_visible(cx, !self.account_mode_signup && self.account_user.is_none());
         self.ui.label(cx, ids!(account_auth_title)).set_text(
             cx,
             if self.account_mode_signup {
@@ -784,7 +796,12 @@ impl App {
                 self.render_settings(cx);
             }
             routes::Route::Privacy | routes::Route::Terms => self.render_legal(cx, &route),
-            routes::Route::Payment => self.render_payment(cx),
+            routes::Route::Payment => {
+                self.prefill_checkout_form(cx);
+                self.maybe_check_checkout_pincode(cx);
+                self.render_payment(cx);
+            }
+            routes::Route::OrderTrack => self.render_order_track(cx),
             _ => {}
         }
     }

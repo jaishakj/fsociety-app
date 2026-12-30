@@ -52,6 +52,60 @@ fn validate_slug(slug: &str) -> Result<&str, ApiError> {
     Ok(slug)
 }
 
+pub fn validate_pincode(pincode: &str) -> Result<String, ApiError> {
+    let trimmed = pincode.trim();
+    if trimmed.len() == 6 && trimmed.bytes().all(|b| b.is_ascii_digit()) {
+        Ok(trimmed.to_owned())
+    } else {
+        Err(ApiError::InvalidIdentifier)
+    }
+}
+
+pub fn validate_order_number(order_number: &str) -> Result<String, ApiError> {
+    let trimmed = order_number.trim();
+    if trimmed.is_empty()
+        || trimmed.len() > 64
+        || trimmed == "."
+        || trimmed.contains("..")
+        || !trimmed
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_'))
+    {
+        return Err(ApiError::InvalidIdentifier);
+    }
+    Ok(trimmed.to_owned())
+}
+
+fn parse_optional_message(response: Response, fallback: &str) -> Result<MessageResponse, ApiError> {
+    if !response.status().is_success() {
+        return Err(error_response(response));
+    }
+    if response
+        .content_length()
+        .is_some_and(|length| length > MAX_API_RESPONSE_BYTES as u64)
+    {
+        return Err(ApiError::ResponseTooLarge);
+    }
+    let (body, exceeded) =
+        read_bounded(response, MAX_API_RESPONSE_BYTES).map_err(|_| ApiError::ResponseRead)?;
+    if exceeded {
+        return Err(ApiError::ResponseTooLarge);
+    }
+    if body.iter().all(u8::is_ascii_whitespace) {
+        return Ok(MessageResponse {
+            message: fallback.to_owned(),
+        });
+    }
+    if let Ok(parsed) = serde_json::from_slice::<MessageResponse>(&body) {
+        if !parsed.message.trim().is_empty() {
+            return Ok(parsed);
+        }
+    }
+    Ok(MessageResponse {
+        message: fallback.to_owned(),
+    })
+}
+
 fn read_bounded(reader: impl Read, max_bytes: usize) -> std::io::Result<(Vec<u8>, bool)> {
     let mut bytes = Vec::with_capacity(max_bytes.saturating_add(1).min(64 * 1024));
     reader
@@ -284,6 +338,22 @@ impl ApiClient {
         )
     }
 
+    fn post_segments<B: Serialize + ?Sized, T: DeserializeOwned>(
+        &self,
+        segments: &[&str],
+        body: &B,
+        bearer: bool,
+    ) -> Result<T, ApiError> {
+        let url = self.segment_url(segments)?;
+        let request = self.http.request(Method::POST, url);
+        parse(
+            self.with_bearer(request, bearer)
+                .timeout(WRITE_REQUEST_BUDGET)
+                .json(body)
+                .send()?,
+        )
+    }
+
     fn post_empty(&self, path: &str, bearer: bool) -> Result<(), ApiError> {
         let response = self
             .request(Method::POST, path, bearer)
@@ -407,6 +477,61 @@ impl ApiClient {
         input: &ShippingProfile,
     ) -> Result<ShippingProfile, ApiError> {
         self.put("/account/profile", input, true)
+    }
+
+    pub fn serviceability(&self, pincode: &str) -> Result<ServiceabilityResponse, ApiError> {
+        let pincode = validate_pincode(pincode)?;
+        self.get_segments(&["products", "serviceability", &pincode], false)
+    }
+
+    pub fn validate_promo(
+        &self,
+        input: &PromoValidateRequest,
+    ) -> Result<PromoValidateResponse, ApiError> {
+        self.post("/orders/promo/validate", input, false)
+    }
+
+    pub fn create_order(
+        &self,
+        input: &OrderCreateRequest,
+    ) -> Result<OrderCreateResponse, ApiError> {
+        self.post("/orders", input, true)
+    }
+
+    pub fn get_order(&self, order_number: &str, email: &str) -> Result<OrderOut, ApiError> {
+        let order_number = validate_order_number(order_number)?;
+        let normalized_email = normalize_email(email);
+        let url = self.segment_url(&["orders", &order_number])?;
+        self.get_with_retry(|| {
+            let request = self
+                .http
+                .request(Method::GET, url.clone())
+                .query(&[("email", normalized_email.as_str())]);
+            self.with_bearer(request, true)
+        })
+    }
+
+    pub fn notify_me(&self, slug: &str, email: &str) -> Result<MessageResponse, ApiError> {
+        let slug = validate_slug(slug)?;
+        let body = NotifyMeRequest {
+            email: normalize_email(email),
+        };
+        self.post_segments(&["products", slug, "notify-me"], &body, false)
+    }
+
+    pub fn forgot_password(&self, email: &str) -> Result<MessageResponse, ApiError> {
+        let body = ForgotPasswordRequest {
+            email: normalize_email(email),
+        };
+        let response = self
+            .request(Method::POST, "/auth/forgot-password", false)
+            .timeout(WRITE_REQUEST_BUDGET)
+            .json(&body)
+            .send()?;
+        parse_optional_message(
+            response,
+            "If an account exists for this email, password reset instructions have been sent.",
+        )
     }
 }
 
@@ -589,6 +714,14 @@ pub struct Product {
     pub status: String,
     pub category: Category,
     pub images: Vec<ProductImage>,
+    #[serde(default)]
+    pub fabric: Option<String>,
+    #[serde(default)]
+    pub care: Option<String>,
+    #[serde(default)]
+    pub length: Option<String>,
+    #[serde(default)]
+    pub blouse: Option<String>,
 }
 
 #[derive(Clone, Debug, Deserialize)]
@@ -726,6 +859,139 @@ pub struct ShippingProfile {
     pub state_or_region: String,
     pub postal_code: String,
     pub country: String,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize, Serialize)]
+#[serde(rename_all = "lowercase")]
+pub enum PaymentMethod {
+    Prepaid,
+    Cod,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+pub struct OrderItemRequest {
+    pub product_id: String,
+    pub quantity: u32,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub size: Option<ProductSize>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+pub struct OrderCreateRequest {
+    pub items: Vec<OrderItemRequest>,
+    pub customer_email: String,
+    pub recipient_name: String,
+    pub phone_number: String,
+    pub address_line_1: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub address_line_2: Option<String>,
+    pub city: String,
+    pub state_or_region: String,
+    pub postal_code: String,
+    pub country: String,
+    pub payment_method: PaymentMethod,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub promo_code: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub idempotency_key: Option<String>,
+}
+
+#[derive(Clone, Debug, Deserialize)]
+pub struct OrderItemOut {
+    pub product_name: String,
+    #[serde(default)]
+    pub size: Option<ProductSize>,
+    pub quantity: u32,
+    pub unit_price_inr: Decimal,
+    pub line_total_inr: Decimal,
+    #[serde(default)]
+    pub image_url: Option<String>,
+}
+
+#[derive(Clone, Debug, Deserialize)]
+pub struct OrderOut {
+    pub id: String,
+    pub order_number: String,
+    pub payment_method: String,
+    pub payment_status: String,
+    pub order_status: String,
+    #[serde(default)]
+    pub promo_code: Option<String>,
+    pub subtotal_inr: Decimal,
+    pub discount_inr: Decimal,
+    pub shipping_fee_inr: Decimal,
+    pub cod_fee_inr: Decimal,
+    pub total_inr: Decimal,
+    pub currency: String,
+    #[serde(default)]
+    pub estimated_delivery_window: Option<String>,
+    #[serde(default)]
+    pub failure_reason: Option<String>,
+    #[serde(default)]
+    pub created_at: Option<String>,
+    #[serde(default)]
+    pub items: Vec<OrderItemOut>,
+}
+
+#[derive(Clone, Debug, Deserialize)]
+pub struct OrderCreateResponse {
+    pub order: OrderOut,
+    #[serde(default)]
+    pub razorpay: Option<serde_json::Value>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+pub struct PromoValidateRequest {
+    pub code: String,
+    pub subtotal_inr: Decimal,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub payment_method: Option<PaymentMethod>,
+}
+
+#[derive(Clone, Debug, Deserialize)]
+pub struct PromoValidateResponse {
+    pub valid: bool,
+    #[serde(default)]
+    pub code: Option<String>,
+    pub discount_inr: Decimal,
+    pub shipping_fee_inr: Decimal,
+    pub cod_fee_inr: Decimal,
+    pub total_inr: Decimal,
+    #[serde(default)]
+    pub message: String,
+}
+
+#[derive(Clone, Debug, Deserialize)]
+pub struct ServiceabilityResponse {
+    pub pincode: String,
+    pub serviceable: bool,
+    pub cod_available: bool,
+    #[serde(default)]
+    pub estimated_days_min: Option<u32>,
+    #[serde(default)]
+    pub estimated_days_max: Option<u32>,
+    #[serde(default)]
+    pub free_shipping_threshold_inr: Option<Decimal>,
+    #[serde(default)]
+    pub standard_shipping_fee_inr: Option<Decimal>,
+    #[serde(default)]
+    pub cod_fee_inr: Option<Decimal>,
+}
+
+#[derive(Clone, Debug, Serialize)]
+pub struct NotifyMeRequest {
+    pub email: String,
+}
+
+#[derive(Clone, Debug, Serialize)]
+pub struct ForgotPasswordRequest {
+    pub email: String,
+}
+
+#[derive(Clone, Debug, Deserialize)]
+pub struct MessageResponse {
+    #[serde(default)]
+    pub message: String,
 }
 
 #[derive(Default)]
@@ -1060,5 +1326,145 @@ mod tests {
             parsed.items[0].price.to_string(),
             "9999999999999999999999999.99"
         );
+    }
+
+    #[test]
+    fn order_create_request_omits_optional_empty_fields_and_uses_cod() {
+        let req = OrderCreateRequest {
+            items: vec![OrderItemRequest {
+                product_id: "prod-1".into(),
+                quantity: 2,
+                size: Some(ProductSize::M),
+            }],
+            customer_email: "buyer@example.com".into(),
+            recipient_name: "Asha Rao".into(),
+            phone_number: "9876543210".into(),
+            address_line_1: "12 MG Road".into(),
+            address_line_2: None,
+            city: "Bengaluru".into(),
+            state_or_region: "Karnataka".into(),
+            postal_code: "560001".into(),
+            country: "India".into(),
+            payment_method: PaymentMethod::Cod,
+            promo_code: None,
+            idempotency_key: Some("fsoc-test-key-0001".into()),
+        };
+        let json = serde_json::to_value(&req).unwrap();
+        assert_eq!(json["payment_method"], "cod");
+        assert_eq!(json["idempotency_key"], "fsoc-test-key-0001");
+        assert_eq!(json["items"][0]["size"], "M");
+        assert!(json.get("promo_code").is_none());
+        assert!(json.get("address_line_2").is_none());
+    }
+
+    #[test]
+    fn order_promo_serviceability_and_product_details_parse_decimal_strings() {
+        let order_resp: OrderCreateResponse = serde_json::from_str(
+            r#"{
+                "order": {
+                    "id": "ord-1",
+                    "order_number": "FS-2026-0001",
+                    "payment_method": "cod",
+                    "payment_status": "pending",
+                    "order_status": "confirmed",
+                    "promo_code": "WELCOME",
+                    "subtotal_inr": "1558.00",
+                    "discount_inr": "155.80",
+                    "shipping_fee_inr": "0.00",
+                    "cod_fee_inr": "49.00",
+                    "total_inr": "1451.20",
+                    "currency": "INR",
+                    "estimated_delivery_window": "4-6 business days",
+                    "failure_reason": null,
+                    "created_at": "2026-12-31T00:00:00Z",
+                    "items": [{
+                        "product_name": "Coral Dress",
+                        "size": "S",
+                        "quantity": 2,
+                        "unit_price_inr": "779.00",
+                        "line_total_inr": "1558.00",
+                        "image_url": null
+                    }]
+                },
+                "razorpay": null
+            }"#,
+        )
+        .unwrap();
+        assert_eq!(order_resp.order.order_number, "FS-2026-0001");
+        assert_eq!(order_resp.order.subtotal_inr.to_string(), "1558.00");
+        assert_eq!(order_resp.order.discount_inr.to_string(), "155.80");
+        assert_eq!(order_resp.order.cod_fee_inr.to_string(), "49.00");
+        assert_eq!(order_resp.order.total_inr.to_string(), "1451.20");
+        assert_eq!(order_resp.order.items.len(), 1);
+
+        let promo: PromoValidateResponse = serde_json::from_str(
+            r#"{
+                "valid": true,
+                "code": "SAVE10",
+                "discount_inr": "100.00",
+                "shipping_fee_inr": "79.00",
+                "cod_fee_inr": "49.00",
+                "total_inr": "1028.00",
+                "message": "Code applied."
+            }"#,
+        )
+        .unwrap();
+        assert!(promo.valid);
+        assert_eq!(promo.total_inr.to_string(), "1028.00");
+
+        let unserviceable: ServiceabilityResponse = serde_json::from_str(
+            r#"{
+                "pincode": "999999",
+                "serviceable": false,
+                "cod_available": false,
+                "estimated_days_min": null,
+                "estimated_days_max": null,
+                "free_shipping_threshold_inr": null,
+                "standard_shipping_fee_inr": null,
+                "cod_fee_inr": null
+            }"#,
+        )
+        .unwrap();
+        assert!(!unserviceable.serviceable);
+        assert!(!unserviceable.cod_available);
+
+        let product: Product = serde_json::from_str(
+            r#"{
+                "id": "p1",
+                "name": "Silk Saree",
+                "slug": "silk-saree",
+                "description": null,
+                "price": "2499.00",
+                "currency": "INR",
+                "stock": 3,
+                "status": "published",
+                "category": {"id": "c1", "name": "Saree", "slug": "saree"},
+                "images": [],
+                "fabric": "Pure Mulberry Silk",
+                "care": "Dry clean only",
+                "length": "5.5m",
+                "blouse": "0.8m unstitched"
+            }"#,
+        )
+        .unwrap();
+        assert_eq!(product.fabric.as_deref(), Some("Pure Mulberry Silk"));
+        assert_eq!(product.blouse.as_deref(), Some("0.8m unstitched"));
+    }
+
+    #[test]
+    fn pincode_and_order_number_validators_reject_invalid_inputs() {
+        assert_eq!(validate_pincode("560001").unwrap(), "560001");
+        assert_eq!(validate_pincode(" 400001 ").unwrap(), "400001");
+        for bad in ["", "12345", "1234567", "56000a", "56 001", "../123"] {
+            assert!(validate_pincode(bad).is_err(), "accepted {bad:?}");
+        }
+
+        assert_eq!(
+            validate_order_number("FS-2026_0001").unwrap(),
+            "FS-2026_0001"
+        );
+        for bad in ["", "   ", ".", "..", "FS/1", "FS?a=1", "FS..1", "a b"] {
+            assert!(validate_order_number(bad).is_err(), "accepted {bad:?}");
+        }
     }
 }

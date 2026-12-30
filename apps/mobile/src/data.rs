@@ -3,8 +3,9 @@
 
 use fsociety_api::{
     ApiClient, AuthSession, Category, Concept, ConceptFilters, ConceptListResponse,
-    ConceptRelation, Domain, Product, ProductFilters, ProductListResponse, RegisterRequest,
-    ShippingProfile, User,
+    ConceptRelation, Domain, MessageResponse, OrderCreateRequest, OrderCreateResponse, OrderOut,
+    Product, ProductFilters, ProductListResponse, PromoValidateRequest, PromoValidateResponse,
+    RegisterRequest, ServiceabilityResponse, ShippingProfile, User,
 };
 use makepad_widgets::makepad_platform::thread::SignalToUI;
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -25,6 +26,20 @@ enum Request {
     Profile,
     SaveProfile(ShippingProfile),
     SignOut,
+    Serviceability(String),
+    ValidatePromo(PromoValidateRequest),
+    CreateOrder(OrderCreateRequest),
+    GetOrder {
+        order_number: String,
+        email: String,
+    },
+    NotifyMe {
+        slug: String,
+        email: String,
+    },
+    ForgotPassword {
+        email: String,
+    },
 }
 
 impl Request {
@@ -65,12 +80,22 @@ impl Request {
                 CancelKey::Related(slug.clone()),
                 Duration::from_secs(120),
             ),
+            Self::Serviceability(pincode) => (
+                CacheKey::Serviceability(pincode.clone()),
+                CancelKey::Serviceability,
+                Duration::from_secs(5 * 60),
+            ),
             Self::SignIn { .. }
             | Self::SignUp(_)
             | Self::Account
             | Self::Profile
             | Self::SaveProfile(_)
-            | Self::SignOut => return None,
+            | Self::SignOut
+            | Self::ValidatePromo(_)
+            | Self::CreateOrder(_)
+            | Self::GetOrder { .. }
+            | Self::NotifyMe { .. }
+            | Self::ForgotPassword { .. } => return None,
         };
         Some(RequestPolicy {
             cache_key,
@@ -107,6 +132,21 @@ pub enum DataEvent {
     Profile(Result<ShippingProfile, String>),
     ProfileSaved(Result<ShippingProfile, String>),
     SignedOut(Result<(), String>),
+    Serviceability {
+        pincode: String,
+        result: Result<ServiceabilityResponse, String>,
+    },
+    PromoValidated(Result<PromoValidateResponse, String>),
+    OrderCreated(Result<OrderCreateResponse, String>),
+    OrderLoaded {
+        order_number: String,
+        result: Result<OrderOut, String>,
+    },
+    NotifyMeSubmitted {
+        slug: String,
+        result: Result<MessageResponse, String>,
+    },
+    ForgotPasswordSubmitted(Result<MessageResponse, String>),
     WorkerError(String),
 }
 
@@ -120,6 +160,7 @@ impl DataEvent {
             Self::Concepts { result, .. } => result.is_ok(),
             Self::Concept { result, .. } => result.is_ok(),
             Self::Related(result) => result.is_ok(),
+            Self::Serviceability { result, .. } => result.is_ok(),
             _ => false,
         }
     }
@@ -134,6 +175,7 @@ enum CacheKey {
     Concepts(String),
     Concept(String),
     Related(String),
+    Serviceability(String),
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
@@ -145,6 +187,7 @@ enum CancelKey {
     Concepts,
     Concept(String),
     Related(String),
+    Serviceability,
 }
 
 fn product_query_scope(filters: &ProductFilters) -> String {
@@ -366,6 +409,27 @@ impl DataWorker {
     pub fn sign_out(&self) -> Result<(), String> {
         self.submit(Request::SignOut)
     }
+    pub fn serviceability(&self, pincode: impl Into<String>) -> Result<(), String> {
+        self.submit(Request::Serviceability(pincode.into()))
+    }
+    pub fn validate_promo(&self, input: PromoValidateRequest) -> Result<(), String> {
+        self.submit(Request::ValidatePromo(input))
+    }
+    pub fn create_order(&self, input: OrderCreateRequest) -> Result<(), String> {
+        self.submit(Request::CreateOrder(input))
+    }
+    pub fn get_order(&self, order_number: String, email: String) -> Result<(), String> {
+        self.submit(Request::GetOrder {
+            order_number,
+            email,
+        })
+    }
+    pub fn notify_me(&self, slug: String, email: String) -> Result<(), String> {
+        self.submit(Request::NotifyMe { slug, email })
+    }
+    pub fn forgot_password(&self, email: String) -> Result<(), String> {
+        self.submit(Request::ForgotPassword { email })
+    }
 }
 
 impl Default for DataWorker {
@@ -543,6 +607,40 @@ fn process_request(
         Request::SignOut => DataEvent::SignedOut(auth_request(auth, api, |session| {
             session.sign_out().map_err(err)
         })),
+        Request::Serviceability(pincode) => DataEvent::Serviceability {
+            result: api.serviceability(&pincode).map_err(err),
+            pincode,
+        },
+        Request::ValidatePromo(input) => {
+            DataEvent::PromoValidated(api.validate_promo(&input).map_err(err))
+        }
+        Request::CreateOrder(input) => DataEvent::OrderCreated(auth_request(auth, api, |session| {
+            session
+                .get_token()
+                .map_err(err)?
+                .ok_or_else(|| "Please sign in to place an order.".to_owned())?;
+            api.create_order(&input).map_err(err)
+        })),
+        Request::GetOrder {
+            order_number,
+            email,
+        } => DataEvent::OrderLoaded {
+            result: auth_request(auth, api, |session| {
+                session
+                    .get_token()
+                    .map_err(err)?
+                    .ok_or_else(|| "Please sign in to track an order.".to_owned())?;
+                api.get_order(&order_number, &email).map_err(err)
+            }),
+            order_number,
+        },
+        Request::NotifyMe { slug, email } => DataEvent::NotifyMeSubmitted {
+            result: api.notify_me(&slug, &email).map_err(err),
+            slug,
+        },
+        Request::ForgotPassword { email } => {
+            DataEvent::ForgotPasswordSubmitted(api.forgot_password(&email).map_err(err))
+        }
     }
 }
 
@@ -620,6 +718,21 @@ fn failed_request(request: Request, message: String) -> DataEvent {
         Request::Profile => DataEvent::Profile(Err(message)),
         Request::SaveProfile(_) => DataEvent::ProfileSaved(Err(message)),
         Request::SignOut => DataEvent::SignedOut(Err(message)),
+        Request::Serviceability(pincode) => DataEvent::Serviceability {
+            pincode,
+            result: Err(message),
+        },
+        Request::ValidatePromo(_) => DataEvent::PromoValidated(Err(message)),
+        Request::CreateOrder(_) => DataEvent::OrderCreated(Err(message)),
+        Request::GetOrder { order_number, .. } => DataEvent::OrderLoaded {
+            order_number,
+            result: Err(message),
+        },
+        Request::NotifyMe { slug, .. } => DataEvent::NotifyMeSubmitted {
+            slug,
+            result: Err(message),
+        },
+        Request::ForgotPassword { .. } => DataEvent::ForgotPasswordSubmitted(Err(message)),
     }
 }
 

@@ -1456,6 +1456,95 @@ script_mod! {
                                 product_auth_code := MonoLabel{text: "" draw_text.color: theme_paper draw_text.text_style.font_size: 11.0}
                                 product_auth_body := BodyLabel{text: "" draw_text.color: theme_steel draw_text.text_style.font_size: 12.0}
                             }
+                            product_details_panel := GlassCardView{
+                                visible: false
+                                width: Fill
+                                height: Fit
+                                flow: Down
+                                spacing: 6
+                                padding: Inset{left: 16 right: 16 top: 12 bottom: 12}
+                                draw_bg.color: theme_panel
+                                draw_bg.border_color: theme_glass_border_soft
+                                draw_bg.border_radius: 10.0
+                                MonoLabel{text: "GARMENT DETAILS" draw_text.color: theme_signal draw_text.text_style.font_size: 11.0}
+                                product_fabric_row := View{
+                                    visible: false
+                                    width: Fill
+                                    height: Fit
+                                    flow: Right
+                                    spacing: 8
+                                    MonoFitLabel{text: "FABRIC" width: 72 draw_text.color: theme_steel draw_text.text_style.font_size: 11.0}
+                                    product_fabric_value := BodyLabel{text: "" width: Fill draw_text.color: theme_paper draw_text.text_style.font_size: 12.0}
+                                }
+                                product_care_row := View{
+                                    visible: false
+                                    width: Fill
+                                    height: Fit
+                                    flow: Right
+                                    spacing: 8
+                                    MonoFitLabel{text: "CARE" width: 72 draw_text.color: theme_steel draw_text.text_style.font_size: 11.0}
+                                    product_care_value := BodyLabel{text: "" width: Fill draw_text.color: theme_paper draw_text.text_style.font_size: 12.0}
+                                }
+                                product_length_row := View{
+                                    visible: false
+                                    width: Fill
+                                    height: Fit
+                                    flow: Right
+                                    spacing: 8
+                                    MonoFitLabel{text: "LENGTH" width: 72 draw_text.color: theme_steel draw_text.text_style.font_size: 11.0}
+                                    product_length_value := BodyLabel{text: "" width: Fill draw_text.color: theme_paper draw_text.text_style.font_size: 12.0}
+                                }
+                                product_blouse_row := View{
+                                    visible: false
+                                    width: Fill
+                                    height: Fit
+                                    flow: Right
+                                    spacing: 8
+                                    MonoFitLabel{text: "BLOUSE" width: 72 draw_text.color: theme_steel draw_text.text_style.font_size: 11.0}
+                                    product_blouse_value := BodyLabel{text: "" width: Fill draw_text.color: theme_paper draw_text.text_style.font_size: 12.0}
+                                }
+                            }
+                            product_delivery_card := GlassCardView{
+                                width: Fill
+                                height: Fit
+                                flow: Down
+                                spacing: 8
+                                padding: Inset{left: 16 right: 16 top: 12 bottom: 12}
+                                draw_bg.color: theme_panel
+                                draw_bg.border_color: theme_glass_border_soft
+                                draw_bg.border_radius: 10.0
+                                MonoLabel{text: "DELIVERY CHECK" draw_text.color: theme_steel draw_text.text_style.font_size: 11.0}
+                                View{
+                                    width: Fill
+                                    height: 48
+                                    flow: Right
+                                    spacing: 8
+                                    product_pincode_input := GlassTextInput{width: Fill height: 48 empty_text: "6-digit PIN code"}
+                                    product_pincode_check_button := GhostButton{text: "Check" width: 88 height: 48}
+                                }
+                                product_delivery_status := BodyLabel{text: "Enter a 6-digit PIN code to check delivery and COD availability." width: Fill draw_text.color: theme_steel draw_text.text_style.font_size: 12.0}
+                            }
+                            product_notify_panel := GlassCardView{
+                                visible: false
+                                width: Fill
+                                height: Fit
+                                flow: Down
+                                spacing: 8
+                                padding: Inset{left: 16 right: 16 top: 12 bottom: 12}
+                                draw_bg.color: theme_panel
+                                draw_bg.border_color: theme_glass_border_soft
+                                draw_bg.border_radius: 10.0
+                                MonoLabel{text: "BACK IN STOCK ALERT" draw_text.color: theme_signal draw_text.text_style.font_size: 11.0}
+                                View{
+                                    width: Fill
+                                    height: 48
+                                    flow: Right
+                                    spacing: 8
+                                    product_notify_email_input := GlassTextInput{width: Fill height: 48 empty_text: "Email address"}
+                                    product_notify_button := PrimaryButton{text: "Notify me" width: 112 height: 48}
+                                }
+                                product_notify_status := BodyLabel{text: "Get notified when this piece returns." width: Fill draw_text.color: theme_steel draw_text.text_style.font_size: 12.0}
+                            }
                             product_action_status := BodyLabel{text: "" draw_text.color: theme_steel draw_text.text_style.font_size: 12.0}
                             View{
                                 width: Fill
@@ -1501,44 +1590,261 @@ script_mod! {
                             width: Fill
                             height: Fit
                             flow: Down
-                            spacing: 16
+                            spacing: 14
                             padding: Inset{top: 24 bottom: 24 left: 16 right: 16}
                             draw_bg.color: theme_glass_surface
                             draw_bg.border_radius: 12.0
-                            MonoLabel{text: "PAYMENT / SECURE CHECKOUT" draw_text.color: theme_signal draw_text.text_style.font_size: 11.0}
+                            MonoLabel{text: "CHECKOUT / CASH ON DELIVERY" draw_text.color: theme_signal draw_text.text_style.font_size: 11.0}
                             payment_heading := DisplayLabel{
-                                text: "Payment isn't ready yet."
+                                text: "Cash on delivery checkout"
                                 width: Fill
                                 draw_text.color: theme_paper
                                 draw_text.text_style.font_size: 22.0
                             }
-                            BodyLabel{
-                                text: "The live service does not yet create orders or verify payments. No order has been placed and no money has been taken."
-                                width: Fill
-                                draw_text.color: theme_steel
-                                draw_text.text_style.font_size: 14.0
-                            }
-                            GlassCardView{
+                            checkout_form_panel := View{
                                 width: Fill
                                 height: Fit
                                 flow: Down
-                                spacing: 8
-                                padding: Inset{top: 16 bottom: 16 left: 16 right: 16}
+                                spacing: 10
+                                BodyLabel{
+                                    text: "Cash on delivery only in the app. Prepaid checkout (cards/UPI) is on the website."
+                                    width: Fill
+                                    draw_text.color: theme_steel
+                                    draw_text.text_style.font_size: 12.0
+                                }
+                                checkout_auth_prompt := GlassCardView{
+                                    visible: false
+                                    width: Fill
+                                    height: Fit
+                                    flow: Down
+                                    spacing: 8
+                                    padding: Inset{left: 14 right: 14 top: 12 bottom: 12}
+                                    draw_bg.color: theme_panel
+                                    draw_bg.border_color: theme_glass_border_soft
+                                    draw_bg.border_radius: 10.0
+                                    BodyLabel{text: "Sign in to place a Cash on Delivery order." width: Fill draw_text.color: theme_paper draw_text.text_style.font_size: 13.0}
+                                    checkout_sign_in_button := GhostButton{text: "Go to sign in" width: Fill height: 48}
+                                }
+                                MonoLabel{text: "DELIVERY DETAILS" draw_text.color: theme_signal draw_text.text_style.font_size: 11.0}
+                                checkout_name_input := GlassTextInput{width: Fill height: 48 empty_text: "Recipient name"}
+                                checkout_email_input := GlassTextInput{width: Fill height: 48 empty_text: "Email address"}
+                                checkout_phone_input := GlassTextInput{width: Fill height: 48 empty_text: "Phone number (10+ digits)"}
+                                checkout_address_1_input := GlassTextInput{width: Fill height: 48 empty_text: "Address line 1"}
+                                checkout_address_2_input := GlassTextInput{width: Fill height: 48 empty_text: "Address line 2 (optional)"}
+                                View{
+                                    width: Fill
+                                    height: 48
+                                    flow: Right
+                                    spacing: 8
+                                    checkout_city_input := GlassTextInput{width: Fill height: 48 empty_text: "City"}
+                                    checkout_state_input := GlassTextInput{width: Fill height: 48 empty_text: "State"}
+                                }
+                                View{
+                                    width: Fill
+                                    height: 48
+                                    flow: Right
+                                    spacing: 8
+                                    checkout_pincode_input := GlassTextInput{width: Fill height: 48 empty_text: "6-digit PIN code"}
+                                    checkout_pincode_check_button := GhostButton{text: "Check PIN" width: 104 height: 48}
+                                }
+                                checkout_country_input := GlassTextInput{width: Fill height: 48 empty_text: "Country (default India)"}
+                                checkout_serviceability_status := BodyLabel{
+                                    text: "Enter a 6-digit PIN code to check delivery and COD."
+                                    width: Fill
+                                    draw_text.color: theme_steel
+                                    draw_text.text_style.font_size: 12.0
+                                }
+                                MonoLabel{text: "PROMO CODE" draw_text.color: theme_steel draw_text.text_style.font_size: 11.0}
+                                View{
+                                    width: Fill
+                                    height: 48
+                                    flow: Right
+                                    spacing: 8
+                                    checkout_promo_input := GlassTextInput{width: Fill height: 48 empty_text: "Promo code (optional)"}
+                                    checkout_promo_apply_button := GhostButton{text: "Apply" width: 88 height: 48}
+                                }
+                                checkout_promo_status := BodyLabel{text: "" width: Fill draw_text.color: theme_steel draw_text.text_style.font_size: 12.0}
+                                GlassCardView{
+                                    width: Fill
+                                    height: Fit
+                                    flow: Down
+                                    spacing: 6
+                                    padding: Inset{top: 14 bottom: 14 left: 16 right: 16}
+                                    draw_bg.color: theme_panel
+                                    draw_bg.border_color: theme_glass_border_soft
+                                    draw_bg.border_radius: 12.0
+                                    payment_item_count := BodyLabel{text: "" width: Fill draw_text.color: theme_steel draw_text.text_style.font_size: 12.0}
+                                    View{
+                                        width: Fill
+                                        height: Fit
+                                        flow: Right
+                                        BodyLabel{text: "Subtotal" width: Fill draw_text.color: theme_steel draw_text.text_style.font_size: 13.0}
+                                        payment_subtotal := MonoFitLabel{text: "—" width: Fit draw_text.color: theme_paper draw_text.text_style.font_size: 13.0}
+                                    }
+                                    View{
+                                        width: Fill
+                                        height: Fit
+                                        flow: Right
+                                        BodyLabel{text: "Discount" width: Fill draw_text.color: theme_steel draw_text.text_style.font_size: 13.0}
+                                        checkout_discount_label := MonoFitLabel{text: "INR 0.00" width: Fit draw_text.color: theme_kicks_mint draw_text.text_style.font_size: 13.0}
+                                    }
+                                    View{
+                                        width: Fill
+                                        height: Fit
+                                        flow: Right
+                                        BodyLabel{text: "Shipping" width: Fill draw_text.color: theme_steel draw_text.text_style.font_size: 13.0}
+                                        checkout_shipping_label := MonoFitLabel{text: "Enter PIN" width: Fit draw_text.color: theme_paper draw_text.text_style.font_size: 13.0}
+                                    }
+                                    View{
+                                        width: Fill
+                                        height: Fit
+                                        flow: Right
+                                        BodyLabel{text: "COD fee" width: Fill draw_text.color: theme_steel draw_text.text_style.font_size: 13.0}
+                                        checkout_cod_fee_label := MonoFitLabel{text: "Enter PIN" width: Fit draw_text.color: theme_paper draw_text.text_style.font_size: 13.0}
+                                    }
+                                    View{
+                                        width: Fill
+                                        height: Fit
+                                        flow: Right
+                                        BodyLabel{text: "Estimated total" width: Fill draw_text.color: theme_paper draw_text.text_style.font_size: 15.0}
+                                        checkout_total_label := MonoFitLabel{text: "—" width: Fit draw_text.color: theme_signal_price draw_text.text_style.font_size: 18.0}
+                                    }
+                                    BodyLabel{
+                                        text: "Estimated from live API values; confirmed by server on order placement."
+                                        width: Fill
+                                        draw_text.color: theme_steel
+                                        draw_text.text_style.font_size: 11.0
+                                    }
+                                }
+                                checkout_status := BodyLabel{text: "" width: Fill draw_text.color: theme_signal_price draw_text.text_style.font_size: 12.0}
+                                payment_start_button := PrimaryButton{text: "Place COD order" width: Fill height: 52}
+                                payment_back_button := GhostButton{text: "Back to bag" width: Fill height: 48}
+                            }
+                            order_confirm_panel := View{
+                                visible: false
+                                width: Fill
+                                height: Fit
+                                flow: Down
+                                spacing: 12
+                                GlassCardView{
+                                    width: Fill
+                                    height: Fit
+                                    flow: Down
+                                    spacing: 8
+                                    padding: Inset{left: 16 right: 16 top: 14 bottom: 14}
+                                    draw_bg.color: theme_panel
+                                    draw_bg.border_color: theme_glass_border_soft
+                                    draw_bg.border_radius: 10.0
+                                    MonoLabel{text: "ORDER CONFIRMATION" draw_text.color: theme_kicks_mint draw_text.text_style.font_size: 11.0}
+                                    order_confirm_summary := BodyLabel{text: "" width: Fill draw_text.color: theme_paper draw_text.text_style.font_size: 13.0}
+                                }
+                                GlassCardView{
+                                    width: Fill
+                                    height: Fit
+                                    flow: Down
+                                    spacing: 6
+                                    padding: Inset{left: 16 right: 16 top: 12 bottom: 12}
+                                    draw_bg.color: theme_panel
+                                    draw_bg.border_color: theme_glass_border_soft
+                                    draw_bg.border_radius: 10.0
+                                    MonoLabel{text: "ITEMS" draw_text.color: theme_steel draw_text.text_style.font_size: 11.0}
+                                    order_confirm_items := BodyLabel{text: "" width: Fill draw_text.color: theme_paper draw_text.text_style.font_size: 12.0}
+                                }
+                                GlassCardView{
+                                    width: Fill
+                                    height: Fit
+                                    flow: Down
+                                    spacing: 6
+                                    padding: Inset{left: 16 right: 16 top: 12 bottom: 12}
+                                    draw_bg.color: theme_panel
+                                    draw_bg.border_color: theme_glass_border_soft
+                                    draw_bg.border_radius: 10.0
+                                    MonoLabel{text: "SERVER TOTALS" draw_text.color: theme_steel draw_text.text_style.font_size: 11.0}
+                                    order_confirm_totals := MonoLabel{text: "" width: Fill draw_text.color: theme_paper draw_text.text_style.font_size: 12.0}
+                                }
+                                confirm_track_order_button := PrimaryButton{text: "Track order" width: Fill height: 50}
+                                confirm_continue_shopping_button := GhostButton{text: "Continue shopping" width: Fill height: 48}
+                            }
+                        }
+
+                        order_track_screen := GlassCardView{
+                            visible: false
+                            width: Fill
+                            height: Fit
+                            flow: Down
+                            spacing: 14
+                            padding: Inset{top: 24 bottom: 24 left: 16 right: 16}
+                            draw_bg.color: theme_glass_surface
+                            draw_bg.border_radius: 12.0
+                            MonoLabel{text: "ORDERS / TRACKING" draw_text.color: theme_signal draw_text.text_style.font_size: 11.0}
+                            DisplayLabel{text: "Track an order" width: Fill draw_text.color: theme_paper draw_text.text_style.font_size: 22.0}
+                            order_track_auth_panel := GlassCardView{
+                                visible: false
+                                width: Fill
+                                height: Fit
+                                flow: Down
+                                spacing: 10
+                                padding: Inset{left: 14 right: 14 top: 12 bottom: 12}
                                 draw_bg.color: theme_panel
                                 draw_bg.border_color: theme_glass_border_soft
-                                draw_bg.border_radius: 12.0
-                                MonoLabel{text: "SAVED BAG SUBTOTAL · NOT A PAYMENT TOTAL" width: Fill draw_text.color: theme_steel draw_text.text_style.font_size: 11.0}
-                                payment_subtotal := MonoLabel{text: "" width: Fill draw_text.color: theme_signal_price draw_text.text_style.font_size: 22.0}
-                                payment_item_count := BodyLabel{text: "" width: Fill draw_text.color: theme_steel draw_text.text_style.font_size: 12.0}
+                                draw_bg.border_radius: 10.0
+                                BodyLabel{text: "Sign in to your FSOCIETY account to look up an order." width: Fill draw_text.color: theme_paper draw_text.text_style.font_size: 13.0}
+                                order_track_sign_in_button := PrimaryButton{text: "Go to sign in" width: Fill height: 48}
                             }
-                            BodyLabel{
-                                text: "Shipping, tax, stock, and the final payable amount still need server-side confirmation. Your saved bag is unchanged."
+                            order_track_form_panel := View{
                                 width: Fill
-                                draw_text.color: theme_steel
-                                draw_text.text_style.font_size: 12.0
+                                height: Fit
+                                flow: Down
+                                spacing: 10
+                                order_track_number_input := GlassTextInput{width: Fill height: 48 empty_text: "Order number (e.g. FS-...)"}
+                                order_track_email_input := GlassTextInput{width: Fill height: 48 empty_text: "Order email address"}
+                                order_track_submit_button := PrimaryButton{text: "Look up order" width: Fill height: 50}
                             }
-                            payment_start_button := PrimaryButton{text: "Payment unavailable" width: Fill height: 52}
-                            payment_back_button := GhostButton{text: "Back to bag" width: Fill height: 48}
+                            order_track_status := BodyLabel{text: "" width: Fill draw_text.color: theme_steel draw_text.text_style.font_size: 12.0}
+                            order_track_result_panel := View{
+                                visible: false
+                                width: Fill
+                                height: Fit
+                                flow: Down
+                                spacing: 10
+                                GlassCardView{
+                                    width: Fill
+                                    height: Fit
+                                    flow: Down
+                                    spacing: 6
+                                    padding: Inset{left: 14 right: 14 top: 12 bottom: 12}
+                                    draw_bg.color: theme_panel
+                                    draw_bg.border_color: theme_glass_border_soft
+                                    draw_bg.border_radius: 10.0
+                                    MonoLabel{text: "STATUS" draw_text.color: theme_kicks_mint draw_text.text_style.font_size: 11.0}
+                                    order_track_summary := BodyLabel{text: "" width: Fill draw_text.color: theme_paper draw_text.text_style.font_size: 13.0}
+                                }
+                                GlassCardView{
+                                    width: Fill
+                                    height: Fit
+                                    flow: Down
+                                    spacing: 6
+                                    padding: Inset{left: 14 right: 14 top: 12 bottom: 12}
+                                    draw_bg.color: theme_panel
+                                    draw_bg.border_color: theme_glass_border_soft
+                                    draw_bg.border_radius: 10.0
+                                    MonoLabel{text: "ITEMS" draw_text.color: theme_steel draw_text.text_style.font_size: 11.0}
+                                    order_track_items := BodyLabel{text: "" width: Fill draw_text.color: theme_paper draw_text.text_style.font_size: 12.0}
+                                }
+                                GlassCardView{
+                                    width: Fill
+                                    height: Fit
+                                    flow: Down
+                                    spacing: 6
+                                    padding: Inset{left: 14 right: 14 top: 12 bottom: 12}
+                                    draw_bg.color: theme_panel
+                                    draw_bg.border_color: theme_glass_border_soft
+                                    draw_bg.border_radius: 10.0
+                                    MonoLabel{text: "SERVER TOTALS" draw_text.color: theme_steel draw_text.text_style.font_size: 11.0}
+                                    order_track_totals := MonoLabel{text: "" width: Fill draw_text.color: theme_paper draw_text.text_style.font_size: 12.0}
+                                }
+                            }
+                            order_track_back_button := GhostButton{text: "Back to account" width: Fill height: 48}
                         }
 
                         account_screen := GlassCardView{
@@ -1685,6 +1991,7 @@ script_mod! {
                                     account_submit_button := PrimaryButton{text: "Sign in" width: Fill height: 48}
                                     account_mode_button := GhostButton{text: "Create account" width: Fill height: 48}
                                 }
+                                account_forgot_password_button := GhostButton{text: "Reset password" width: Fill height: 48}
                             }
                             account_signed_in_panel := View{
                                 width: Fill
@@ -1709,6 +2016,12 @@ script_mod! {
                                     account_save_profile_button := PrimaryButton{text: "Save address" width: Fill height: 48}
                                     account_sign_out_button := GhostButton{text: "Sign out" width: Fill height: 48}
                                 }
+                            }
+                            account_track_order_button := GlassActionButton{
+                                width: Fill
+                                height: 48
+                                text: "Track an order"
+                                draw_bg.border_radius: 10.0
                             }
                             account_open_settings_button := GlassActionButton{
                                 width: Fill
@@ -1952,7 +2265,7 @@ script_mod! {
                             MonoLabel{text: "BAG / CHECKOUT" draw_text.color: theme_signal draw_text.text_style.font_size: 11.0}
                             bag_heading := DisplayLabel{text: "Your bag is ready when you are." draw_text.color: theme_paper draw_text.text_style.font_size: 22.0}
                             bag_intro := BodyLabel{
-                                text: "Your bag uses current catalogue prices. Checkout and payment are not available in the app yet."
+                                text: "Review your pieces, then check out with Cash on Delivery in the app or prepaid on the website."
                                 draw_text.color: theme_steel
                                 draw_text.text_style.font_size: 14.0
                             }
@@ -1993,7 +2306,7 @@ script_mod! {
                                 height: 48
                                 flow: Right
                                 spacing: 8
-                                bag_checkout_button := PrimaryButton{text: "Continue to payment" width: Fill height: 48}
+                                bag_checkout_button := PrimaryButton{text: "Checkout (COD)" width: Fill height: 48}
                                 checkout_back_button := GlassActionButton{text: "Shop" width: 88 height: 48 draw_bg.border_radius: 10.0}
                             }
                         }

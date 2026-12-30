@@ -90,7 +90,7 @@ impl App {
             self.set_label_if_changed(
                 cx,
                 ids!(bag_intro),
-                "Add a piece from the collection to review your saved bag. No payment is taken in the app yet.",
+                "Add a piece from the collection to place a Cash on Delivery order in the app or pay prepaid on the website.",
             );
             self.set_label_if_changed(cx, ids!(bag_shipping_hint), "");
             self.set_label_if_changed(cx, ids!(bag_subtotal_label), "BAG SUBTOTAL");
@@ -134,7 +134,7 @@ impl App {
         self.set_label_if_changed(
             cx,
             ids!(bag_status),
-            "Saved catalogue prices only. Final pricing and availability are not confirmed.",
+            "Cash on delivery in the app · prepaid checkout on the website. Final totals confirmed by server.",
         );
         self.ui
             .widget(cx, ids!(bag_checkout_button))
@@ -156,6 +156,8 @@ impl App {
         };
         self.last_removed_bag = Some((index, removed.clone()));
         self.persistent_state.cart.remove(&removed.id);
+        self.checkout_promo = None;
+        self.checkout_promo_applied_code = None;
         self.persist_state();
         self.render_bag(cx);
         self.ui
@@ -170,6 +172,8 @@ impl App {
         };
         let insert_at = index.min(self.persistent_state.cart.items.len());
         self.persistent_state.cart.items.insert(insert_at, item);
+        self.checkout_promo = None;
+        self.checkout_promo_applied_code = None;
         self.persist_state();
         self.ui.view(cx, ids!(bag_undo_bar)).set_visible(cx, false);
         self.render_bag(cx);
@@ -205,6 +209,8 @@ impl App {
         }
         let next_qty = (item.quantity as i32 + delta).clamp(1, max_qty as i32) as u32;
         self.persistent_state.cart.set_quantity(&item.id, next_qty);
+        self.checkout_promo = None;
+        self.checkout_promo_applied_code = None;
         self.persist_state();
         self.render_bag(cx);
     }
@@ -243,6 +249,8 @@ impl App {
                 });
         }
         self.persistent_state.cart.remove(&item.id);
+        self.checkout_promo = None;
+        self.checkout_promo_applied_code = None;
         self.persist_state();
         self.render_wishlist(cx);
         self.render_bag(cx);
@@ -270,30 +278,126 @@ impl App {
     }
 
     pub(in crate::app) fn render_payment(&mut self, cx: &mut Cx) {
+        if let Some(order) = self.confirmed_order.clone() {
+            self.ui
+                .view(cx, ids!(checkout_form_panel))
+                .set_visible(cx, false);
+            self.ui
+                .view(cx, ids!(order_confirm_panel))
+                .set_visible(cx, true);
+            self.set_label_if_changed(cx, ids!(payment_heading), "Order placed.");
+            let (summary, items, totals) =
+                crate::app::screens::checkout::format_order_summary(&order);
+            self.set_label_if_changed(cx, ids!(order_confirm_summary), &summary);
+            self.set_label_if_changed(cx, ids!(order_confirm_items), &items);
+            self.set_label_if_changed(cx, ids!(order_confirm_totals), &totals);
+            return;
+        }
+
+        self.ui
+            .view(cx, ids!(checkout_form_panel))
+            .set_visible(cx, true);
+        self.ui
+            .view(cx, ids!(order_confirm_panel))
+            .set_visible(cx, false);
+
+        let signed_in = self.account_user.is_some();
+        self.ui
+            .view(cx, ids!(checkout_auth_prompt))
+            .set_visible(cx, !signed_in);
+
         let count = self.persistent_state.cart.total_count();
-        let subtotal = if count == 0 {
-            "—".to_owned()
-        } else {
-            format_bag_subtotal(&self.persistent_state.cart.items)
-        };
-        let count_text = if count == 0 {
-            "Your bag is empty.".to_owned()
-        } else {
-            format!("{count} saved piece{}", if count == 1 { "" } else { "s" })
-        };
         self.set_label_if_changed(
             cx,
             ids!(payment_heading),
             if count == 0 {
                 "Your bag is empty."
             } else {
-                "Payment isn't ready yet."
+                "Cash on delivery checkout"
             },
         );
-        self.set_label_if_changed(cx, ids!(payment_subtotal), &subtotal);
+        let count_text = if count == 0 {
+            "Your bag is empty.".to_owned()
+        } else {
+            format!("{count} piece{}", if count == 1 { "" } else { "s" })
+        };
         self.set_label_if_changed(cx, ids!(payment_item_count), &count_text);
+
+        let subtotal_dec =
+            crate::app::screens::checkout::bag_subtotal_decimal(&self.persistent_state.cart.items);
+        let currency = self
+            .persistent_state
+            .cart
+            .items
+            .first()
+            .map(|i| i.currency.as_str())
+            .unwrap_or("INR");
+        let subtotal_str = if count == 0 {
+            "—".to_owned()
+        } else {
+            format_bag_subtotal(&self.persistent_state.cart.items)
+        };
+        self.set_label_if_changed(cx, ids!(payment_subtotal), &subtotal_str);
+
+        if let Some(sub) = subtotal_dec {
+            let totals = crate::app::screens::checkout::compute_checkout_totals(
+                sub,
+                self.checkout_serviceability.as_ref(),
+                self.checkout_promo.as_ref(),
+            );
+            let discount_text = if totals.discount.is_zero() {
+                format!("{currency} 0.00")
+            } else {
+                format!("-{currency} {:.2}", totals.discount)
+            };
+            let shipping_text = match totals.shipping_fee {
+                Some(fee) => format!("{currency} {fee:.2}"),
+                None => "Enter PIN".to_owned(),
+            };
+            let cod_text = match totals.cod_fee {
+                Some(fee) => format!("{currency} {fee:.2}"),
+                None => "Enter PIN".to_owned(),
+            };
+            let total_text = format!("{currency} {:.2}", totals.total);
+            self.set_label_if_changed(cx, ids!(checkout_discount_label), &discount_text);
+            self.set_label_if_changed(cx, ids!(checkout_shipping_label), &shipping_text);
+            self.set_label_if_changed(cx, ids!(checkout_cod_fee_label), &cod_text);
+            self.set_label_if_changed(cx, ids!(checkout_total_label), &total_text);
+            if totals.from_promo_server && self.checkout_promo.is_some() {
+                let promo_note = self
+                    .checkout_promo
+                    .as_ref()
+                    .and_then(|p| (!p.message.trim().is_empty()).then_some(p.message.as_str()))
+                    .unwrap_or("Promo applied.")
+                    .to_owned();
+                self.set_label_if_changed(cx, ids!(checkout_promo_status), &promo_note);
+            }
+        } else {
+            self.set_label_if_changed(cx, ids!(checkout_discount_label), "—");
+            self.set_label_if_changed(cx, ids!(checkout_shipping_label), "—");
+            self.set_label_if_changed(cx, ids!(checkout_cod_fee_label), "—");
+            self.set_label_if_changed(cx, ids!(checkout_total_label), "—");
+        }
+
+        let svc_blocked = self
+            .checkout_serviceability
+            .as_ref()
+            .is_some_and(|s| !s.serviceable || !s.cod_available);
+        let disabled = self.checkout_submitting || count == 0 || !signed_in || svc_blocked;
         self.ui
             .widget(cx, ids!(payment_start_button))
-            .set_disabled(cx, true);
+            .set_disabled(cx, disabled);
+        self.ui.widget(cx, ids!(payment_start_button)).set_text(
+            cx,
+            if self.checkout_submitting {
+                "Placing order…"
+            } else if !signed_in {
+                "Sign in to order"
+            } else if svc_blocked {
+                "COD unavailable"
+            } else {
+                "Place COD order"
+            },
+        );
     }
 }

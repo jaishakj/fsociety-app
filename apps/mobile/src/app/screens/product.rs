@@ -324,6 +324,79 @@ impl App {
             cx,
             "Multi-point studio inspection · Verified FSOCIETY release · Tracked live inventory.",
         );
+
+        let detail_rows = [
+            (
+                ids!(product_fabric_row),
+                ids!(product_fabric_value),
+                product.fabric.as_deref(),
+            ),
+            (
+                ids!(product_care_row),
+                ids!(product_care_value),
+                product.care.as_deref(),
+            ),
+            (
+                ids!(product_length_row),
+                ids!(product_length_value),
+                product.length.as_deref(),
+            ),
+            (
+                ids!(product_blouse_row),
+                ids!(product_blouse_value),
+                product.blouse.as_deref(),
+            ),
+        ];
+        let mut any_detail = false;
+        for (row_id, val_id, opt_text) in detail_rows {
+            let trimmed = opt_text.map(str::trim).filter(|s| !s.is_empty());
+            let show = trimmed.is_some();
+            if show {
+                any_detail = true;
+            }
+            self.ui.view(cx, row_id).set_visible(cx, show);
+            if let Some(text) = trimmed {
+                self.set_label_if_changed(cx, val_id, text);
+            }
+        }
+        self.ui
+            .view(cx, ids!(product_details_panel))
+            .set_visible(cx, any_detail);
+
+        if self
+            .ui
+            .text_input(cx, ids!(product_pincode_input))
+            .text()
+            .trim()
+            .is_empty()
+        {
+            if let Some(profile) = self.saved_profile.as_ref() {
+                if !profile.postal_code.trim().is_empty() {
+                    self.ui
+                        .text_input(cx, ids!(product_pincode_input))
+                        .set_text(cx, profile.postal_code.trim());
+                }
+            }
+        }
+
+        let out_of_stock = available_stock == 0;
+        self.ui
+            .view(cx, ids!(product_notify_panel))
+            .set_visible(cx, out_of_stock);
+        if out_of_stock
+            && self
+                .ui
+                .text_input(cx, ids!(product_notify_email_input))
+                .text()
+                .trim()
+                .is_empty()
+        {
+            if let Some(user) = self.account_user.as_ref() {
+                self.ui
+                    .text_input(cx, ids!(product_notify_email_input))
+                    .set_text(cx, &user.email);
+            }
+        }
     }
 
     pub(in crate::app) fn load_product_gallery(&mut self, cx: &mut Cx) {
@@ -529,6 +602,8 @@ impl App {
             return false;
         }
         self.persistent_state.cart = cart;
+        self.checkout_promo = None;
+        self.checkout_promo_applied_code = None;
         self.persist_state();
         self.product_cop_until = Some(Cx::monotonic_now() + 1.35);
         self.next_frame = cx.new_next_frame();

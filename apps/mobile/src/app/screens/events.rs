@@ -613,6 +613,7 @@ impl MatchEvent for App {
             .clicked(actions)
             && !self.persistent_state.cart.items.is_empty()
         {
+            self.confirmed_order = None;
             self.navigate_to(cx, routes::Route::Payment);
         }
         if self
@@ -622,6 +623,215 @@ impl MatchEvent for App {
             && !self.navigate_back(cx)
         {
             self.navigate_to(cx, routes::Route::Checkout);
+        }
+        if self
+            .ui
+            .button(cx, ids!(checkout_sign_in_button))
+            .clicked(actions)
+        {
+            self.navigate_to(cx, routes::Route::SignIn);
+        }
+        if self
+            .ui
+            .button(cx, ids!(checkout_pincode_check_button))
+            .clicked(actions)
+            || self
+                .ui
+                .text_input(cx, ids!(checkout_pincode_input))
+                .returned(actions)
+                .is_some()
+        {
+            self.checkout_last_pincode.clear();
+            self.maybe_check_checkout_pincode(cx);
+        } else if matches!(&self.route, Some(routes::Route::Payment))
+            && self.confirmed_order.is_none()
+        {
+            let pin = self
+                .ui
+                .text_input(cx, ids!(checkout_pincode_input))
+                .text()
+                .trim()
+                .to_owned();
+            if pin != self.checkout_last_pincode && (pin.len() == 6 || pin.is_empty()) {
+                self.maybe_check_checkout_pincode(cx);
+            }
+        }
+        if self
+            .ui
+            .button(cx, ids!(checkout_promo_apply_button))
+            .clicked(actions)
+            || self
+                .ui
+                .text_input(cx, ids!(checkout_promo_input))
+                .returned(actions)
+                .is_some()
+        {
+            self.apply_checkout_promo(cx);
+        }
+        if self
+            .ui
+            .button(cx, ids!(payment_start_button))
+            .clicked(actions)
+        {
+            self.submit_cod_order(cx);
+        }
+        if self
+            .ui
+            .button(cx, ids!(confirm_track_order_button))
+            .clicked(actions)
+        {
+            let num = self
+                .confirmed_order
+                .as_ref()
+                .map(|o| o.order_number.clone())
+                .or_else(|| self.persistent_state.last_order_number.clone());
+            self.open_order_tracking(cx, num);
+        }
+        if self
+            .ui
+            .button(cx, ids!(confirm_continue_shopping_button))
+            .clicked(actions)
+        {
+            self.confirmed_order = None;
+            self.select_tab(cx, routes::Tab::Shop);
+        }
+        if self
+            .ui
+            .button(cx, ids!(account_track_order_button))
+            .clicked(actions)
+        {
+            self.open_order_tracking(cx, None);
+        }
+        if self
+            .ui
+            .button(cx, ids!(order_track_sign_in_button))
+            .clicked(actions)
+        {
+            self.navigate_to(cx, routes::Route::SignIn);
+        }
+        if self
+            .ui
+            .button(cx, ids!(order_track_submit_button))
+            .clicked(actions)
+            || self
+                .ui
+                .text_input(cx, ids!(order_track_number_input))
+                .returned(actions)
+                .is_some()
+            || self
+                .ui
+                .text_input(cx, ids!(order_track_email_input))
+                .returned(actions)
+                .is_some()
+        {
+            self.submit_order_lookup(cx);
+        }
+        if self
+            .ui
+            .button(cx, ids!(order_track_back_button))
+            .clicked(actions)
+            && !self.navigate_back(cx)
+        {
+            self.navigate_to(cx, routes::Route::Account);
+        }
+        if self
+            .ui
+            .button(cx, ids!(account_forgot_password_button))
+            .clicked(actions)
+        {
+            let email = self
+                .ui
+                .text_input(cx, ids!(account_email_input))
+                .text()
+                .trim()
+                .to_owned();
+            if !crate::app::screens::checkout::is_valid_email(&email) {
+                self.set_label_if_changed(
+                    cx,
+                    ids!(account_auth_status),
+                    "Enter your email above, then tap Reset password.",
+                );
+            } else if let Some(worker) = self.data.as_ref() {
+                self.set_label_if_changed(
+                    cx,
+                    ids!(account_auth_status),
+                    "Sending password reset request…",
+                );
+                if let Err(error) = worker.forgot_password(email) {
+                    self.set_label_if_changed(cx, ids!(account_auth_status), &error);
+                }
+            }
+        }
+        if self
+            .ui
+            .button(cx, ids!(product_pincode_check_button))
+            .clicked(actions)
+            || self
+                .ui
+                .text_input(cx, ids!(product_pincode_input))
+                .returned(actions)
+                .is_some()
+        {
+            let pin = self
+                .ui
+                .text_input(cx, ids!(product_pincode_input))
+                .text()
+                .trim()
+                .to_owned();
+            match fsociety_api::validate_pincode(&pin) {
+                Ok(valid_pin) => {
+                    self.pdp_last_pincode = valid_pin.clone();
+                    self.set_label_if_changed(
+                        cx,
+                        ids!(product_delivery_status),
+                        "Checking delivery & COD availability…",
+                    );
+                    if let Some(worker) = self.data.as_ref() {
+                        if let Err(error) = worker.serviceability(valid_pin) {
+                            self.set_label_if_changed(cx, ids!(product_delivery_status), &error);
+                        }
+                    }
+                }
+                Err(_) => {
+                    self.set_label_if_changed(
+                        cx,
+                        ids!(product_delivery_status),
+                        "Enter a 6-digit PIN code.",
+                    );
+                }
+            }
+        }
+        if self
+            .ui
+            .button(cx, ids!(product_notify_button))
+            .clicked(actions)
+            || self
+                .ui
+                .text_input(cx, ids!(product_notify_email_input))
+                .returned(actions)
+                .is_some()
+        {
+            let email = self
+                .ui
+                .text_input(cx, ids!(product_notify_email_input))
+                .text()
+                .trim()
+                .to_owned();
+            if !crate::app::screens::checkout::is_valid_email(&email) {
+                self.set_label_if_changed(
+                    cx,
+                    ids!(product_notify_status),
+                    "Enter a valid email address.",
+                );
+            } else if let Some(product) = self.current_product.as_ref() {
+                let slug = product.slug.clone();
+                self.set_label_if_changed(cx, ids!(product_notify_status), "Submitting request…");
+                if let Some(worker) = self.data.as_ref() {
+                    if let Err(error) = worker.notify_me(slug, email) {
+                        self.set_label_if_changed(cx, ids!(product_notify_status), &error);
+                    }
+                }
+            }
         }
 
         if self

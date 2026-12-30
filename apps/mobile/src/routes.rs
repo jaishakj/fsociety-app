@@ -107,9 +107,12 @@ fn tab_for_route(route: &Route) -> Option<Tab> {
         | Route::TopicDetail(_)
         | Route::Concepts
         | Route::ConceptDetail(_) => Some(Tab::Reality),
-        Route::SignUp | Route::SignIn | Route::Account | Route::AccountSetup | Route::Settings => {
-            Some(Tab::Account)
-        }
+        Route::SignUp
+        | Route::SignIn
+        | Route::Account
+        | Route::AccountSetup
+        | Route::OrderTrack
+        | Route::Settings => Some(Tab::Account),
         Route::Privacy | Route::Terms | Route::NotFound(_) => None,
     }
 }
@@ -126,6 +129,7 @@ pub enum Route {
     SignIn,
     Account,
     AccountSetup,
+    OrderTrack,
     Settings,
     Wishlist,
     Privacy,
@@ -155,6 +159,7 @@ impl Route {
             "/sign-in" => Self::SignIn,
             "/account" => Self::Account,
             "/account/setup" => Self::AccountSetup,
+            "/orders/track" => Self::OrderTrack,
             "/settings" => Self::Settings,
             "/wishlist" => Self::Wishlist,
             "/privacy-policy" => Self::Privacy,
@@ -185,6 +190,7 @@ impl Route {
             Self::SignIn => "/sign-in".into(),
             Self::Account => "/account".into(),
             Self::AccountSetup => "/account/setup".into(),
+            Self::OrderTrack => "/orders/track".into(),
             Self::Settings => "/settings".into(),
             Self::Wishlist => "/wishlist".into(),
             Self::Privacy => "/privacy-policy".into(),
@@ -210,6 +216,7 @@ impl Route {
             Self::SignIn => "Sign in",
             Self::Account => "Account",
             Self::AccountSetup => "Shipping details",
+            Self::OrderTrack => "Track order",
             Self::Settings => "Settings",
             Self::Wishlist => "Wishlist",
             Self::Privacy => "Privacy policy",
@@ -248,6 +255,7 @@ mod tests {
             "/sign-in",
             "/account",
             "/account/setup",
+            "/orders/track",
             "/settings",
             "/wishlist",
             "/privacy-policy",

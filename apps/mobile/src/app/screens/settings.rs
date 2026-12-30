@@ -243,7 +243,7 @@ impl App {
             routes::Route::Terms => (
                 "LEGAL / TERMS OF SERVICE",
                 "Terms of Service",
-                "FSOCIETY Mobile displays live product availability, pricing, and editorial Reality content from the FSOCIETY catalogue API.\n\n1. Catalogue Pricing & Stock\nPrices and stock quantities shown in the app come from the live FSOCIETY backend at the time each product is fetched. Local bag and saved items stored on your device do not reserve stock until an order is completed on the website.\n\n2. Order Placement & Payment\nDirect in-app checkout payment processing is currently disabled while server-side payment verification is completed. Please finish purchases via the FSOCIETY web storefront.\n\n3. Acceptable Use\nAutomated scraping, credential stuffing, or unauthorized API tampering is prohibited.",
+                "FSOCIETY Mobile displays live product availability, pricing, and editorial Reality content from the FSOCIETY catalogue API.\n\n1. Catalogue Pricing & Stock\nPrices and stock quantities shown in the app come from the live FSOCIETY backend at the time each product is fetched. Local bag and saved items stored on your device do not reserve stock until an order is confirmed by the server.\n\n2. Order Placement & Payment\nCash on Delivery (COD) orders can be placed directly inside the app when signed in and your PIN code supports COD. Prepaid checkout (cards/UPI via Razorpay) is completed on the FSOCIETY web storefront. All discounts, shipping fees, COD fees, and final totals are confirmed by the server.\n\n3. Acceptable Use\nAutomated scraping, credential stuffing, or unauthorized API tampering is prohibited.",
             ),
             _ => (
                 "LEGAL / PRIVACY POLICY",

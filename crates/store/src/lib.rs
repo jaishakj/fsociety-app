@@ -270,6 +270,8 @@ pub struct PersistentState {
     pub recently_viewed: Vec<WishlistItem>,
     pub explored_products: Vec<String>,
     pub settings: AppSettings,
+    pub last_order_number: Option<String>,
+    pub last_order_email: Option<String>,
 }
 
 const MAX_RECENT_SEARCHES: usize = 5;

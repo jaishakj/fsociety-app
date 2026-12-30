@@ -284,9 +284,37 @@ pub struct App {
     #[rust]
     account_user: Option<fsociety_api::User>,
     #[rust]
+    saved_profile: Option<fsociety_api::ShippingProfile>,
+    #[rust]
     account_profile_ready: bool,
     #[rust]
     account_mode_signup: bool,
+    #[rust]
+    checkout_prefilled: bool,
+    #[rust]
+    checkout_serviceability: Option<fsociety_api::ServiceabilityResponse>,
+    #[rust]
+    checkout_last_pincode: String,
+    #[rust]
+    checkout_promo: Option<fsociety_api::PromoValidateResponse>,
+    #[rust]
+    checkout_promo_applied_code: Option<String>,
+    #[rust]
+    checkout_submitting: bool,
+    #[rust]
+    checkout_idempotency_key: Option<String>,
+    #[rust]
+    checkout_idempotency_fp: String,
+    #[rust]
+    checkout_idempotency_seq: u64,
+    #[rust]
+    checkout_last_email: Option<String>,
+    #[rust]
+    confirmed_order: Option<fsociety_api::OrderOut>,
+    #[rust]
+    tracked_order: Option<fsociety_api::OrderOut>,
+    #[rust]
+    pdp_last_pincode: String,
     #[rust]
     wordmark_taps: u8,
     #[rust]
@@ -1881,6 +1909,16 @@ impl App {
                         self.ui
                             .label(cx, ids!(product_action_status))
                             .set_text(cx, "");
+                        self.set_label_if_changed(
+                            cx,
+                            ids!(product_delivery_status),
+                            "Enter a 6-digit PIN code to check delivery and COD availability.",
+                        );
+                        self.set_label_if_changed(
+                            cx,
+                            ids!(product_notify_status),
+                            "Get notified when this piece returns.",
+                        );
                     }
                     self.record_recently_viewed(cx, &product);
                     self.current_product = Some(product);
@@ -2103,6 +2141,7 @@ impl App {
                 }
                 data::DataEvent::Profile(Ok(profile)) => {
                     self.account_profile_ready = !profile.address_line_1.trim().is_empty();
+                    self.saved_profile = Some(profile.clone());
                     self.ui
                         .text_input(cx, ids!(account_phone_input))
                         .set_text(cx, &profile.phone_number);
@@ -2135,6 +2174,8 @@ impl App {
                     .set_text(cx, &format!("Address not loaded: {error}")),
                 data::DataEvent::ProfileSaved(Ok(profile)) => {
                     self.account_profile_ready = !profile.address_line_1.trim().is_empty();
+                    self.saved_profile = Some(profile);
+                    self.checkout_prefilled = false;
                     self.ui
                         .label(cx, ids!(account_profile_status))
                         .set_text(cx, "Address saved to your FSOCIETY account.");
@@ -2145,7 +2186,10 @@ impl App {
                     .set_text(cx, &format!("Address could not be saved: {error}")),
                 data::DataEvent::SignedOut(Ok(())) => {
                     self.account_user = None;
+                    self.saved_profile = None;
                     self.account_profile_ready = false;
+                    self.checkout_prefilled = false;
+                    self.tracked_order = None;
                     self.ui
                         .view(cx, ids!(account_auth_panel))
                         .set_visible(cx, true);
@@ -2160,6 +2204,164 @@ impl App {
                     .ui
                     .label(cx, ids!(account_profile_status))
                     .set_text(cx, &format!("Could not sign out: {error}")),
+                data::DataEvent::Serviceability { pincode, result } => match result {
+                    Ok(info) => {
+                        let summary =
+                            crate::app::screens::checkout::format_serviceability_summary(&info);
+                        if pincode == self.checkout_last_pincode {
+                            self.checkout_serviceability = Some(info);
+                            self.set_label_if_changed(
+                                cx,
+                                ids!(checkout_serviceability_status),
+                                &summary,
+                            );
+                            if matches!(&self.route, Some(routes::Route::Payment)) {
+                                self.render_payment(cx);
+                            }
+                        }
+                        if pincode == self.pdp_last_pincode {
+                            self.set_label_if_changed(cx, ids!(product_delivery_status), &summary);
+                        }
+                    }
+                    Err(error) => {
+                        let msg = format!("Could not check PIN {pincode}: {error}");
+                        if pincode == self.checkout_last_pincode {
+                            self.checkout_serviceability = None;
+                            self.set_label_if_changed(
+                                cx,
+                                ids!(checkout_serviceability_status),
+                                &msg,
+                            );
+                            if matches!(&self.route, Some(routes::Route::Payment)) {
+                                self.render_payment(cx);
+                            }
+                        }
+                        if pincode == self.pdp_last_pincode {
+                            self.set_label_if_changed(cx, ids!(product_delivery_status), &msg);
+                        }
+                    }
+                },
+                data::DataEvent::PromoValidated(result) => match result {
+                    Ok(resp) => {
+                        let message = if resp.message.trim().is_empty() {
+                            if resp.valid {
+                                "Promo code applied.".to_owned()
+                            } else {
+                                "Promo code is not valid for this order.".to_owned()
+                            }
+                        } else {
+                            resp.message.clone()
+                        };
+                        if resp.valid {
+                            self.checkout_promo_applied_code = resp.code.clone().or_else(|| {
+                                let raw = self
+                                    .ui
+                                    .text_input(cx, ids!(checkout_promo_input))
+                                    .text()
+                                    .trim()
+                                    .to_owned();
+                                (!raw.is_empty()).then_some(raw)
+                            });
+                            self.checkout_promo = Some(resp);
+                        } else {
+                            self.checkout_promo = None;
+                            self.checkout_promo_applied_code = None;
+                        }
+                        self.set_label_if_changed(cx, ids!(checkout_promo_status), &message);
+                        if matches!(&self.route, Some(routes::Route::Payment)) {
+                            self.render_payment(cx);
+                        }
+                    }
+                    Err(error) => {
+                        self.checkout_promo = None;
+                        self.checkout_promo_applied_code = None;
+                        self.set_label_if_changed(
+                            cx,
+                            ids!(checkout_promo_status),
+                            &format!("Promo check failed: {error}"),
+                        );
+                        if matches!(&self.route, Some(routes::Route::Payment)) {
+                            self.render_payment(cx);
+                        }
+                    }
+                },
+                data::DataEvent::OrderCreated(result) => {
+                    self.checkout_submitting = false;
+                    match result {
+                        Ok(response) => {
+                            let order = response.order;
+                            self.persistent_state.last_order_number =
+                                Some(order.order_number.clone());
+                            if let Some(email) = self.checkout_last_email.take() {
+                                self.persistent_state.last_order_email = Some(email);
+                            } else if let Some(user) = self.account_user.as_ref() {
+                                self.persistent_state.last_order_email = Some(user.email.clone());
+                            }
+                            self.persistent_state.cart.items.clear();
+                            self.last_removed_bag = None;
+                            self.reset_checkout_attempt();
+                            self.confirmed_order = Some(order);
+                            self.persist_state();
+                            self.set_label_if_changed(cx, ids!(checkout_status), "");
+                            self.render_bag(cx);
+                            self.render_payment(cx);
+                        }
+                        Err(error) => {
+                            self.set_label_if_changed(
+                                cx,
+                                ids!(checkout_status),
+                                &format!("Order could not be placed: {error}"),
+                            );
+                            if matches!(&self.route, Some(routes::Route::Payment)) {
+                                self.render_payment(cx);
+                            }
+                        }
+                    }
+                }
+                data::DataEvent::OrderLoaded {
+                    order_number,
+                    result,
+                } => match result {
+                    Ok(order) => {
+                        self.tracked_order = Some(order);
+                        self.set_label_if_changed(cx, ids!(order_track_status), "");
+                        self.render_order_track(cx);
+                    }
+                    Err(error) => {
+                        self.tracked_order = None;
+                        let msg = if error.contains("404") {
+                            format!("Order {order_number} was not found for that email address.")
+                        } else {
+                            format!("Could not load order: {error}")
+                        };
+                        self.set_label_if_changed(cx, ids!(order_track_status), &msg);
+                        self.render_order_track(cx);
+                    }
+                },
+                data::DataEvent::NotifyMeSubmitted { slug, result } => {
+                    let is_current = self
+                        .current_product
+                        .as_ref()
+                        .is_some_and(|p| p.slug == slug);
+                    if is_current {
+                        let msg = match result {
+                            Ok(resp) if !resp.message.trim().is_empty() => resp.message,
+                            Ok(_) => {
+                                "We'll notify you when this piece is back in stock.".to_owned()
+                            }
+                            Err(error) => format!("Could not subscribe: {error}"),
+                        };
+                        self.set_label_if_changed(cx, ids!(product_notify_status), &msg);
+                    }
+                }
+                data::DataEvent::ForgotPasswordSubmitted(result) => {
+                    let msg = match result {
+                        Ok(resp) if !resp.message.trim().is_empty() => resp.message,
+                        _ => "If an account exists for this email, reset instructions have been sent."
+                            .to_owned(),
+                    };
+                    self.set_label_if_changed(cx, ids!(account_auth_status), &msg);
+                }
                 data::DataEvent::WorkerError(error) => match self.route.as_ref() {
                     Some(routes::Route::Home | routes::Route::Shop) => {
                         self.set_label_if_changed(cx, ids!(shop_portal_status), &error);
@@ -2818,6 +3020,10 @@ mod tests {
                 status: "published".into(),
                 category: categories[1].clone(),
                 images: Vec::new(),
+                fabric: None,
+                care: None,
+                length: None,
+                blouse: None,
             },
             fsociety_api::Product {
                 id: "s2".into(),
@@ -2830,6 +3036,10 @@ mod tests {
                 status: "published".into(),
                 category: categories[1].clone(),
                 images: Vec::new(),
+                fabric: None,
+                care: None,
+                length: None,
+                blouse: None,
             },
         ];
         let asc = crate::app::screens::shoes::apply_shoes_filter_and_sort(
@@ -2881,6 +3091,10 @@ mod tests {
                 slug: category_slug.into(),
             },
             images: Vec::new(),
+            fabric: None,
+            care: None,
+            length: None,
+            blouse: None,
         }
     }
 
