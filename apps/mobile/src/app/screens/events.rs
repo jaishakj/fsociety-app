@@ -442,7 +442,7 @@ impl MatchEvent for App {
 
         if self
             .ui
-            .button(cx, ids!(product_back_button))
+            .button(cx, ids!(header_back_button))
             .clicked(actions)
             || self
                 .ui

@@ -150,23 +150,20 @@ impl App {
                 .unwrap_or("A considered piece from the FSOCIETY collection."),
         );
         let show_badges = self.persistent_state.settings.show_stock_badges;
-        let is_product_route = matches!(&self.route, Some(routes::Route::Product(_)));
         let stock_text = match available_stock {
             0 => "Sold out".to_owned(),
             1..=3 if show_badges => format!("Only {available_stock} left"),
             _ if show_badges => format!("In stock · {available_stock} ready"),
             _ => "In stock".to_owned(),
         };
-        let stock_tone =
-            crate::kicks_fx::urgency_tone_for_stock(available_stock, is_footwear, show_badges);
-        let stock_badge = self.ui.widget(cx, ids!(product_stock_badge));
-        crate::kicks_fx::set_urgency_badge(
-            cx,
-            &stock_badge,
-            stock_tone,
-            is_product_route,
-            self.persistent_state.settings.reduced_motion,
-        );
+        let dot_rgb = match available_stock {
+            0 => fsociety_theme::STEEL,
+            1..=3 => fsociety_theme::SIGNAL,
+            _ if is_footwear => fsociety_theme::KICKS_VOLT,
+            _ => fsociety_theme::KICKS_MINT,
+        };
+        let dot = self.ui.widget(cx, ids!(product_stock_dot));
+        crate::transitions::set_scrim_rgba(cx, &dot, dot_rgb, 1.0);
         self.ui
             .label(cx, ids!(product_stock_label))
             .set_text(cx, &stock_text);
@@ -346,19 +343,13 @@ impl App {
             .saturating_add(1)
             .min(image_urls.len().max(1));
         let selected_image = image_urls.get(self.product_image_index).cloned();
-        let gallery_badge = format!(
-            "{current_angle:02} / {:02} · STUDIO",
-            image_urls.len().max(1)
-        );
+        let gallery_badge = format!("{current_angle} / {}", image_urls.len().max(1));
         self.ui
             .label(cx, ids!(product_gallery_badge))
             .set_text(cx, &gallery_badge);
         self.ui.label(cx, ids!(product_image_indicator)).set_text(
             cx,
-            &format!(
-                "IMAGE {current_angle} / {}  ·  SWIPE TO EXPLORE",
-                image_urls.len().max(1)
-            ),
+            &format!("Image {current_angle} / {}", image_urls.len().max(1)),
         );
         let product_stage = self.ui.widget(cx, ids!(product_stage_bg));
         crate::kicks_fx::set_product_stage_state(

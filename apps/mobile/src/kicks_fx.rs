@@ -193,86 +193,61 @@ script_mod! {
         signal_color: vec4(1.0, 0.18, 0.26, 1.0)
         mint_color: vec4(0.17, 0.90, 0.66, 1.0)
         violet_color: vec4(0.55, 0.36, 0.96, 1.0)
-        base_color: vec4(0.055, 0.062, 0.082, 1.0)
+        base_color: vec4(0.106, 0.110, 0.129, 1.0)
 
         pixel: fn() {
             let sdf = Sdf2d.viewport(self.pos * self.rect_size)
             let w = max(self.rect_size.x, 1.0)
             let h = max(self.rect_size.y, 1.0)
-            let r = min(16.0, min(w, h) * 0.12)
-            sdf.box_all(1.0, 1.0, max(w - 2.0, 1.0), max(h - 2.0, 1.0), r, r, r, r)
+            let r = min(12.0, min(w, h) * 0.12)
+            sdf.box_all(0.5, 0.5, max(w - 1.0, 1.0), max(h - 1.0, 1.0), r, r, r, r)
 
             let uv = self.pos
             let t = self.time * self.motion_scale
             let aspect = w / h
             let accent = mix(self.signal_color.xyz, self.volt_color.xyz, self.is_footwear)
-            let secondary = mix(vec3(0.46, 0.12, 0.20), self.violet_color.xyz, self.is_footwear)
 
-            // Studio spotlight tracks touch tilt for 2.5D depth inspection.
-            let light_center = clamp(
-                self.touch_uv + vec2(self.tilt.x * 0.16, -self.tilt.y * 0.16),
-                vec2(0.12, 0.12),
-                vec2(0.88, 0.88)
-            )
-            let spot_d = length((uv - light_center) * vec2(aspect, 1.0))
-            let spot_glow = (1.0 - smoothstep(0.0, 0.82, spot_d)) * 0.22
-            let lower_aura = (1.0 - smoothstep(0.0, 0.80, length(uv - vec2(0.5, 0.92)))) * 0.20
-
+            // Calm flat studio surface; subtle touch glow only during interaction.
             var col = self.base_color.xyz
-                + accent * spot_glow
-                + secondary * lower_aura
+            if self.is_footwear > 0.5 {
+                let spot_d = length((uv - self.touch_uv) * vec2(aspect, 1.0))
+                let spot_glow = (1.0 - smoothstep(0.0, 0.82, spot_d)) * 0.08
+                col = col + accent * spot_glow
+            }
 
-            // Perspective studio grid along lower bezel when inspecting footwear.
-            if self.is_footwear > 0.5 && uv.y > 0.80 {
-                let fy = max((uv.y - 0.78) * 3.8, 0.08)
+            // Perspective studio grid along lower bezel strictly for footwear.
+            if self.is_footwear > 0.5 && uv.y > 0.82 {
+                let fy = max((uv.y - 0.80) * 3.8, 0.08)
                 let gx = (uv.x - 0.5 + self.tilt.x * 0.08) / fy
                 let gz = 1.0 / fy - t * 0.35
                 let grid_x = 1.0 - smoothstep(0.0, 0.045, abs(fract(gx * 2.0) - 0.5))
                 let grid_z = 1.0 - smoothstep(0.0, 0.055, abs(fract(gz * 0.75) - 0.5))
-                let floor_fade = smoothstep(0.80, 0.94, uv.y) * (1.0 - smoothstep(0.96, 1.0, uv.y))
-                let grid_glow = clamp(grid_x + grid_z, 0.0, 1.0) * floor_fade * 0.30
+                let floor_fade = smoothstep(0.82, 0.94, uv.y) * (1.0 - smoothstep(0.96, 1.0, uv.y))
+                let grid_glow = clamp(grid_x + grid_z, 0.0, 1.0) * floor_fade * 0.16
                 col = col + mix(self.volt_color.xyz, self.mint_color.xyz, 0.45) * grid_glow
             }
 
-            // Diagonal shutter sweep when cycling gallery angles.
+            // Subtle shutter sweep on gallery angle change.
             if self.flash > 0.005 {
                 let sweep_pos = (1.0 - self.flash) * 1.6 - 0.3
                 let diag = uv.x * 0.7 + uv.y * 0.3
                 let beam = (1.0 - smoothstep(0.0, 0.16, abs(diag - sweep_pos))) * self.flash
-                col = col + mix(vec3(0.95, 0.98, 1.0), accent, 0.45) * (beam * 0.55)
+                col = col + vec3(0.95, 0.96, 0.98) * (beam * 0.22)
             }
 
-            // Expanding celebration halo when adding the piece to the bag.
+            // Brief confirmation pulse on add-to-bag.
             if self.cop_pulse > 0.005 {
                 let cp = vec2((uv.x - 0.5) * aspect, uv.y - 0.5)
                 let wave_r = (1.0 - self.cop_pulse) * 0.85 + 0.08
                 let ring_d = abs(length(cp) - wave_r)
-                let ring = (1.0 - smoothstep(0.0, 0.055, ring_d)) * self.cop_pulse
-                col = col + accent * (ring * 0.95)
+                let ring = (1.0 - smoothstep(0.0, 0.045, ring_d)) * self.cop_pulse
+                col = col + accent * (ring * 0.45)
             }
 
-            // Segmented SNKRS-style gallery angle progress pills along bottom bezel.
-            if self.angle_count > 1.5 && uv.y > 0.956 && uv.y < 0.986 && uv.x > 0.20 && uv.x < 0.80 {
-                let bar_u = (uv.x - 0.20) / 0.60
-                let seg_pos = bar_u * self.angle_count
-                let seg_idx = floor(seg_pos)
-                let seg_f = fract(seg_pos)
-                let pill_x = smoothstep(0.08, 0.15, seg_f) * (1.0 - smoothstep(0.85, 0.92, seg_f))
-                let pill_y = 1.0 - smoothstep(0.0, 0.011, abs(uv.y - 0.971))
-                let is_curr = 1.0 - min(abs(seg_idx - self.angle_index), 1.0)
-                let pill_col = mix(vec3(0.32, 0.35, 0.42), accent, is_curr)
-                let pill_alpha = pill_x * pill_y * mix(0.45, 0.96, is_curr)
-                col = mix(col, pill_col, pill_alpha)
-            }
-
-            // Subtle Liquid Glass top dome + directional accent rim.
-            let dome = (1.0 - smoothstep(0.0, 0.28, uv.y)) * 0.06
-            col = col + vec3(dome, dome, dome)
-            let rim_mix = clamp(uv.x * 0.6 + uv.y * 0.4, 0.0, 1.0)
-            let rim_col = mix(accent, vec3(0.92, 0.94, 0.98), rim_mix * 0.55)
             let final_col = clamp(col, vec3(0.0, 0.0, 0.0), vec3(1.0, 1.0, 1.0))
-            sdf.fill_keep(vec4(final_col, 0.97))
-            sdf.stroke(vec4(rim_col, 0.34 + self.flash * 0.36 + self.cop_pulse * 0.44), 1.2)
+            sdf.fill_keep(vec4(final_col, 1.0))
+            // Quiet neutral 0.5dp hairline — never a red decorative outline around garments.
+            sdf.stroke(vec4(0.96, 0.96, 0.97, 0.10), 0.5)
             return sdf.result
         }
     }
@@ -282,21 +257,20 @@ script_mod! {
         active: 0.0
         is_footwear: 0.0
         volt_color: vec4(0.72, 1.0, 0.10, 1.0)
-        signal_color: vec4(1.0, 0.18, 0.26, 1.0)
-        idle_color: vec4(0.16, 0.18, 0.22, 1.0)
+        signal_color: vec4(0.93, 0.93, 0.91, 1.0)
+        idle_color: vec4(0.106, 0.110, 0.129, 1.0)
 
         pixel: fn() {
             let sdf = Sdf2d.viewport(self.pos * self.rect_size)
             let w = max(self.rect_size.x, 1.0)
             let h = max(self.rect_size.y, 1.0)
-            let r = min(8.0, min(w, h) * 0.2)
-            sdf.box_all(1.0, 1.0, max(w - 2.0, 1.0), max(h - 2.0, 1.0), r, r, r, r)
+            let r = min(8.0, min(w, h) * 0.16)
+            sdf.box_all(0.75, 0.75, max(w - 1.5, 1.0), max(h - 1.5, 1.0), r, r, r, r)
             let accent = mix(self.signal_color.xyz, self.volt_color.xyz, self.is_footwear)
-            let fill_col = mix(self.idle_color.xyz, accent * 0.24, self.active)
-            let stroke_col = mix(vec3(0.28, 0.30, 0.36), accent, self.active)
-            let stroke_a = mix(0.45, 0.98, self.active)
-            let stroke_w = mix(0.9, 2.0, self.active)
-            sdf.fill_keep(vec4(fill_col, 0.95))
+            let stroke_col = mix(vec3(0.96, 0.96, 0.97), accent, self.active)
+            let stroke_a = mix(0.12, 0.92, self.active)
+            let stroke_w = mix(0.5, 1.5, self.active)
+            sdf.fill_keep(vec4(self.idle_color.xyz, 1.0))
             sdf.stroke(vec4(stroke_col, stroke_a), stroke_w)
             return sdf.result
         }
@@ -337,8 +311,8 @@ script_mod! {
             let p = vec2((uv.x - 0.5) * aspect, uv.y - 0.5)
 
             let spot_d = length((uv - self.touch_uv) * vec2(aspect, 1.0))
-            let spot_glow = (1.0 - smoothstep(0.0, 0.85, spot_d)) * (0.24 + self.pulse * 0.16)
-            let bot_aura = (1.0 - smoothstep(0.0, 0.82, length(uv - vec2(0.18, 0.90)))) * 0.20
+            let spot_glow = (1.0 - smoothstep(0.0, 0.85, spot_d)) * (0.10 + self.pulse * 0.10)
+            let bot_aura = (1.0 - smoothstep(0.0, 0.82, length(uv - vec2(0.18, 0.90)))) * 0.08
 
             var col = self.base_color.xyz
                 + self.accent_color.xyz * spot_glow
@@ -349,13 +323,13 @@ script_mod! {
             let ribbon1 = 1.0 - smoothstep(0.012, 0.095, abs(p.y - wave1))
             let wave2 = cos(p.x * 1.8 - t * 0.85) * 0.15 + (p.x * 0.12) - 0.04
             let ribbon2 = 1.0 - smoothstep(0.012, 0.105, abs(p.y - wave2))
-            col = col + self.accent_color.xyz * (ribbon1 * (0.18 + self.pulse * 0.28))
-            col = col + self.secondary_color.xyz * (ribbon2 * (0.14 + self.pulse * 0.18))
+            col = col + self.accent_color.xyz * (ribbon1 * (0.08 + self.pulse * 0.18))
+            col = col + self.secondary_color.xyz * (ribbon2 * (0.06 + self.pulse * 0.12))
 
             // Grounded studio stage ring near the lower deck.
             let ring_d = length((uv - vec2(0.5, 0.88)) / vec2(0.32, 0.056))
             let ring_a = smoothstep(1.12, 0.92, ring_d) * smoothstep(0.68, 0.88, ring_d)
-            col = col + self.accent_color.xyz * (ring_a * (0.22 + self.pulse * 0.42))
+            col = col + self.accent_color.xyz * (ring_a * (0.12 + self.pulse * 0.28))
 
             // Expanding boop / tap shockwave ring.
             if self.pulse > 0.005 {
@@ -363,16 +337,12 @@ script_mod! {
                 let wave_r = (1.0 - self.pulse) * 0.82 + 0.06
                 let shock_d = abs(length(cp) - wave_r)
                 let shock = (1.0 - smoothstep(0.0, 0.06, shock_d)) * self.pulse
-                col = col + mix(self.accent_color.xyz, self.secondary_color.xyz, 0.35) * (shock * 0.88)
+                col = col + mix(self.accent_color.xyz, self.secondary_color.xyz, 0.35) * (shock * 0.55)
             }
 
-            let dome = (1.0 - smoothstep(0.0, 0.34, uv.y)) * 0.065
-            col = col + vec3(dome, dome, dome)
-            let rim_mix = clamp(uv.x * 0.6 + uv.y * 0.4, 0.0, 1.0)
-            let rim_col = mix(self.accent_color.xyz, vec3(0.94, 0.95, 0.98), rim_mix * 0.62)
             let final_col = clamp(col, vec3(0.0, 0.0, 0.0), vec3(1.0, 1.0, 1.0))
-            sdf.fill_keep(vec4(final_col, 0.97))
-            sdf.stroke(vec4(rim_col, 0.32 + self.pulse * 0.42), 1.15)
+            sdf.fill_keep(vec4(final_col, 0.98))
+            sdf.stroke(vec4(0.96, 0.96, 0.97, 0.09 + self.pulse * 0.14), 0.5)
             return sdf.result
         }
     }
@@ -477,9 +447,7 @@ script_mod! {
             let final_col = clamp(col, vec3(0.0, 0.0, 0.0), vec3(1.0, 1.0, 1.0))
 
             sdf.fill_keep(vec4(final_col, mix(0.92, 0.72, is_dead)))
-            let stroke_a = mix(0.28, 0.76 + pulse * 0.18, clamp(is_hot + is_volt * 0.55, 0.0, 1.0))
-                * (1.0 - is_dead * 0.5)
-            sdf.stroke(vec4(dot_col, stroke_a), 0.9)
+            sdf.stroke(vec4(0.96, 0.96, 0.97, 0.12), 0.5)
             return sdf.result
         }
     }

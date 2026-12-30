@@ -597,8 +597,6 @@ impl App {
             Some(routes::Route::Product(_)) => {
                 let stage = self.ui.widget(cx, ids!(product_stage_bg));
                 crate::kicks_fx::resume_product_stage_if_active(cx, &stage);
-                let badge = self.ui.widget(cx, ids!(product_stock_badge));
-                crate::kicks_fx::resume_urgency_badge_if_active(cx, &badge);
             }
             _ => {}
         }
@@ -906,7 +904,8 @@ impl App {
     pub(in crate::app) fn apply_buy_bar_visual(&self, cx: &mut Cx, progress: f32) {
         let clamped = progress.clamp(0.0, 1.0);
         if let Some(dl) = self.view_draw_list_id(cx, ids!(product_sticky_buy_bar)) {
-            let ty = 72.0 * (1.0 - clamped);
+            // Keep translate strictly <= 16dp so the buy bar never collides with the dock below.
+            let ty = 16.0 * (1.0 - clamped);
             let mat = crate::transitions::translate_matrix(0.0, ty);
             crate::dock::set_draw_list_transform(cx, dl, &mat);
         }

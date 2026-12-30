@@ -17,7 +17,7 @@ script_mod! {
     let theme_signal = #(ScriptValue::from_color(fsociety_theme::SIGNAL.to_rgba_u32()))
     let theme_signal_price = #(ScriptValue::from_color(fsociety_theme::SIGNAL_PRICE.to_rgba_u32()))
     let theme_signal_dim = #(ScriptValue::from_color(fsociety_theme::SIGNAL_DIM.with_alpha(0xe8)))
-    let theme_image_surface = #(ScriptValue::from_color(fsociety_theme::IMAGE_SURFACE.to_rgba_u32()))
+    let theme_panel_subtle = #(ScriptValue::from_color(fsociety_theme::PANEL_SUBTLE.to_rgba_u32()))
     let theme_glass_border_soft = #(ScriptValue::from_color(fsociety_theme::GLASS_EDGE_LIGHT.with_alpha(0x14)))
     let theme_glass_border_hover = #(ScriptValue::from_color(fsociety_theme::GLASS_EDGE_LIGHT.with_alpha(0x40)))
     let theme_glass_button = #(ScriptValue::from_color(fsociety_theme::PANEL_RAISED.with_alpha(0xd8)))
@@ -61,7 +61,7 @@ script_mod! {
                         border_color: theme_glass_border_soft
                         border_color_hover: theme_glass_border_hover
                         border_size: 0.5
-                        border_radius: 24.0
+                        border_radius: 10.0
                     }
                     draw_text +: {
                         color: theme_paper
@@ -107,7 +107,7 @@ script_mod! {
             color: theme_panel
             border_color: theme_glass_border_soft
             border_size: 0.5
-            border_radius: 16.0
+            border_radius: 12.0
         }
     }
 
@@ -142,15 +142,15 @@ script_mod! {
                         spacing: 6
                         RoundedView{
                             width: Fill
-                            height: 224
+                            height: 236
                             show_bg: true
                             align: Align{x: 0.5 y: 0.5}
-                            draw_bg.color: theme_image_surface
-                            draw_bg.border_radius: 12.0
+                            draw_bg.color: theme_panel_subtle
+                            draw_bg.border_radius: 8.0
                             portal_left_image := Image{
                                 width: Fill
                                 height: Fill
-                                fit: ImageFit.Smallest
+                                fit: ImageFit.CropToFill
                                 downscale_to_drawn_size: true
                             }
                         }
@@ -158,27 +158,27 @@ script_mod! {
                             width: Fill
                             height: Fill
                             flow: Down
-                            spacing: 4
+                            spacing: 2
                             padding: Inset{left: 10 right: 10 top: 2 bottom: 8}
                             portal_left_name := Label{
                                 width: Fill
-                                height: 38
+                                height: 34
                                 draw_text +: {
                                     color: theme_paper
-                                    text_style: theme.font_bold{font_size: 14.0}
+                                    text_style: theme.font_bold{font_size: 13.0}
                                 }
                             }
                             portal_left_price := Label{
                                 width: Fill
-                                height: 20
+                                height: 18
                                 draw_text +: {
-                                    color: theme_signal_price
-                                    text_style: theme.font_code{font_size: 14.0}
+                                    color: theme_paper
+                                    text_style: theme.font_code{font_size: 13.0}
                                 }
                             }
                             portal_left_meta := Label{
                                 width: Fill
-                                height: 16
+                                height: 14
                                 draw_text +: {
                                     color: theme_steel
                                     text_style: theme.font_code{font_size: 11.0}
@@ -199,7 +199,7 @@ script_mod! {
                             border_color_hover: theme_transparent
                             border_color_down: theme_transparent
                             border_size: 0.0
-                            border_radius: 16.0
+                            border_radius: 12.0
                         }
                     }
                     View{
@@ -264,15 +264,15 @@ script_mod! {
                         spacing: 6
                         RoundedView{
                             width: Fill
-                            height: 224
+                            height: 236
                             show_bg: true
                             align: Align{x: 0.5 y: 0.5}
-                            draw_bg.color: theme_image_surface
-                            draw_bg.border_radius: 12.0
+                            draw_bg.color: theme_panel_subtle
+                            draw_bg.border_radius: 8.0
                             portal_right_image := Image{
                                 width: Fill
                                 height: Fill
-                                fit: ImageFit.Smallest
+                                fit: ImageFit.CropToFill
                                 downscale_to_drawn_size: true
                             }
                         }
@@ -280,27 +280,27 @@ script_mod! {
                             width: Fill
                             height: Fill
                             flow: Down
-                            spacing: 4
+                            spacing: 2
                             padding: Inset{left: 10 right: 10 top: 2 bottom: 8}
                             portal_right_name := Label{
                                 width: Fill
-                                height: 38
+                                height: 34
                                 draw_text +: {
                                     color: theme_paper
-                                    text_style: theme.font_bold{font_size: 14.0}
+                                    text_style: theme.font_bold{font_size: 13.0}
                                 }
                             }
                             portal_right_price := Label{
                                 width: Fill
-                                height: 20
+                                height: 18
                                 draw_text +: {
-                                    color: theme_signal_price
-                                    text_style: theme.font_code{font_size: 14.0}
+                                    color: theme_paper
+                                    text_style: theme.font_code{font_size: 13.0}
                                 }
                             }
                             portal_right_meta := Label{
                                 width: Fill
-                                height: 16
+                                height: 14
                                 draw_text +: {
                                     color: theme_steel
                                     text_style: theme.font_code{font_size: 11.0}
@@ -321,7 +321,7 @@ script_mod! {
                             border_color_hover: theme_transparent
                             border_color_down: theme_transparent
                             border_size: 0.0
-                            border_radius: 16.0
+                            border_radius: 12.0
                         }
                     }
                     View{

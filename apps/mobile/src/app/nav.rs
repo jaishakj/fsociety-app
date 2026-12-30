@@ -244,6 +244,32 @@ impl App {
                 "Discover the FSOCIETY collection.",
             ),
         };
+        let is_pushed = crate::transitions::is_pushed_route(&route);
+        self.ui
+            .view(cx, ids!(header_brand_group))
+            .set_visible(cx, !is_pushed);
+        self.ui
+            .widget(cx, ids!(header_back_button))
+            .set_visible(cx, is_pushed);
+        self.ui
+            .widget(cx, ids!(header_title))
+            .set_visible(cx, is_pushed);
+        if is_pushed {
+            let short_title = match &route {
+                routes::Route::Product(_) => "Product",
+                routes::Route::Checkout => "Bag",
+                routes::Route::Wishlist => "Saved",
+                routes::Route::Payment => "Payment",
+                routes::Route::Settings => "Settings",
+                routes::Route::Privacy => "Privacy",
+                routes::Route::Terms => "Terms",
+                routes::Route::Concepts => "Concepts",
+                routes::Route::TopicDetail(_) => "Topic",
+                routes::Route::ConceptDetail(_) => "Concept",
+                _ => route.title(),
+            };
+            self.set_label_if_changed(cx, ids!(header_title), short_title);
+        }
         self.set_label_if_changed(cx, ids!(page_title), eyebrow);
         self.set_label_if_changed(cx, ids!(hero_title), title);
         self.hero_title_target = title.to_owned();
@@ -295,14 +321,6 @@ impl App {
             self.deactivate_card_badges(cx, super::screens::catalogue::home_dress_card_paths());
         }
         if !matches!(&route, routes::Route::Product(_)) {
-            let stock_badge = self.ui.widget(cx, ids!(product_stock_badge));
-            crate::kicks_fx::set_urgency_badge(
-                cx,
-                &stock_badge,
-                0.0,
-                false,
-                self.persistent_state.settings.reduced_motion,
-            );
             self.deactivate_card_badges(
                 cx,
                 super::screens::catalogue::related_product_card_paths(),
@@ -340,18 +358,16 @@ impl App {
             self.ui
                 .view(cx, ids!(product_sticky_buy_bar))
                 .set_visible(cx, true);
+            self.apply_buy_bar_visual(cx, 1.0);
             if self.motion.retarget(super::MOTION_BUY_BAR_PROGRESS, 1.0) {
                 self.request_motion_frame(cx);
-            } else {
-                self.apply_buy_bar_visual(cx, 1.0);
             }
-        } else if self.motion.retarget(super::MOTION_BUY_BAR_PROGRESS, 0.0) {
-            self.request_motion_frame(cx);
         } else {
-            self.apply_buy_bar_visual(cx, 0.0);
             self.ui
                 .view(cx, ids!(product_sticky_buy_bar))
                 .set_visible(cx, false);
+            self.motion.set_immediate(super::MOTION_BUY_BAR_PROGRESS, 0.0);
+            self.apply_buy_bar_visual(cx, 0.0);
         }
         self.ui
             .view(cx, ids!(payment_screen))
