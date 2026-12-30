@@ -17,16 +17,15 @@ pub(crate) const AUTO_OPAQUE_MIN_FRAMES: usize = 60;
 
 // Bitmask slots for every animation loop so settled screens can prove 0 active loops.
 pub(crate) const LOOP_APP_MOTION: u32 = 1 << 0;
-pub(crate) const LOOP_HERO_MASCOT: u32 = 1 << 1;
-pub(crate) const LOOP_REALITY_MASCOT: u32 = 1 << 2;
-pub(crate) const LOOP_KICKS_3D: u32 = 1 << 3;
-pub(crate) const LOOP_KICKS_STAGE: u32 = 1 << 4;
-pub(crate) const LOOP_PRODUCT_STAGE: u32 = 1 << 5;
-pub(crate) const LOOP_EDITORIAL_STAGE: u32 = 1 << 6;
-pub(crate) const LOOP_VAULT_PROGRESS: u32 = 1 << 7;
-pub(crate) const LOOP_URGENCY_BADGE: u32 = 1 << 8;
-pub(crate) const LOOP_FIREFLIES: u32 = 1 << 9;
-pub(crate) const LOOP_SKELETON: u32 = 1 << 10;
+pub(crate) const LOOP_HERO_MASCOT: u32 = 1 << 1; // shared by Hope & Reality 2D LiveMascot
+pub(crate) const LOOP_KICKS_3D: u32 = 1 << 2;
+pub(crate) const LOOP_KICKS_STAGE: u32 = 1 << 3;
+pub(crate) const LOOP_PRODUCT_STAGE: u32 = 1 << 4;
+pub(crate) const LOOP_EDITORIAL_STAGE: u32 = 1 << 5;
+pub(crate) const LOOP_VAULT_PROGRESS: u32 = 1 << 6;
+pub(crate) const LOOP_URGENCY_BADGE: u32 = 1 << 7;
+pub(crate) const LOOP_FIREFLIES: u32 = 1 << 8;
+pub(crate) const LOOP_SKELETON: u32 = 1 << 9;
 
 const FRAME_WINDOW: usize = 120;
 

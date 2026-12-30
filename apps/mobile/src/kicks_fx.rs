@@ -1552,8 +1552,7 @@ impl Widget for UrgencyBadgeWidget {
                     return;
                 }
                 crate::perf::set_loop_active(crate::perf::LOOP_URGENCY_BADGE, true);
-                let quantized =
-                    crate::perf::shared_ambient_time(next.time, AMBIENT_MIN_FRAME_SECS);
+                let quantized = crate::perf::shared_ambient_time(next.time, AMBIENT_MIN_FRAME_SECS);
                 if (self.draw_bg.time - quantized).abs() >= AMBIENT_MIN_FRAME_SECS as f32 * 0.5 {
                     self.draw_bg.time = quantized;
                     self.sync_uniforms();

@@ -544,11 +544,7 @@ impl App {
             eprintln!("[PERF] watchdog expired: reality_concepts");
         }
         if expired.product && self.current_product.is_none() {
-            self.set_label_if_changed(
-                cx,
-                ids!(product_name_label),
-                "Product timed out",
-            );
+            self.set_label_if_changed(cx, ids!(product_name_label), "Product timed out");
             self.set_label_if_changed(
                 cx,
                 ids!(product_action_status),

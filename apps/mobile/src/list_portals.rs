@@ -2533,10 +2533,11 @@ pub(crate) fn resume_reality_animations(cx: &mut Cx, widget: &WidgetRef) {
         if !p.route_active {
             return;
         }
-        let header = p
-            .view
-            .portal_list(cx, ids!(reality_topics_portal))
-            .item(cx, 0, id!(RealityTopicsHeader));
+        let header = p.view.portal_list(cx, ids!(reality_topics_portal)).item(
+            cx,
+            0,
+            id!(RealityTopicsHeader),
+        );
         let mascot = header.widget(cx, ids!(reality_mascot_image));
         crate::mascot::resume_if_active(cx, &mascot);
         let stage = header.widget(cx, ids!(reality_editorial_stage));
