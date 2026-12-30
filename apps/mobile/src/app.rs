@@ -132,6 +132,10 @@ pub struct App {
     #[rust]
     persistent_state_path: Option<PathBuf>,
     #[rust]
+    crash_log_path: Option<PathBuf>,
+    #[rust]
+    low_memory_mode: bool,
+    #[rust]
     next_frame: NextFrame,
     #[rust]
     motion: fsociety_fx::MotionScheduler,
@@ -489,6 +493,9 @@ impl App {
         let Some(bytes) = bytes else {
             return;
         };
+        if bytes.is_empty() {
+            return;
+        }
         let image_widget = self.ui.image(cx, ids!(product_flight_image));
         let _ = image_widget.load_image_from_data(cx, &bytes);
         self.ensure_motion_values();
@@ -513,19 +520,25 @@ impl App {
     }
 
     pub(in crate::app) fn sync_glass_surface_mode(&self, cx: &mut Cx) {
-        let opaque = self.persistent_state.settings.reduced_motion;
-        for id in [
-            ids!(floating_header_bar),
-            ids!(search_input_bar),
-            ids!(search_recent_bar),
-            ids!(search_trending_bar),
-            ids!(product_sticky_buy_glass),
-            ids!(dock_glass_shell),
-            ids!(search_glass_shell),
-            ids!(sheet_glass_shell),
+        let opaque = self.persistent_state.settings.reduced_motion || self.low_memory_mode;
+        for (id, default_scale) in [
+            (ids!(floating_header_bar), 0.35),
+            (ids!(search_input_bar), 0.35),
+            (ids!(search_recent_bar), 0.35),
+            (ids!(search_trending_bar), 0.35),
+            (ids!(product_sticky_buy_glass), 0.35),
+            (ids!(dock_glass_shell), 0.25),
+            (ids!(search_glass_shell), 1.0),
+            (ids!(sheet_glass_shell), 0.55),
         ] {
             let widget = self.ui.widget(cx, id);
             crate::glass::set_glass_opaque_surface(cx, &widget, opaque);
+            let scale = if self.low_memory_mode {
+                0.0
+            } else {
+                default_scale
+            };
+            crate::glass::set_glass_refraction_scale(cx, &widget, scale);
         }
     }
 
@@ -904,7 +917,7 @@ impl App {
                 } else if let Some(target) = this.press_target.as_ref() {
                     this.apply_press_scale(cx, target, scale_down);
                 }
-                if scale_down > 1.0 {
+                if scale_down > 1.0 && !this.low_memory_mode {
                     let shell = this.ui.widget(cx, ids!(search_glass_shell));
                     crate::glass::set_glass_refraction_scale(cx, &shell, 1.25);
                 }
@@ -993,8 +1006,10 @@ impl App {
                 } else if let Some(target) = this.press_target.take() {
                     this.apply_press_scale(cx, &target, 1.0);
                 }
-                let shell = this.ui.widget(cx, ids!(search_glass_shell));
-                crate::glass::set_glass_refraction_scale(cx, &shell, 1.0);
+                if !this.low_memory_mode {
+                    let shell = this.ui.widget(cx, ids!(search_glass_shell));
+                    crate::glass::set_glass_refraction_scale(cx, &shell, 1.0);
+                }
             }
         };
 
@@ -1128,8 +1143,10 @@ impl App {
                 } else if let Some(target) = this.press_target.take() {
                     this.apply_press_scale(cx, &target, 1.0);
                 }
-                let shell = this.ui.widget(cx, ids!(search_glass_shell));
-                crate::glass::set_glass_refraction_scale(cx, &shell, 1.0);
+                if !this.low_memory_mode {
+                    let shell = this.ui.widget(cx, ids!(search_glass_shell));
+                    crate::glass::set_glass_refraction_scale(cx, &shell, 1.0);
+                }
             }
         };
 
@@ -1282,11 +1299,12 @@ impl App {
             .and_then(|loader| loader.cached_bytes(url))
         {
             self.image_targets.remove(image_id);
-            if self
-                .ui
-                .image(cx, image_id)
-                .load_image_from_data_async(cx, Path::new(url), bytes)
-                .is_ok()
+            if !bytes.is_empty()
+                && self
+                    .ui
+                    .image(cx, image_id)
+                    .load_image_from_data_async(cx, Path::new(url), bytes)
+                    .is_ok()
             {
                 self.loaded_image_urls
                     .insert(image_id.to_vec(), url.to_owned());
@@ -1322,7 +1340,7 @@ impl App {
                 .filter_map(|(image_id, url)| (url == &result.url).then_some(image_id.clone()))
                 .collect();
             match result.bytes {
-                Ok(bytes) => {
+                Ok(bytes) if !bytes.is_empty() => {
                     for image_id in targets {
                         if self
                             .ui
@@ -1354,6 +1372,11 @@ impl App {
                             self.ui.widget(cx, ids!(shoes_grid_portal_view)).redraw(cx);
                         }
                         _ => {}
+                    }
+                }
+                Ok(_) => {
+                    for image_id in targets {
+                        self.image_targets.remove(&image_id);
                     }
                 }
                 Err(_) => {
@@ -2272,6 +2295,18 @@ impl AppMain for App {
     }
 }
 
+pub(in crate::app) fn restorable_route(path: &str) -> Option<routes::Route> {
+    let route = routes::Route::parse(path);
+    match route {
+        routes::Route::Payment
+        | routes::Route::NotFound(_)
+        | routes::Route::SignIn
+        | routes::Route::SignUp
+        | routes::Route::AccountSetup => None,
+        other => Some(other),
+    }
+}
+
 fn decrypt_hero_text(target: &str, progress: f32, frame: u32) -> String {
     const GLYPHS: &[u8] = b"FSOCIETY0123456789";
     let characters: Vec<char> = target.chars().collect();
@@ -2825,5 +2860,122 @@ mod tests {
         );
         assert_eq!(loaded.len(), 40);
         assert_eq!(loaded.last().unwrap().slug, "concept-slug-39");
+    }
+
+    #[test]
+    fn catalogue_handles_500_items_with_zero_stock_and_no_duplicates() {
+        let mut loaded = Vec::new();
+        for page in 0..10 {
+            let start = page * 50;
+            let batch: Vec<_> = (start..start + 55)
+                .filter(|&idx| idx < 500)
+                .map(|idx| {
+                    make_test_product(
+                        idx,
+                        "dress",
+                        "Dress",
+                        "999.00",
+                        if idx % 7 == 0 { 0 } else { 3 },
+                    )
+                })
+                .collect();
+            let _ = crate::app::screens::catalogue::append_unique_products(
+                &mut loaded,
+                None,
+                batch,
+                false,
+            );
+        }
+        assert_eq!(loaded.len(), 500);
+        assert!(loaded.iter().any(|p| p.stock == 0));
+    }
+
+    #[test]
+    fn bag_with_50_items_and_huge_prices_never_panics() {
+        let mut items = Vec::new();
+        for idx in 0..50 {
+            items.push(fsociety_store::CartItem {
+                id: format!("p-{idx}:M"),
+                product_id: format!("p-{idx}"),
+                slug: Some(format!("slug-{idx}")),
+                name: format!("Kāiyō Piece №{idx}"),
+                price: "199.99".into(),
+                currency: "INR".into(),
+                image: None,
+                quantity: 1,
+                category_slug: "dress".into(),
+                category_name: "Dress".into(),
+                size: Some(fsociety_store::ProductSize::M),
+            });
+        }
+        assert_eq!(format_bag_subtotal(&items), "INR 9999.50");
+
+        let huge_item = fsociety_store::CartItem {
+            id: "huge:M".into(),
+            product_id: "huge".into(),
+            slug: None,
+            name: "Overflow Test".into(),
+            price: "9999999999999999999999999.99".into(),
+            currency: "INR".into(),
+            image: None,
+            quantity: 99,
+            category_slug: "dress".into(),
+            category_name: "Dress".into(),
+            size: None,
+        };
+        assert_eq!(
+            super::formatting::bag_line_total_text(&huge_item),
+            "INR —"
+        );
+        assert_eq!(format_bag_subtotal(&[huge_item]), "INR —");
+
+        let bad_price = fsociety_store::CartItem {
+            id: "bad:M".into(),
+            product_id: "bad".into(),
+            slug: None,
+            name: "Malformed Price".into(),
+            price: "not-a-price".into(),
+            currency: "INR".into(),
+            image: None,
+            quantity: 1,
+            category_slug: "dress".into(),
+            category_name: "Dress".into(),
+            size: None,
+        };
+        assert_eq!(
+            super::formatting::bag_line_total_text(&bad_price),
+            "INR —"
+        );
+        assert_eq!(format_bag_subtotal(&[bad_price]), "INR —");
+    }
+
+    #[test]
+    fn unicode_names_and_restorable_routes_never_panic() {
+        let card = super::formatting::format_product_card(
+            "Kāiyō Silk ✨ 東京",
+            "INR",
+            "1299.00",
+            "Dresses",
+            Some("  Hand-dyed soirée edition  "),
+        );
+        assert!(card.contains("Kāiyō Silk ✨ 東京"));
+        let mid = decrypt_hero_text("KĀIYŌ ✨ 東京", 0.5, 3);
+        assert!(!mid.is_empty());
+        let parsed = routes::Route::parse("/product/kāiyō-silk-東京");
+        assert!(matches!(parsed, routes::Route::Product(_)));
+
+        assert_eq!(
+            super::restorable_route("/wishlist"),
+            Some(routes::Route::Wishlist)
+        );
+        assert_eq!(
+            super::restorable_route("/checkout"),
+            Some(routes::Route::Checkout)
+        );
+        assert_eq!(super::restorable_route("/payment"), None);
+        assert_eq!(super::restorable_route("/sign-in"), None);
+        assert_eq!(super::restorable_route("/sign-up"), None);
+        assert_eq!(super::restorable_route("/account/setup"), None);
+        assert_eq!(super::restorable_route("/nonexistent-path"), None);
     }
 }

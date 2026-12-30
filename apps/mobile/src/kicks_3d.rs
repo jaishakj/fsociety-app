@@ -388,8 +388,35 @@ fn load_kaiyo_glb_assets() -> Result<LoadedAnimeGlb, String> {
     })
 }
 
+const MASCOT_FBO_MAX_DIM: f64 = 384.0;
+const MASCOT_FBO_MIN_DIM: f64 = 64.0;
+
+pub(crate) fn clamp_mascot_fbo_size(rect_size: DVec2) -> DVec2 {
+    let w = if rect_size.x.is_finite() {
+        rect_size.x.max(MASCOT_FBO_MIN_DIM)
+    } else {
+        MASCOT_FBO_MIN_DIM
+    };
+    let h = if rect_size.y.is_finite() {
+        rect_size.y.max(MASCOT_FBO_MIN_DIM)
+    } else {
+        MASCOT_FBO_MIN_DIM
+    };
+    let max_side = w.max(h);
+    let scale = if max_side > MASCOT_FBO_MAX_DIM {
+        MASCOT_FBO_MAX_DIM / max_side
+    } else {
+        1.0
+    };
+    dvec2(
+        (w * scale).clamp(MASCOT_FBO_MIN_DIM, MASCOT_FBO_MAX_DIM),
+        (h * scale).clamp(MASCOT_FBO_MIN_DIM, MASCOT_FBO_MAX_DIM),
+    )
+}
+
 fn build_podium_disc(segments: usize, radius: f32, height: f32) -> (Vec<u32>, Vec<f32>) {
     let segs = segments.max(12);
+    let safe_radius = radius.max(0.01);
     let mut vertices = Vec::with_capacity((segs * 2 + 2) * PBR_FLOATS_PER_VERTEX);
     let mut indices = Vec::with_capacity(segs * 12);
 
@@ -408,10 +435,10 @@ fn build_podium_disc(segments: usize, radius: f32, height: f32) -> (Vec<u32>, Ve
 
     for i in 0..segs {
         let a = (i as f32 / segs as f32) * TAU;
-        let x = radius * a.cos();
-        let z = radius * a.sin();
+        let x = safe_radius * a.cos();
+        let z = safe_radius * a.sin();
         push_vert([x, 0.0, z], [0.0, 1.0, 0.0]);
-        push_vert([x, -height, z], [x / radius, -0.25, z / radius]);
+        push_vert([x, -height, z], [x / safe_radius, -0.25, z / safe_radius]);
     }
 
     for i in 0..segs {
@@ -456,7 +483,8 @@ struct RenderRig {
 }
 
 impl RenderRig {
-    fn new(cx: &mut Cx) -> Self {
+    fn new(cx: &mut Cx) -> Result<Self, String> {
+        let glb = load_kaiyo_glb_assets()?;
         let pass = DrawPass::new_with_name(cx, "kicks_3d_mascot");
         let color_texture = Texture::new_with_format(
             cx,
@@ -480,7 +508,6 @@ impl RenderRig {
         pass.set_depth_texture(cx, &depth_texture, DrawPassClearDepth::ClearWith(1.0));
         pass.set_keep_camera_matrix(cx, true);
 
-        let glb = load_kaiyo_glb_assets().expect("embedded kaiyo_mascot.glb must be valid glTF");
         let mascot_texture = decode_texture_or_fallback(cx, &glb.image_bytes);
         let mascot_geom = Geometry::new(cx);
         mascot_geom.update(cx, glb.indices, glb.vertices);
@@ -489,7 +516,7 @@ impl RenderRig {
         let podium_geom = Geometry::new(cx);
         podium_geom.update(cx, podium_idx, podium_verts);
 
-        Self {
+        Ok(Self {
             pass,
             draw_list: DrawList::new(cx),
             color_texture,
@@ -497,7 +524,7 @@ impl RenderRig {
             mascot_geom,
             podium_geom,
             mascot_texture,
-        }
+        })
     }
 }
 
@@ -520,6 +547,12 @@ pub struct KicksMascot3dWidget {
 
     #[rust]
     gpu: Option<RenderRig>,
+    #[rust]
+    gpu_failed: bool,
+    #[rust(true)]
+    gpu_dirty: bool,
+    #[rust]
+    last_fbo_size: DVec2,
     #[rust]
     area: Area,
     #[rust]
@@ -580,6 +613,7 @@ impl KicksMascot3dWidget {
         self.active = active;
         if active && !reduced_motion {
             self.last_time = None;
+            self.gpu_dirty = true;
             self.next_frame = cx.new_next_frame();
             self.area.redraw(cx);
         } else {
@@ -588,6 +622,7 @@ impl KicksMascot3dWidget {
             self.last_time = None;
             self.next_frame = NextFrame::default();
             if active && motion_changed {
+                self.gpu_dirty = true;
                 self.area.redraw(cx);
             }
         }
@@ -614,13 +649,23 @@ impl KicksMascot3dWidget {
         if self.active && self.next_frame.0 == 0 {
             self.next_frame = cx.new_next_frame();
         }
+        self.gpu_dirty = true;
         self.area.redraw(cx);
         (self.boop_count, dizzy)
     }
 
     fn ensure_gpu_resources(&mut self, cx: &mut Cx) {
-        if self.gpu.is_none() {
-            self.gpu = Some(RenderRig::new(cx));
+        if self.gpu.is_none() && !self.gpu_failed {
+            match RenderRig::new(cx) {
+                Ok(rig) => {
+                    self.gpu = Some(rig);
+                    self.gpu_dirty = true;
+                }
+                Err(error) => {
+                    eprintln!("KicksMascot3d disabled safely: {error}");
+                    self.gpu_failed = true;
+                }
+            }
         }
     }
 
@@ -688,6 +733,7 @@ impl KicksMascot3dWidget {
         let inst_vel = (yaw_delta * 60.0).clamp(-14.0, 14.0);
         self.orbit_vel = self.orbit_vel * 0.55 + inst_vel * 0.45;
         self.last_orbit_input_at = now;
+        self.gpu_dirty = true;
         self.area.redraw(cx);
     }
 
@@ -788,6 +834,7 @@ impl Widget for KicksMascot3dWidget {
                     return;
                 }
                 self.step_motion(now);
+                self.gpu_dirty = true;
                 self.area.redraw(cx);
                 self.next_frame = cx.new_next_frame();
             } else {
@@ -846,6 +893,8 @@ impl Widget for KicksMascot3dWidget {
 
         let Self {
             gpu,
+            gpu_dirty,
+            last_fbo_size,
             draw_mesh,
             blit,
             accent,
@@ -856,46 +905,53 @@ impl Widget for KicksMascot3dWidget {
         } = self;
 
         if let Some(gpu) = gpu.as_mut() {
-            gpu.pass.set_size(cx.cx.cx, rect.size);
-            gpu.pass.set_color_texture(
-                cx.cx.cx,
-                &gpu.color_texture,
-                DrawPassClearColor::ClearWith(vec4(0.0, 0.0, 0.0, 0.0)),
-            );
-            gpu.pass.set_depth_texture(
-                cx.cx.cx,
-                &gpu.depth_texture,
-                DrawPassClearDepth::ClearWith(1.0),
-            );
-            gpu.pass.set_camera(cx.cx.cx, view, proj);
-            gpu.pass.set_keep_camera_matrix(cx.cx.cx, true);
+            let fbo_size = clamp_mascot_fbo_size(rect.size);
+            let size_changed = (last_fbo_size.x - fbo_size.x).abs() > 1.0
+                || (last_fbo_size.y - fbo_size.y).abs() > 1.0;
+            if *gpu_dirty || size_changed {
+                *last_fbo_size = fbo_size;
+                *gpu_dirty = false;
+                gpu.pass.set_size(cx.cx.cx, fbo_size);
+                gpu.pass.set_color_texture(
+                    cx.cx.cx,
+                    &gpu.color_texture,
+                    DrawPassClearColor::ClearWith(vec4(0.0, 0.0, 0.0, 0.0)),
+                );
+                gpu.pass.set_depth_texture(
+                    cx.cx.cx,
+                    &gpu.depth_texture,
+                    DrawPassClearDepth::ClearWith(1.0),
+                );
+                gpu.pass.set_camera(cx.cx.cx, view, proj);
+                gpu.pass.set_keep_camera_matrix(cx.cx.cx, true);
 
-            cx.make_child_pass(&gpu.pass);
-            cx.begin_pass(&gpu.pass, None);
-            gpu.draw_list.begin_always(cx);
+                cx.make_child_pass(&gpu.pass);
+                cx.begin_pass(&gpu.pass, None);
+                gpu.draw_list.begin_always(cx);
 
-            draw_mesh.draw_vars.set_texture(0, &gpu.mascot_texture);
-            draw_mesh.accent = *accent;
-            draw_mesh.anim_params = vec4(*anim_time as f32, flex_u, dizzy_u, rebound);
-            draw_mesh.look_params = vec4(*orbit_vel, *orbit_pitch, is_dragging, 0.0);
-            draw_mesh.depth_clip = 0.0;
+                draw_mesh.draw_vars.set_texture(0, &gpu.mascot_texture);
+                draw_mesh.accent = *accent;
+                draw_mesh.anim_params = vec4(*anim_time as f32, flex_u, dizzy_u, rebound);
+                draw_mesh.look_params = vec4(*orbit_vel, *orbit_pitch, is_dragging, 0.0);
+                draw_mesh.depth_clip = 0.0;
 
-            // 1. Cyber sneaker showcase podium ring beneath Kaiyo's sneakers
-            draw_mesh.u_is_floor = 1.0;
-            draw_mesh.rim_strength = 0.18;
-            draw_mesh.scale = vec3(1.0, 1.0, 1.0);
-            draw_mesh.transform = mat_rot_y(total_yaw);
-            draw_mesh.draw_geometry(cx.cx, gpu.podium_geom.geometry_id());
+                // 1. Cyber sneaker showcase podium ring beneath Kaiyo's sneakers
+                draw_mesh.u_is_floor = 1.0;
+                draw_mesh.rim_strength = 0.18;
+                draw_mesh.scale = vec3(1.0, 1.0, 1.0);
+                draw_mesh.transform = mat_rot_y(total_yaw);
+                draw_mesh.draw_geometry(cx.cx, gpu.podium_geom.geometry_id());
 
-            // 2. Sculpted UV-textured 3D Anime Kaiyo GLB mesh with squash-stretch volume preservation
-            draw_mesh.u_is_floor = 0.0;
-            draw_mesh.rim_strength = 0.30;
-            draw_mesh.scale = vec3(squash_xz, squash_y, squash_xz);
-            draw_mesh.transform = model_xform;
-            draw_mesh.draw_geometry(cx.cx, gpu.mascot_geom.geometry_id());
+                // 2. Sculpted UV-textured 3D Anime Kaiyo GLB mesh with squash-stretch volume
+                draw_mesh.u_is_floor = 0.0;
+                draw_mesh.rim_strength = 0.30;
+                draw_mesh.scale = vec3(squash_xz, squash_y, squash_xz);
+                draw_mesh.transform = model_xform;
+                draw_mesh.draw_geometry(cx.cx, gpu.mascot_geom.geometry_id());
 
-            gpu.draw_list.end(cx);
-            cx.end_pass(&gpu.pass);
+                gpu.draw_list.end(cx);
+                cx.end_pass(&gpu.pass);
+            }
 
             blit.draw_super.draw_vars.set_texture(0, &gpu.color_texture);
             blit.draw_super.draw_abs(cx, rect);
@@ -903,7 +959,12 @@ impl Widget for KicksMascot3dWidget {
         }
 
         cx.end_turtle_with_area(&mut self.area);
-        if self.active && !self.reduced_motion && self.next_frame.0 == 0 {
+        if self.active
+            && !self.reduced_motion
+            && !self.gpu_failed
+            && !crate::kicks_fx::is_ambient_paused(now)
+            && self.next_frame.0 == 0
+        {
             self.next_frame = cx.new_next_frame();
         }
         DrawStep::done()
@@ -1029,5 +1090,20 @@ mod tests {
         assert!(air_xz < 1.0 && air_y > 1.0);
         assert!(landing_rebound(0.84) > 0.8);
         assert_eq!(landing_rebound(0.2), 0.0);
+    }
+
+    #[test]
+    fn clamp_mascot_fbo_size_bounds_huge_tiny_and_non_finite_rects() {
+        let huge = clamp_mascot_fbo_size(dvec2(1080.0, 2160.0));
+        assert!((huge.y - MASCOT_FBO_MAX_DIM).abs() < 0.01);
+        assert!((huge.x - 192.0).abs() < 0.01);
+
+        let tiny = clamp_mascot_fbo_size(dvec2(4.0, 0.0));
+        assert_eq!(tiny.x, MASCOT_FBO_MIN_DIM);
+        assert_eq!(tiny.y, MASCOT_FBO_MIN_DIM);
+
+        let nan = clamp_mascot_fbo_size(dvec2(f64::NAN, f64::INFINITY));
+        assert_eq!(nan.x, MASCOT_FBO_MIN_DIM);
+        assert_eq!(nan.y, MASCOT_FBO_MIN_DIM);
     }
 }

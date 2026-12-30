@@ -2,6 +2,7 @@ use makepad_widgets::*;
 
 mod app;
 mod controls;
+mod crash_log;
 #[expect(dead_code, reason = "worker API operations are wired by WS6")]
 mod data;
 mod dock;

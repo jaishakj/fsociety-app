@@ -8,17 +8,23 @@ use std::path::PathBuf;
 
 impl MatchEvent for App {
     fn handle_startup(&mut self, cx: &mut Cx) {
-        self.launch_seed = Self::new_launch_seed();
-        self.data = Some(data::DataWorker::new());
-        self.persist_worker = Some(crate::persist::PersistWorker::new());
         let cache_dir = cx
             .get_data_dir()
             .map(PathBuf::from)
             .unwrap_or_else(|| std::env::temp_dir().join("fsociety-mobile-cache"));
+        let crash_log_path = cache_dir.join("last-crash.log");
+        crate::crash_log::install_panic_hook(crash_log_path.clone());
+        self.crash_log_path = Some(crash_log_path);
+        self.launch_seed = Self::new_launch_seed();
+        let data_worker = data::DataWorker::new();
+        let data_degraded = data_worker.is_degraded();
+        self.data = Some(data_worker);
+        self.persist_worker = Some(crate::persist::PersistWorker::new());
         self.kicks_mascot_status_text =
             "Swipe 360° to orbit Kaiyo · Tap to flex sneakers".to_owned();
         self.reality_mascot_status_text = "The Reality companion is listening.".to_owned();
         let (image_loader, image_events) = images::ImageLoader::new(cache_dir.join("images"));
+        self.low_memory_mode = data_degraded || image_loader.is_degraded();
         let shop_portal = self.ui.widget(cx, ids!(shop_grid_portal));
         crate::shop_portal::set_shop_portal_loader(&shop_portal, image_loader.clone());
         let bag_portal = self.ui.widget(cx, ids!(bag_items_portal));
@@ -30,11 +36,15 @@ impl MatchEvent for App {
         self.image_loader = Some(image_loader);
         self.image_events = Some(image_events);
         self.persistent_state_path = Some(cache_dir.join("storefront-state.json"));
-        self.persistent_state = self
+        let (loaded_state, quarantined) = self
             .persistent_state_path
             .as_ref()
-            .map(|path| fsociety_store::load_json(path.as_path()))
+            .map(|path| fsociety_store::load_json_with_status(path.as_path()))
             .unwrap_or_default();
+        if quarantined {
+            eprintln!("Corrupted storefront-state.json quarantined; restored defaults.");
+        }
+        self.persistent_state = loaded_state;
         self.render_category_buttons(cx);
         self.render_bag(cx);
         self.render_wishlist(cx);
@@ -52,7 +62,19 @@ impl MatchEvent for App {
             // shipping address are available again after app restarts.
             let _ = worker.account();
         }
-        self.set_route(cx, routes::Route::Home);
+        let previous_crash = self
+            .crash_log_path
+            .as_deref()
+            .and_then(crate::crash_log::read_last_crash);
+        let startup_route = previous_crash
+            .as_ref()
+            .and_then(|_| self.persistent_state.last_route.as_deref())
+            .and_then(crate::app::restorable_route)
+            .unwrap_or(routes::Route::Home);
+        if startup_route != routes::Route::Home {
+            self.navigation.push(startup_route.clone());
+        }
+        self.set_route(cx, startup_route);
     }
 
     fn handle_signal(&mut self, cx: &mut Cx) {

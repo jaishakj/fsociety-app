@@ -100,7 +100,18 @@ impl App {
 
     pub(in crate::app) fn set_route(&mut self, cx: &mut Cx, route: routes::Route) {
         if let Some(loader) = self.image_loader.as_ref() {
-            loader.clear_prefetch();
+            if self.low_memory_mode {
+                loader.trim_memory();
+            } else {
+                loader.clear_prefetch();
+            }
+        }
+        let route_path = route.path();
+        if super::restorable_route(&route_path).is_some()
+            && self.persistent_state.last_route.as_deref() != Some(route_path.as_str())
+        {
+            self.persistent_state.last_route = Some(route_path);
+            self.persist_state();
         }
         let is_shop_portal = matches!(&route, routes::Route::Shop);
         let is_bag_portal = matches!(&route, routes::Route::Checkout);

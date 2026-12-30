@@ -14,10 +14,10 @@ use std::{
     time::Duration,
 };
 
-const WORKER_COUNT: usize = 4;
-const MEMORY_CACHE_BUDGET: usize = 64 * 1024 * 1024;
+const WORKER_COUNT: usize = 2;
+const MEMORY_CACHE_BUDGET: usize = 20 * 1024 * 1024;
 const DISK_CACHE_BUDGET: u64 = 128 * 1024 * 1024;
-const MAX_IMAGE_BYTES: u64 = 16 * 1024 * 1024;
+const MAX_IMAGE_BYTES: u64 = 8 * 1024 * 1024;
 pub const DISK_CACHE_LIMIT_BYTES: u64 = DISK_CACHE_BUDGET;
 
 #[derive(Debug)]
@@ -140,8 +140,9 @@ pub struct ImageLoader {
 }
 
 impl ImageLoader {
-    /// Create four background fetch workers draining visible URLs before prefetch URLs.
+    /// Create up to two background fetch workers draining visible URLs before prefetch URLs.
     /// `cache_dir` must point into the app's private cache directory.
+    /// Never panics if the OS refuses to spawn a worker thread under memory pressure.
     pub fn new(cache_dir: PathBuf) -> (Self, mpsc::Receiver<ImageResult>) {
         let (result_tx, result_rx) = mpsc::channel();
         let state = Arc::new(Mutex::new(SharedState {
@@ -149,15 +150,24 @@ impl ImageLoader {
             in_flight: HashSet::new(),
         }));
         let queue = Arc::new((Mutex::new(PriorityQueue::default()), Condvar::new()));
+        let mut spawned = 0usize;
         for worker_index in 0..WORKER_COUNT {
             let queue = Arc::clone(&queue);
             let results = result_tx.clone();
             let worker_cache_dir = cache_dir.clone();
             let state = Arc::clone(&state);
-            thread::Builder::new()
+            if thread::Builder::new()
                 .name(format!("fsociety-image-{worker_index}"))
                 .spawn(move || worker(queue, results, worker_cache_dir, state))
-                .expect("image worker thread creation failed");
+                .is_ok()
+            {
+                spawned += 1;
+            }
+        }
+        if spawned == 0 {
+            if let Ok(mut q) = queue.0.lock() {
+                q.closed = true;
+            }
         }
         (
             Self {
@@ -168,6 +178,22 @@ impl ImageLoader {
             },
             result_rx,
         )
+    }
+
+    /// Returns true if no image worker thread could be spawned (low-memory pressure).
+    pub fn is_degraded(&self) -> bool {
+        self.queue.0.lock().map(|q| q.closed).unwrap_or(true)
+    }
+
+    /// Release in-memory image bytes and queued prefetches under memory pressure.
+    /// The private disk cache remains intact for fast re-reads.
+    pub fn trim_memory(&self) {
+        self.clear_prefetch();
+        if let Ok(mut state) = self.state.lock() {
+            if let Some(cache) = state.memory.as_mut() {
+                cache.clear();
+            }
+        }
     }
 
     /// Drop queued prefetch requests when leaving a route so the new screen's
@@ -371,9 +397,11 @@ fn fetch_bytes(
     parse_image_url(url)?;
     let path = cache_path(cache_dir, url);
     if let Ok(metadata) = fs::metadata(&path) {
-        if metadata.len() <= MAX_IMAGE_BYTES {
+        if metadata.len() > 0 && metadata.len() <= MAX_IMAGE_BYTES {
             if let Ok(bytes) = fs::read(&path) {
-                return Ok(Arc::from(bytes));
+                if !bytes.is_empty() {
+                    return Ok(Arc::from(bytes));
+                }
             }
         }
         let _ = fs::remove_file(&path);
@@ -391,11 +419,14 @@ fn fetch_bytes(
         .content_length()
         .is_some_and(|length| length > MAX_IMAGE_BYTES)
     {
-        return Err("product image exceeds the 16 MiB download limit".to_owned());
+        return Err("product image exceeds the 8 MiB download limit".to_owned());
     }
     let (bytes, exceeded) = read_image_bounded(response)?;
     if exceeded {
-        return Err("product image exceeds the 16 MiB download limit".to_owned());
+        return Err("product image exceeds the 8 MiB download limit".to_owned());
+    }
+    if bytes.is_empty() {
+        return Err("product image payload was empty".to_owned());
     }
     let bytes: Arc<[u8]> = Arc::from(bytes);
     if let Some(parent) = path.parent() {
@@ -469,7 +500,7 @@ fn is_public_ipv4(address: Ipv4Addr) -> bool {
 }
 
 fn read_image_bounded(reader: impl Read) -> Result<(Vec<u8>, bool), String> {
-    let mut bytes = Vec::with_capacity(MAX_IMAGE_BYTES.min(1024 * 1024) as usize);
+    let mut bytes = Vec::with_capacity(MAX_IMAGE_BYTES.min(512 * 1024) as usize);
     reader
         .take(MAX_IMAGE_BYTES.saturating_add(1))
         .read_to_end(&mut bytes)
@@ -614,5 +645,27 @@ mod tests {
         let dropped = q.clear_prefetch();
         assert_eq!(dropped.len(), 2);
         assert!(q.pop().is_none());
+    }
+
+    #[test]
+    fn trim_memory_clears_memory_cache_and_prefetches() {
+        let dir = std::env::temp_dir().join("fsociety-image-trim-test");
+        let (loader, _rx) = super::ImageLoader::new(dir);
+        let url = "https://images.example.test/trim.png";
+        {
+            let mut state = loader.state.lock().unwrap();
+            state
+                .memory
+                .as_mut()
+                .unwrap()
+                .insert(url.to_owned(), Arc::from([1_u8, 2, 3, 4]));
+        }
+        let _ = loader.load_with_priority(
+            "https://images.example.test/prefetch.png",
+            super::ImagePriority::Prefetch,
+        );
+        assert!(loader.cached_bytes(url).is_some());
+        loader.trim_memory();
+        assert!(loader.cached_bytes(url).is_none());
     }
 }

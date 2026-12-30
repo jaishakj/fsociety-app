@@ -265,6 +265,7 @@ pub struct PersistentState {
     pub wishlist: Wishlist,
     pub search: SearchState,
     pub last_home_category: Option<String>,
+    pub last_route: Option<String>,
     pub recent_searches: Vec<String>,
     pub recently_viewed: Vec<WishlistItem>,
     pub explored_products: Vec<String>,
@@ -341,22 +342,61 @@ impl SearchState {
     }
 }
 
+/// Load JSON from app-private storage. If the file exists but is unreadable or
+/// corrupt, quarantine it to `<path>.corrupt` so launch recovers cleanly.
+pub fn load_json_with_status<T: for<'de> Deserialize<'de> + Default>(
+    path: &std::path::Path,
+) -> (T, bool) {
+    let bytes = match std::fs::read(path) {
+        Ok(bytes) => bytes,
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
+            return (T::default(), false);
+        }
+        Err(_) => {
+            quarantine_corrupt_file(path);
+            return (T::default(), true);
+        }
+    };
+    match serde_json::from_slice(&bytes) {
+        Ok(value) => (value, false),
+        Err(_) => {
+            quarantine_corrupt_file(path);
+            (T::default(), true)
+        }
+    }
+}
+
+fn quarantine_corrupt_file(path: &std::path::Path) {
+    let corrupt_path = path.with_extension("json.corrupt");
+    let _ = std::fs::rename(path, corrupt_path);
+}
+
 /// File-backed app-private state. The caller supplies Android's private files path.
 pub fn load_json<T: for<'de> Deserialize<'de> + Default>(path: &std::path::Path) -> T {
-    std::fs::read(path)
-        .ok()
-        .and_then(|bytes| serde_json::from_slice(&bytes).ok())
-        .unwrap_or_default()
+    load_json_with_status(path).0
 }
 
 pub fn save_json<T: Serialize>(path: &std::path::Path, value: &T) -> std::io::Result<()> {
+    use std::io::Write;
+
     if let Some(parent) = path.parent() {
         std::fs::create_dir_all(parent)?;
     }
     let bytes = serde_json::to_vec(value).map_err(std::io::Error::other)?;
     let temporary = path.with_extension("json.tmp");
-    std::fs::write(&temporary, bytes)?;
-    std::fs::rename(temporary, path)
+    let wrote = std::fs::File::create(&temporary).and_then(|mut file| {
+        file.write_all(&bytes)?;
+        file.sync_all()
+    });
+    if let Err(error) = wrote {
+        let _ = std::fs::remove_file(&temporary);
+        return Err(error);
+    }
+    if let Err(error) = std::fs::rename(&temporary, path) {
+        let _ = std::fs::remove_file(&temporary);
+        return Err(error);
+    }
+    Ok(())
 }
 
 #[cfg(test)]
@@ -549,5 +589,78 @@ mod tests {
         }
         assert_eq!(state.recently_viewed.len(), 10);
         assert_eq!(state.recently_viewed[0].id, "p11");
+    }
+
+    #[test]
+    fn corrupt_json_is_quarantined_and_legacy_state_loads_cleanly() {
+        let path = std::env::temp_dir().join(format!(
+            "fsociety-store-quarantine-{}-{}.json",
+            std::process::id(),
+            TEMP_FILE_ID.fetch_add(1, Ordering::Relaxed)
+        ));
+        let corrupt_path = path.with_extension("json.corrupt");
+        let tmp_path = path.with_extension("json.tmp");
+        let _ = std::fs::remove_file(&corrupt_path);
+        let _ = std::fs::remove_file(&tmp_path);
+
+        std::fs::write(&path, b"{\"cart\":{\"items\":[broken").unwrap();
+        let (recovered, quarantined): (PersistentState, bool) = load_json_with_status(&path);
+        assert!(quarantined);
+        assert_eq!(recovered, PersistentState::default());
+        assert!(corrupt_path.exists());
+        assert!(!path.exists());
+
+        std::fs::write(&path, b"{}").unwrap();
+        let (legacy, was_corrupt): (PersistentState, bool) = load_json_with_status(&path);
+        assert!(!was_corrupt);
+        assert_eq!(legacy.last_route, None);
+
+        let mut state = PersistentState {
+            last_route: Some("/wishlist".into()),
+            ..PersistentState::default()
+        };
+        for idx in 0..50 {
+            let id = format!("bag-{idx}");
+            state
+                .cart
+                .add(
+                    AddProduct {
+                        id: &id,
+                        slug: Some(&id),
+                        name: "Dress",
+                        price: "100.00",
+                        currency: "INR",
+                        image: None,
+                        category_slug: "dresses",
+                        category_name: "Dresses",
+                        apparel: false,
+                        variants: &[],
+                    },
+                    1,
+                    None,
+                )
+                .unwrap();
+            state.wishlist.toggle(WishlistItem {
+                id: format!("wish-{idx}"),
+                slug: format!("wish-{idx}"),
+                name: format!("Saved №{idx}"),
+                price: "250.00".into(),
+                currency: "INR".into(),
+                image: None,
+                category_slug: "dresses".into(),
+                category_name: "Dresses".into(),
+            });
+        }
+        save_json(&path, &state).unwrap();
+        assert!(!tmp_path.exists());
+        let (reloaded, reloaded_corrupt): (PersistentState, bool) = load_json_with_status(&path);
+        assert!(!reloaded_corrupt);
+        assert_eq!(reloaded.last_route.as_deref(), Some("/wishlist"));
+        assert_eq!(reloaded.cart.items.len(), 50);
+        assert_eq!(reloaded.wishlist.items.len(), 50);
+
+        let _ = std::fs::remove_file(&path);
+        let _ = std::fs::remove_file(&corrupt_path);
+        let _ = std::fs::remove_file(&tmp_path);
     }
 }

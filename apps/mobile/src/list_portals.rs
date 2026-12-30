@@ -1144,10 +1144,11 @@ fn load_row_image(
     }
     if let Some(loader) = loader {
         if let Some(bytes) = loader.cached_bytes(url) {
-            if row_item
-                .image(cx, img_id)
-                .load_image_from_data_async(cx, Path::new(url), bytes)
-                .is_ok()
+            if !bytes.is_empty()
+                && row_item
+                    .image(cx, img_id)
+                    .load_image_from_data_async(cx, Path::new(url), bytes)
+                    .is_ok()
             {
                 url_cache.insert(cache_key, url.to_owned());
             }
@@ -2195,7 +2196,9 @@ impl Widget for RealityTopicsPortalWidget {
                         footer.draw_all(cx, &mut Scope::empty());
                         continue;
                     }
-                    let topic = &self.topics[row_idx - 1];
+                    let Some(topic) = self.topics.get(row_idx - 1) else {
+                        continue;
+                    };
                     let row_item = list.item(cx, row_idx, id!(RealityTopicRow));
                     if self.text_cache.get(&row_idx).map(String::as_str)
                         != Some(topic.name.as_str())

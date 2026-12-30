@@ -454,10 +454,11 @@ impl ShopGridPortalWidget {
             if !same_url {
                 if let Some(loader) = self.image_loader.as_ref() {
                     if let Some(bytes) = loader.cached_bytes(url) {
-                        if row_item
-                            .image(cx, img_id)
-                            .load_image_from_data_async(cx, Path::new(url), bytes)
-                            .is_ok()
+                        if !bytes.is_empty()
+                            && row_item
+                                .image(cx, img_id)
+                                .load_image_from_data_async(cx, Path::new(url), bytes)
+                                .is_ok()
                         {
                             self.row_urls.insert(key, url.to_owned());
                         }
@@ -571,7 +572,9 @@ impl Widget for CategoryStripPortalWidget {
                     let (label, selected) = if idx == 0 {
                         ("All".to_owned(), self.selected_slug.is_none())
                     } else {
-                        let cat = &self.categories[idx - 1];
+                        let Some(cat) = self.categories.get(idx - 1) else {
+                            continue;
+                        };
                         (
                             cat.name.clone(),
                             self.selected_slug.as_deref() == Some(cat.slug.as_str()),

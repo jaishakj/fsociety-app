@@ -21,33 +21,48 @@ enum PersistMessage {
 
 #[derive(Clone)]
 pub struct PersistWorker {
-    tx: mpsc::Sender<PersistMessage>,
+    tx: Option<mpsc::Sender<PersistMessage>>,
 }
 
 impl PersistWorker {
     pub fn new() -> Self {
         let (tx, rx) = mpsc::channel();
-        thread::Builder::new()
+        let spawned = thread::Builder::new()
             .name("fsociety-persist".to_owned())
             .spawn(move || run_worker(rx))
-            .expect("persist worker thread creation failed");
-        Self { tx }
+            .is_ok();
+        Self {
+            tx: spawned.then_some(tx),
+        }
     }
 
     /// Queue a snapshot to be atomically persisted off the UI thread.
     /// Rapid bursts within 250 ms coalesce into a single write.
+    /// Falls back to a direct atomic write if no worker thread is available.
     pub fn schedule(&self, path: PathBuf, state: fsociety_store::PersistentState) {
-        let _ = self.tx.send(PersistMessage::Snapshot {
-            path,
-            state: Box::new(state),
-        });
+        if let Some(tx) = self.tx.as_ref() {
+            if tx
+                .send(PersistMessage::Snapshot {
+                    path: path.clone(),
+                    state: Box::new(state.clone()),
+                })
+                .is_ok()
+            {
+                return;
+            }
+        }
+        if let Err(error) = fsociety_store::save_json(&path, &state) {
+            eprintln!("Could not save local storefront state: {error}");
+        }
     }
 
     #[cfg(test)]
     pub fn flush(&self) {
-        let (done_tx, done_rx) = mpsc::channel();
-        if self.tx.send(PersistMessage::Flush(done_tx)).is_ok() {
-            let _ = done_rx.recv_timeout(Duration::from_secs(3));
+        if let Some(tx) = self.tx.as_ref() {
+            let (done_tx, done_rx) = mpsc::channel();
+            if tx.send(PersistMessage::Flush(done_tx)).is_ok() {
+                let _ = done_rx.recv_timeout(Duration::from_secs(3));
+            }
         }
     }
 }

@@ -11,7 +11,8 @@ use std::{io::Read, net::IpAddr};
 use thiserror::Error;
 
 pub const DEFAULT_BASE_URL: &str = "https://api-fsociety.vercel.app/api/v1";
-const READ_REQUEST_BUDGET: Duration = Duration::from_secs(8);
+const READ_REQUEST_BUDGET: Duration = Duration::from_secs(10);
+const WRITE_REQUEST_BUDGET: Duration = Duration::from_secs(15);
 const MAX_API_RESPONSE_BYTES: usize = 8 * 1024 * 1024;
 const MAX_ERROR_RESPONSE_BYTES: usize = 4 * 1024;
 const MAX_ERROR_DETAIL_CHARS: usize = 512;
@@ -32,7 +33,7 @@ pub enum ApiError {
     ResponseRead,
     #[error("response decoding failed: {0}")]
     Decode(#[from] serde_json::Error),
-    #[error("network request exceeded the 8-second read budget")]
+    #[error("network request exceeded the 10-second read budget")]
     ReadTimeout,
     #[error("request path identifier is invalid")]
     InvalidIdentifier,
@@ -111,13 +112,17 @@ fn parse<T: DeserializeOwned>(response: Response) -> Result<T, ApiError> {
     Ok(serde_json::from_slice(&body)?)
 }
 
-fn retry_delay() -> Duration {
+fn retry_delay(attempt: u32) -> Duration {
+    let base_ms = match attempt {
+        0 => 150_u64,
+        _ => 400_u64,
+    };
     let jitter_ms = SystemTime::now()
         .duration_since(UNIX_EPOCH)
         .unwrap_or_default()
         .subsec_millis()
         % 101;
-    Duration::from_millis(50 + u64::from(jitter_ms))
+    Duration::from_millis(base_ms + u64::from(jitter_ms))
 }
 
 #[derive(Clone)]
@@ -234,7 +239,7 @@ impl ApiClient {
     ) -> Result<T, ApiError> {
         let started = Instant::now();
         let mut last_result = None;
-        for attempt in 0..=1 {
+        for attempt in 0..=2_u32 {
             let remaining = READ_REQUEST_BUDGET.saturating_sub(started.elapsed());
             if remaining.is_zero() {
                 break;
@@ -243,13 +248,13 @@ impl ApiClient {
             let retry = match &result {
                 Ok(response) => response.status().is_server_error(),
                 // Every failure here happened before a response was received.
-                // GETs are idempotent, so retry one transport failure as well
-                // as a server error within the same total time budget.
+                // GETs are idempotent, so retry transient transport failures
+                // and 5xx responses with backoff inside the total budget.
                 Err(_) => true,
             };
             last_result = Some(result);
-            if attempt == 0 && retry {
-                let delay = retry_delay();
+            if attempt < 2 && retry {
+                let delay = retry_delay(attempt);
                 if started.elapsed().saturating_add(delay) >= READ_REQUEST_BUDGET {
                     break;
                 }
@@ -271,11 +276,19 @@ impl ApiClient {
         body: &B,
         bearer: bool,
     ) -> Result<T, ApiError> {
-        parse(self.request(Method::POST, path, bearer).json(body).send()?)
+        parse(
+            self.request(Method::POST, path, bearer)
+                .timeout(WRITE_REQUEST_BUDGET)
+                .json(body)
+                .send()?,
+        )
     }
 
     fn post_empty(&self, path: &str, bearer: bool) -> Result<(), ApiError> {
-        let response = self.request(Method::POST, path, bearer).send()?;
+        let response = self
+            .request(Method::POST, path, bearer)
+            .timeout(WRITE_REQUEST_BUDGET)
+            .send()?;
         if response.status().is_success() {
             Ok(())
         } else {
@@ -289,7 +302,12 @@ impl ApiClient {
         body: &B,
         bearer: bool,
     ) -> Result<T, ApiError> {
-        parse(self.request(Method::PUT, path, bearer).json(body).send()?)
+        parse(
+            self.request(Method::PUT, path, bearer)
+                .timeout(WRITE_REQUEST_BUDGET)
+                .json(body)
+                .send()?,
+        )
     }
 
     pub fn set_access_token(&self, token: Option<String>) {
@@ -978,6 +996,69 @@ mod tests {
         assert_eq!(
             url.as_str(),
             "https://api.test/v1/products/Scarlet%20Coral%20Mini%20Dress"
+        );
+    }
+
+    #[test]
+    fn malformed_and_missing_field_product_json_return_errors() {
+        for bad in [
+            "",
+            "{",
+            r#"{"items":[{"id":"p1""#,
+            r#"{"items":[{}],"total":1,"page":1,"page_size":16}"#,
+            r#"{"items":"not-an-array","total":0,"page":1,"page_size":16}"#,
+            r#"{"total":0,"page":1,"page_size":16}"#,
+        ] {
+            assert!(
+                serde_json::from_str::<ProductListResponse>(bad).is_err(),
+                "expected decode error for {bad:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn product_list_handles_huge_prices_zero_stock_unicode_and_500_items() {
+        let items: Vec<serde_json::Value> = (0..500)
+            .map(|idx| {
+                let price = if idx == 0 {
+                    "9999999999999999999999999.99"
+                } else {
+                    "1299.50"
+                };
+                let stock = if idx % 5 == 0 { 0 } else { 3 };
+                serde_json::json!({
+                    "id": format!("p-{idx}"),
+                    "name": format!("Kāiyō Silk Dress №{idx} ✨"),
+                    "slug": format!("kaiyo-dress-{idx}"),
+                    "description": null,
+                    "price": price,
+                    "currency": "INR",
+                    "stock": stock,
+                    "status": "published",
+                    "category": {
+                        "id": "cat-1",
+                        "name": "Dresses",
+                        "slug": "dresses"
+                    },
+                    "images": []
+                })
+            })
+            .collect();
+        let payload = serde_json::json!({
+            "items": items,
+            "total": 500,
+            "page": 1,
+            "page_size": 500
+        });
+        let raw = serde_json::to_string(&payload).unwrap();
+        let parsed: ProductListResponse = serde_json::from_str(&raw).unwrap();
+        assert_eq!(parsed.items.len(), 500);
+        assert_eq!(parsed.total, 500);
+        assert_eq!(parsed.items[0].stock, 0);
+        assert!(parsed.items[0].name.contains("Kāiyō"));
+        assert_eq!(
+            parsed.items[0].price.to_string(),
+            "9999999999999999999999999.99"
         );
     }
 }

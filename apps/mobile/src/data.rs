@@ -208,11 +208,13 @@ impl DataWorker {
             let api = Arc::clone(&api);
             let auth = Arc::clone(&auth);
             let state = Arc::clone(&state);
-            std::thread::Builder::new()
+            if std::thread::Builder::new()
                 .name(format!("fsociety-api-{worker_index}"))
                 .spawn(move || run(request_rx, events, api, auth, state))
-                .expect("API worker thread creation failed");
-            workers.push(request_tx);
+                .is_ok()
+            {
+                workers.push(request_tx);
+            }
         }
         Self {
             workers,
@@ -221,6 +223,11 @@ impl DataWorker {
             event_sender: event_tx,
             events: event_rx,
         }
+    }
+
+    /// Returns true if no API worker thread could be spawned (low-memory pressure).
+    pub fn is_degraded(&self) -> bool {
+        self.workers.is_empty()
     }
 
     fn submit(&self, request: Request) -> Result<(), String> {
@@ -284,8 +291,22 @@ impl DataWorker {
             policy: policy.clone(),
             generation,
         };
+        if self.workers.is_empty() {
+            if let (Some(policy), Some(generation)) = (policy, generation) {
+                if let Ok(mut state) = self.state.lock() {
+                    if state.in_flight.get(&policy.cache_key) == Some(&generation) {
+                        state.in_flight.remove(&policy.cache_key);
+                    }
+                }
+            }
+            return Err("API worker is unavailable".to_owned());
+        }
         let index = self.next_worker.fetch_add(1, Ordering::Relaxed) % self.workers.len();
-        if self.workers[index].send(task).is_err() {
+        let sent = self
+            .workers
+            .get(index)
+            .is_some_and(|worker| worker.send(task).is_ok());
+        if !sent {
             if let (Some(policy), Some(generation)) = (policy, generation) {
                 if let Ok(mut state) = self.state.lock() {
                     if state.in_flight.get(&policy.cache_key) == Some(&generation) {

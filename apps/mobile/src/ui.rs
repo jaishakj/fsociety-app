@@ -1915,6 +1915,15 @@ script_mod! {
                             SettingGroupCard{
                                 MonoLabel{text: "SYSTEM & LEGAL" draw_text.color: theme_signal draw_text.text_style.font_size: 11.0}
                                 settings_system_info := BodyLabel{text: "" draw_text.color: theme_steel draw_text.text_style.font_size: 12}
+                                settings_crash_log_text := BodyLabel{text: "No crash recorded on this device." draw_text.color: theme_steel draw_text.text_style.font_size: 11.5}
+                                View{
+                                    width: Fill
+                                    height: 48
+                                    flow: Right
+                                    spacing: 8
+                                    settings_copy_crash_button := GlassActionButton{text: "Share / Copy Crash Log" width: Fill height: 48 draw_bg.border_radius: 24.0}
+                                    settings_clear_crash_button := GlassActionButton{text: "Clear Log" width: Fill height: 48 draw_bg.border_radius: 24.0}
+                                }
                                 View{
                                     width: Fill
                                     height: 48

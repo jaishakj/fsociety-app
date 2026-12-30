@@ -151,7 +151,9 @@ impl App {
         else {
             return;
         };
-        let removed = self.persistent_state.cart.items[index].clone();
+        let Some(removed) = self.persistent_state.cart.items.get(index).cloned() else {
+            return;
+        };
         self.last_removed_bag = Some((index, removed.clone()));
         self.persistent_state.cart.remove(&removed.id);
         self.persist_state();

@@ -262,9 +262,10 @@ impl App {
                     .enumerate()
                 {
                     if release.is_tap_in(self.ui.widget(cx, card_id).area().rect(cx)) {
-                        return Some(routes::Route::Product(
-                            self.home_category_items[index].slug.clone(),
-                        ));
+                        return self
+                            .home_category_items
+                            .get(index)
+                            .map(|item| routes::Route::Product(item.slug.clone()));
                     }
                 }
             }
@@ -283,9 +284,11 @@ impl App {
                     .enumerate()
                 {
                     if release.is_tap_in(self.ui.widget(cx, card_id).area().rect(cx)) {
-                        return Some(routes::Route::Product(
-                            self.persistent_state.recently_viewed[index].slug.clone(),
-                        ));
+                        return self
+                            .persistent_state
+                            .recently_viewed
+                            .get(index)
+                            .map(|item| routes::Route::Product(item.slug.clone()));
                     }
                 }
             }
@@ -313,9 +316,10 @@ impl App {
                 self.home_dress_items.len(),
                 release,
             ) {
-                return Some(routes::Route::Product(
-                    self.home_dress_items[index].slug.clone(),
-                ));
+                return self
+                    .home_dress_items
+                    .get(index)
+                    .map(|item| routes::Route::Product(item.slug.clone()));
             }
         }
 
@@ -327,9 +331,10 @@ impl App {
                 self.related_products.len(),
                 release,
             ) {
-                return Some(routes::Route::Product(
-                    self.related_products[index].slug.clone(),
-                ));
+                return self
+                    .related_products
+                    .get(index)
+                    .map(|item| routes::Route::Product(item.slug.clone()));
             }
         }
         None
@@ -718,7 +723,11 @@ impl App {
             self.render_home_category_products(cx);
             return;
         };
-        let category = self.catalogue_categories[index].clone();
+        let Some(category) = self.catalogue_categories.get(index).cloned() else {
+            self.home_category_loaded = true;
+            self.render_home_category_products(cx);
+            return;
+        };
         self.home_category_slug = Some(category.slug.clone());
         self.home_category_name = Some(category.name);
         self.home_category_loading_slug = Some(category.slug.clone());

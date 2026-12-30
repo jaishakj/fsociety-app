@@ -199,15 +199,43 @@ impl App {
             .account_user
             .as_ref()
             .map_or("Guest session", |user| user.email.as_str());
+        let mode_label = if self.low_memory_mode {
+            "Low-memory fallback (solid chrome)"
+        } else {
+            "Standard"
+        };
         let system_info = format!(
-            "App version: {}\nStorefront API: {}\nSession storage: Android Keystore\nAccount: {}",
+            "App version: {}\nStorefront API: {}\nSession storage: Android Keystore\nRender mode: {}\nAccount: {}",
             env!("CARGO_PKG_VERSION"),
             fsociety_api::DEFAULT_BASE_URL,
+            mode_label,
             account_label,
         );
         self.ui
             .label(cx, ids!(settings_system_info))
             .set_text(cx, &system_info);
+
+        let last_crash = self
+            .crash_log_path
+            .as_deref()
+            .and_then(crate::crash_log::read_last_crash);
+        let crash_text = match last_crash.as_deref() {
+            Some(log) => {
+                let preview: String = log.chars().take(280).collect();
+                format!("Last crash log (use Share / Copy for full text):\n{preview}")
+            }
+            None => "No crash recorded on this device.".to_owned(),
+        };
+        let has_crash = last_crash.is_some();
+        self.ui
+            .label(cx, ids!(settings_crash_log_text))
+            .set_text(cx, &crash_text);
+        self.ui
+            .widget(cx, ids!(settings_copy_crash_button))
+            .set_disabled(cx, !has_crash);
+        self.ui
+            .widget(cx, ids!(settings_clear_crash_button))
+            .set_disabled(cx, !has_crash);
     }
 
     pub(in crate::app) fn render_legal(&mut self, cx: &mut Cx, route: &routes::Route) {
@@ -618,6 +646,41 @@ impl App {
             return None;
         }
 
+        if self
+            .ui
+            .button(cx, ids!(settings_copy_crash_button))
+            .clicked(actions)
+        {
+            if let Some(log) = self
+                .crash_log_path
+                .as_deref()
+                .and_then(crate::crash_log::read_last_crash)
+            {
+                cx.share_text(&log);
+                self.ui
+                    .label(cx, ids!(settings_status))
+                    .set_text(cx, "Crash log ready to share or copy.");
+            } else {
+                self.ui
+                    .label(cx, ids!(settings_status))
+                    .set_text(cx, "No crash log recorded yet.");
+            }
+            return None;
+        }
+        if self
+            .ui
+            .button(cx, ids!(settings_clear_crash_button))
+            .clicked(actions)
+        {
+            if let Some(path) = self.crash_log_path.as_deref() {
+                crate::crash_log::clear_crash_log(path);
+            }
+            self.render_settings(cx);
+            self.ui
+                .label(cx, ids!(settings_status))
+                .set_text(cx, "Saved crash log cleared.");
+            return None;
+        }
         if self
             .ui
             .button(cx, ids!(settings_privacy_button))

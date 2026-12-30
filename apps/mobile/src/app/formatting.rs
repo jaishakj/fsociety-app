@@ -122,29 +122,40 @@ pub(in crate::app) fn product_sizes_for_category(
     }
 }
 
+fn checked_line_total(item: &fsociety_store::CartItem) -> Option<Decimal> {
+    let unit = Decimal::from_str(&item.price).ok()?;
+    unit.checked_mul(Decimal::from(item.quantity))
+}
+
 pub(crate) fn bag_line_total_text(item: &fsociety_store::CartItem) -> String {
-    let line_total =
-        Decimal::from_str(&item.price).unwrap_or_default() * Decimal::from(item.quantity);
-    format!("{} {line_total:.2}", item.currency)
+    match checked_line_total(item) {
+        Some(line_total) => format!("{} {line_total:.2}", item.currency),
+        None => format!("{} —", item.currency),
+    }
 }
 
 pub(in crate::app) fn format_bag_subtotal(items: &[fsociety_store::CartItem]) -> String {
-    let mut totals = Vec::<(String, Decimal)>::new();
+    let mut totals = Vec::<(String, Option<Decimal>)>::new();
     for item in items {
-        let line_total =
-            Decimal::from_str(&item.price).unwrap_or_default() * Decimal::from(item.quantity);
+        let line_total = checked_line_total(item);
         if let Some((_, total)) = totals
             .iter_mut()
             .find(|(currency, _)| currency == &item.currency)
         {
-            *total += line_total;
+            *total = match (*total, line_total) {
+                (Some(acc), Some(add)) => acc.checked_add(add),
+                _ => None,
+            };
         } else {
             totals.push((item.currency.clone(), line_total));
         }
     }
     totals
         .iter()
-        .map(|(currency, total)| format!("{currency} {total:.2}"))
+        .map(|(currency, total)| match total {
+            Some(value) => format!("{currency} {value:.2}"),
+            None => format!("{currency} —"),
+        })
         .collect::<Vec<_>>()
         .join(" · ")
 }
