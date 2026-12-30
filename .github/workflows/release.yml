@@ -1,0 +1,56 @@
+name: Release APK
+
+# Publishes the exact release APK from a successful Android APK CI run
+# as a GitHub Release asset. Update SOURCE_RUN_ID / EXPECTED_APK_SHA256
+# for each new release, then push a Fsociety-v* tag.
+on:
+  push:
+    tags: ["Fsociety-v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  actions: read
+
+env:
+  SOURCE_RUN_ID: "52587729839"
+  SOURCE_COMMIT: "d23d75ba2bff90670dfe52c5da2afa92aef1457f"
+  EXPECTED_APK_SHA256: "6ea7e5a328eb52b206e8a621aaf11fb66ced636af6e0dd447eddd0c6e4f471f6"
+
+jobs:
+  release:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Download APK artifact from source CI run
+        uses: actions/download-artifact@v4
+        with:
+          name: fsociety-android-arm64
+          run-id: ${{ env.SOURCE_RUN_ID }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: dist
+      - name: Verify release APK
+        run: |
+          ls -lh dist
+          test -f dist/fsociety-release-arm64.apk
+          echo "${EXPECTED_APK_SHA256}  dist/fsociety-release-arm64.apk" | sha256sum --check -
+      - name: Create or update GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          TAG="${GITHUB_REF_NAME}"
+          if [ "${GITHUB_REF_TYPE}" != "tag" ]; then
+            echo "workflow_dispatch runs only verify the artifact; push a Fsociety-v* tag to publish."
+            exit 0
+          fi
+          NOTES="FSOCIETY Android ${TAG} — water-drop Liquid Glass, iOS buttons/toggles, PortalList lists with no fixed-slot caps. Built by CI run #127 from commit ${SOURCE_COMMIT}. Release APK SHA-256: ${EXPECTED_APK_SHA256}. Install fsociety-release-arm64.apk (arm64); allow install from unknown sources if prompted."
+          if gh release view "${TAG}" --repo "${GITHUB_REPOSITORY}" >/dev/null 2>&1; then
+            gh release upload "${TAG}" dist/fsociety-release-arm64.apk --repo "${GITHUB_REPOSITORY}" --clobber
+          else
+            gh release create "${TAG}" dist/fsociety-release-arm64.apk \
+              --repo "${GITHUB_REPOSITORY}" \
+              --title "Fsociety ${TAG}" \
+              --notes "${NOTES}" \
+              --verify-tag \
+              --latest
+          fi
