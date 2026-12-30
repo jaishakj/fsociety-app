@@ -2923,10 +2923,7 @@ mod tests {
             category_name: "Dress".into(),
             size: None,
         };
-        assert_eq!(
-            super::formatting::bag_line_total_text(&huge_item),
-            "INR —"
-        );
+        assert_eq!(super::formatting::bag_line_total_text(&huge_item), "INR —");
         assert_eq!(format_bag_subtotal(&[huge_item]), "INR —");
 
         let bad_price = fsociety_store::CartItem {
@@ -2942,10 +2939,7 @@ mod tests {
             category_name: "Dress".into(),
             size: None,
         };
-        assert_eq!(
-            super::formatting::bag_line_total_text(&bad_price),
-            "INR —"
-        );
+        assert_eq!(super::formatting::bag_line_total_text(&bad_price), "INR —");
         assert_eq!(format_bag_subtotal(&[bad_price]), "INR —");
     }
 

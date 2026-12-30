@@ -44,9 +44,8 @@ pub(crate) fn format_crash_report(
     location: Option<&str>,
 ) -> String {
     let loc = location.unwrap_or("unknown location");
-    let raw = format!(
-        "version: {version}\ntime: {timestamp}\nlocation: {loc}\nmessage: {message}\n"
-    );
+    let raw =
+        format!("version: {version}\ntime: {timestamp}\nlocation: {loc}\nmessage: {message}\n");
     truncate_utf8(&raw, CRASH_LOG_MAX_BYTES).to_owned()
 }
 
