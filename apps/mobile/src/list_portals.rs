@@ -140,164 +140,171 @@ script_mod! {
 
             BagRow := View{
                 width: Fill
-                height: 152
+                height: 172
                 padding: Inset{bottom: 12}
 
                 RoundedView{
                     width: Fill
-                    height: 140
+                    height: 160
                     show_bg: true
-                    flow: Right
-                    spacing: 12
-                    padding: Inset{left: 12 right: 12 top: 10 bottom: 10}
-                    align: Align{y: 0.5}
+                    flow: Down
+                    spacing: 8
+                    padding: Inset{left: 10 right: 10 top: 10 bottom: 10}
                     draw_bg +: {
                         color: theme_panel
                         border_color: theme_glass_border_soft
                         border_size: 0.5
                         border_radius: 12.0
                     }
-                    RoundedView{
-                        width: 78
-                        height: 104
-                        align: Align{x: 0.5 y: 0.5}
-                        show_bg: true
-                        draw_bg.color: theme_panel_subtle
-                        draw_bg.border_radius: 8.0
-                        bag_row_image := Image{
+                    View{
+                        width: Fill
+                        height: 86
+                        flow: Right
+                        spacing: 10
+                        align: Align{y: 0.5}
+                        RoundedView{
+                            width: 64
+                            height: 86
+                            align: Align{x: 0.5 y: 0.5}
+                            show_bg: true
+                            draw_bg.color: theme_panel_subtle
+                            draw_bg.border_radius: 8.0
+                            bag_row_image := Image{
+                                width: Fill
+                                height: Fill
+                                fit: ImageFit.CropToFill
+                                downscale_to_drawn_size: true
+                            }
+                        }
+                        View{
                             width: Fill
                             height: Fill
-                            fit: ImageFit.CropToFill
-                            downscale_to_drawn_size: true
+                            flow: Down
+                            spacing: 4
+                            View{
+                                width: Fill
+                                height: Fit
+                                flow: Right
+                                spacing: 6
+                                align: Align{y: 0.0}
+                                bag_row_details := Label{
+                                    width: Fill
+                                    height: 52
+                                    draw_text +: {
+                                        color: theme_paper
+                                        text_style: theme.font_regular{font_size: 13.0}
+                                    }
+                                }
+                                bag_row_remove := Button{
+                                    text: ""
+                                    width: 44
+                                    height: 44
+                                    padding: Inset{left: 0 right: 0}
+                                    a11y: {role: Button label: "Remove from bag"}
+                                    draw_bg +: {
+                                        color: theme_glass_icon
+                                        border_color: theme_glass_border_soft
+                                        border_size: 0.5
+                                        border_radius: 22.0
+                                    }
+                                    draw_icon +: {
+                                        svg: crate_resource("self:resources/icon-close.svg")
+                                        color: theme_steel
+                                    }
+                                }
+                            }
+                            bag_row_line_total := Label{
+                                width: Fill
+                                height: 20
+                                draw_text +: {
+                                    color: theme_signal_price
+                                    text_style: theme.font_code{font_size: 14.0}
+                                }
+                            }
                         }
                     }
                     View{
                         width: Fill
-                        height: Fill
-                        flow: Down
-                        spacing: 4
-                        View{
-                            width: Fill
-                            height: Fit
-                            flow: Right
-                            spacing: 6
-                            align: Align{y: 0.5}
-                            bag_row_details := Label{
-                                width: Fill
-                                height: 42
-                                draw_text +: {
-                                    color: theme_paper
-                                    text_style: theme.font_regular{font_size: 14.0}
-                                }
+                        height: 44
+                        flow: Right
+                        spacing: 6
+                        align: Align{y: 0.5}
+                        bag_row_minus := Button{
+                            text: "-"
+                            width: 44
+                            height: 44
+                            padding: Inset{left: 0 right: 0}
+                            a11y: {role: Button label: "Decrease quantity"}
+                            draw_bg +: {
+                                color: theme_glass_button
+                                border_color: theme_glass_border_soft
+                                border_size: 0.5
+                                border_radius: 10.0
                             }
-                            bag_row_remove := Button{
-                                text: ""
-                                width: 48
-                                height: 48
-                                padding: Inset{left: 0 right: 0}
-                                a11y: {role: Button label: "Remove from bag"}
-                                draw_bg +: {
-                                    color: theme_glass_icon
-                                    border_color: theme_glass_border_soft
-                                    border_size: 0.5
-                                    border_radius: 24.0
-                                }
-                                draw_icon +: {
-                                    svg: crate_resource("self:resources/icon-close.svg")
-                                    color: theme_steel
-                                }
+                            draw_text +: {
+                                color: theme_paper
+                                text_style: theme.font_bold{font_size: 16.0}
                             }
                         }
-                        bag_row_line_total := Label{
-                            width: Fill
-                            height: 20
+                        bag_row_qty := Label{
+                            text: "1"
+                            width: 24
+                            align: Align{x: 0.5 y: 0.5}
                             draw_text +: {
-                                color: theme_signal_price
+                                color: theme_paper
                                 text_style: theme.font_code{font_size: 14.0}
                             }
                         }
-                        View{
-                            width: Fill
-                            height: 48
-                            flow: Right
-                            spacing: 6
-                            align: Align{y: 0.5}
-                            bag_row_minus := Button{
-                                text: "-"
-                                width: 48
-                                height: 48
-                                padding: Inset{left: 0 right: 0}
-                                a11y: {role: Button label: "Decrease quantity"}
-                                draw_bg +: {
-                                    color: theme_glass_button
-                                    border_color: theme_glass_border_soft
-                                    border_size: 0.5
-                                    border_radius: 10.0
-                                }
-                                draw_text +: {
-                                    color: theme_paper
-                                    text_style: theme.font_bold{font_size: 16.0}
-                                }
+                        bag_row_plus := Button{
+                            text: "+"
+                            width: 44
+                            height: 44
+                            padding: Inset{left: 0 right: 0}
+                            a11y: {role: Button label: "Increase quantity"}
+                            draw_bg +: {
+                                color: theme_glass_button
+                                border_color: theme_glass_border_soft
+                                border_size: 0.5
+                                border_radius: 10.0
                             }
-                            bag_row_qty := Label{
-                                text: "1"
-                                width: Fit
-                                draw_text +: {
-                                    color: theme_paper
-                                    text_style: theme.font_code{font_size: 14.0}
-                                }
+                            draw_text +: {
+                                color: theme_paper
+                                text_style: theme.font_bold{font_size: 16.0}
                             }
-                            bag_row_plus := Button{
-                                text: "+"
-                                width: 48
-                                height: 48
-                                padding: Inset{left: 0 right: 0}
-                                a11y: {role: Button label: "Increase quantity"}
-                                draw_bg +: {
-                                    color: theme_glass_button
-                                    border_color: theme_glass_border_soft
-                                    border_size: 0.5
-                                    border_radius: 10.0
-                                }
-                                draw_text +: {
-                                    color: theme_paper
-                                    text_style: theme.font_bold{font_size: 16.0}
-                                }
+                        }
+                        Filler{}
+                        bag_row_save := Button{
+                            text: "Save"
+                            width: 64
+                            height: 44
+                            padding: Inset{left: 8 right: 8}
+                            a11y: {role: Button label: "Save item for later"}
+                            draw_bg +: {
+                                color: theme_glass_button
+                                border_color: theme_glass_border_soft
+                                border_size: 0.5
+                                border_radius: 10.0
                             }
-                            Filler{}
-                            bag_row_save := Button{
-                                text: "Save"
-                                width: 56
-                                height: 48
-                                padding: Inset{left: 6 right: 6}
-                                a11y: {role: Button label: "Save item for later"}
-                                draw_bg +: {
-                                    color: theme_glass_button
-                                    border_color: theme_glass_border_soft
-                                    border_size: 0.5
-                                    border_radius: 24.0
-                                }
-                                draw_text +: {
-                                    color: theme_paper
-                                    text_style: theme.font_bold{font_size: 11.0}
-                                }
+                            draw_text +: {
+                                color: theme_paper
+                                text_style: theme.font_bold{font_size: 12.0}
                             }
-                            bag_row_open := Button{
-                                text: "View"
-                                width: 56
-                                height: 48
-                                padding: Inset{left: 6 right: 6}
-                                a11y: {role: Button label: "View product details"}
-                                draw_bg +: {
-                                    color: theme_glass_button
-                                    border_color: theme_glass_border_soft
-                                    border_size: 0.5
-                                    border_radius: 24.0
-                                }
-                                draw_text +: {
-                                    color: theme_paper
-                                    text_style: theme.font_bold{font_size: 11.0}
-                                }
+                        }
+                        bag_row_open := Button{
+                            text: "View"
+                            width: 64
+                            height: 44
+                            padding: Inset{left: 8 right: 8}
+                            a11y: {role: Button label: "View product details"}
+                            draw_bg +: {
+                                color: theme_glass_button
+                                border_color: theme_glass_border_soft
+                                border_size: 0.5
+                                border_radius: 10.0
+                            }
+                            draw_text +: {
+                                color: theme_paper
+                                text_style: theme.font_bold{font_size: 12.0}
                             }
                         }
                     }
@@ -324,16 +331,16 @@ script_mod! {
 
             WishlistRow := View{
                 width: Fill
-                height: 128
+                height: 138
                 padding: Inset{bottom: 12}
 
                 RoundedView{
                     width: Fill
-                    height: 116
+                    height: 126
                     show_bg: true
                     flow: Right
-                    spacing: 12
-                    padding: Inset{left: 12 right: 12 top: 10 bottom: 10}
+                    spacing: 10
+                    padding: Inset{left: 10 right: 10 top: 10 bottom: 10}
                     align: Align{y: 0.5}
                     draw_bg +: {
                         color: theme_panel
@@ -355,46 +362,59 @@ script_mod! {
                             downscale_to_drawn_size: true
                         }
                     }
-                    wish_row_details := Label{
+                    View{
                         width: Fill
-                        height: 68
-                        draw_text +: {
-                            color: theme_paper
-                            text_style: theme.font_regular{font_size: 14.0}
+                        height: Fill
+                        flow: Down
+                        spacing: 6
+                        wish_row_details := Label{
+                            width: Fill
+                            height: 54
+                            draw_text +: {
+                                color: theme_paper
+                                text_style: theme.font_regular{font_size: 13.0}
+                            }
                         }
-                    }
-                    wish_row_open := Button{
-                        text: "Open"
-                        width: 60
-                        height: 48
-                        padding: Inset{left: 8 right: 8}
-                        a11y: {role: Button label: "Open saved piece"}
-                        draw_bg +: {
-                            color: theme_glass_button
-                            border_color: theme_glass_border_soft
-                            border_size: 0.5
-                            border_radius: 10.0
-                        }
-                        draw_text +: {
-                            color: theme_paper
-                            text_style: theme.font_bold{font_size: 12.0}
-                        }
-                    }
-                    wish_row_remove := Button{
-                        text: ""
-                        width: 48
-                        height: 48
-                        padding: Inset{left: 0 right: 0}
-                        a11y: {role: Button label: "Remove from saved"}
-                        draw_bg +: {
-                            color: theme_glass_icon
-                            border_color: theme_glass_border_soft
-                            border_size: 0.5
-                            border_radius: 24.0
-                        }
-                        draw_icon +: {
-                            svg: crate_resource("self:resources/icon-close.svg")
-                            color: theme_steel
+                        View{
+                            width: Fill
+                            height: 44
+                            flow: Right
+                            spacing: 8
+                            align: Align{y: 0.5}
+                            wish_row_open := Button{
+                                text: "Open piece"
+                                width: Fill
+                                height: 44
+                                padding: Inset{left: 12 right: 12}
+                                a11y: {role: Button label: "Open saved piece"}
+                                draw_bg +: {
+                                    color: theme_glass_button
+                                    border_color: theme_glass_border_soft
+                                    border_size: 0.5
+                                    border_radius: 10.0
+                                }
+                                draw_text +: {
+                                    color: theme_paper
+                                    text_style: theme.font_bold{font_size: 12.0}
+                                }
+                            }
+                            wish_row_remove := Button{
+                                text: ""
+                                width: 44
+                                height: 44
+                                padding: Inset{left: 0 right: 0}
+                                a11y: {role: Button label: "Remove from saved"}
+                                draw_bg +: {
+                                    color: theme_glass_icon
+                                    border_color: theme_glass_border_soft
+                                    border_size: 0.5
+                                    border_radius: 10.0
+                                }
+                                draw_icon +: {
+                                    svg: crate_resource("self:resources/icon-close.svg")
+                                    color: theme_steel
+                                }
+                            }
                         }
                     }
                 }
@@ -648,12 +668,12 @@ script_mod! {
                     width: Fill
                     height: Fit
                     show_bg: true
-                    padding: Inset{top: 6 bottom: 6 left: 8 right: 8}
+                    padding: Inset{top: 6 bottom: 6 left: 6 right: 6}
                     draw_bg +: {
                         color: theme_kicks_surface
                         border_color: theme_kicks_steel_border
-                        border_size: 0.75
-                        border_radius: 26.0
+                        border_size: 0.5
+                        border_radius: 14.0
                     }
                     View{
                         width: Fill
@@ -685,7 +705,7 @@ script_mod! {
                         color: theme_kicks_raised
                         border_color: theme_kicks_steel_border
                         border_size: 0.5
-                        border_radius: 24.0
+                        border_radius: 10.0
                     }
                     draw_text +: {
                         color: theme_paper
@@ -723,7 +743,7 @@ script_mod! {
                                 color: theme_kicks_raised
                                 border_color: theme_kicks_steel_border
                                 border_size: 0.5
-                                border_radius: 24.0
+                                border_radius: 10.0
                             }
                             draw_text +: {
                                 color: theme_paper
@@ -739,7 +759,7 @@ script_mod! {
                                 color: theme_kicks_raised
                                 border_color: theme_kicks_steel_border
                                 border_size: 0.5
-                                border_radius: 24.0
+                                border_radius: 10.0
                             }
                             draw_text +: {
                                 color: theme_paper
@@ -1097,7 +1117,7 @@ script_mod! {
                         color: theme_panel
                         border_color: theme_glass_border_soft
                         border_size: 0.5
-                        border_radius: 24.0
+                        border_radius: 10.0
                     }
                     draw_text +: {
                         color: theme_paper

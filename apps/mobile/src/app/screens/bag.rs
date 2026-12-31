@@ -54,7 +54,7 @@ impl App {
         }
         self.ui
             .widget(cx, ids!(account_bag_chip))
-            .set_text(cx, &format!("BAG ({count})"));
+            .set_text(cx, &format!("Bag ({count})"));
 
         let is_empty = self.persistent_state.cart.items.is_empty();
         self.ui

@@ -164,7 +164,7 @@ script_mod! {
         width: Fill
         height: 48
         draw_label +: {
-            text_style: theme.font_regular{font_size: 17.0}
+            text_style: theme.font_regular{font_size: 14.0}
             color: #(ScriptValue::from_color(fsociety_theme::PAPER.to_rgba_u32()))
         }
     }

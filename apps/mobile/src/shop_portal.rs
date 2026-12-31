@@ -171,7 +171,7 @@ script_mod! {
                                 width: Fill
                                 height: 18
                                 draw_text +: {
-                                    color: theme_paper
+                                    color: theme_signal_price
                                     text_style: theme.font_code{font_size: 13.0}
                                 }
                             }
@@ -293,7 +293,7 @@ script_mod! {
                                 width: Fill
                                 height: 18
                                 draw_text +: {
-                                    color: theme_paper
+                                    color: theme_signal_price
                                     text_style: theme.font_code{font_size: 13.0}
                                 }
                             }

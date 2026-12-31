@@ -28,7 +28,7 @@ impl App {
             .set_text(cx, &count_label);
         self.ui
             .widget(cx, ids!(account_saved_chip))
-            .set_text(cx, &format!("SAVED ({count})"));
+            .set_text(cx, &format!("Saved ({count})"));
 
         let is_empty = self.persistent_state.wishlist.items.is_empty();
         self.ui
@@ -57,7 +57,7 @@ impl App {
         let cat_count = wishlist_category_count(&self.persistent_state.wishlist.items);
         let heading = format!("{count} saved piece{}", if count == 1 { "" } else { "s" });
         let intro = format!(
-            "Across {cat_count} categor{} · tap Open for sizes and details, or X to remove.",
+            "Across {cat_count} categor{} · tap Open for details, or remove anytime.",
             if cat_count == 1 { "y" } else { "ies" }
         );
         self.set_label_if_changed(cx, ids!(wishlist_heading), &heading);

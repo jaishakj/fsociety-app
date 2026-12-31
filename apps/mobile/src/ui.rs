@@ -331,7 +331,7 @@ script_mod! {
                 spacing: 2
                 padding: Inset{left: 10 right: 10 top: 2 bottom: 8}
                 catalogue_name := DisplayLabel{text: "" height: 34 draw_text.color: theme_paper draw_text.text_style.font_size: 13.0}
-                catalogue_price := MonoLabel{text: "" height: 18 draw_text.color: theme_paper draw_text.text_style.font_size: 13.0}
+                catalogue_price := MonoLabel{text: "" height: 18 draw_text.color: theme_signal_price draw_text.text_style.font_size: 13.0}
                 View{
                     width: Fill
                     height: 16
@@ -359,7 +359,7 @@ script_mod! {
                 border_color_hover: theme_glass_border_none
                 border_color_down: theme_glass_border_none
                 border_size: 0.0
-                border_radius: 16.0
+                border_radius: 12.0
             }
         }
         View{
@@ -1626,19 +1626,39 @@ script_mod! {
                                     checkout_sign_in_button := GhostButton{text: "Go to sign in" width: Fill height: 48}
                                 }
                                 MonoLabel{text: "DELIVERY DETAILS" draw_text.color: theme_signal draw_text.text_style.font_size: 11.0}
+                                MonoLabel{text: "RECIPIENT NAME" draw_text.color: theme_steel draw_text.text_style.font_size: 11.0}
                                 checkout_name_input := GlassTextInput{width: Fill height: 48 empty_text: "Recipient name"}
+                                MonoLabel{text: "EMAIL ADDRESS" draw_text.color: theme_steel draw_text.text_style.font_size: 11.0}
                                 checkout_email_input := GlassTextInput{width: Fill height: 48 empty_text: "Email address"}
+                                MonoLabel{text: "PHONE NUMBER" draw_text.color: theme_steel draw_text.text_style.font_size: 11.0}
                                 checkout_phone_input := GlassTextInput{width: Fill height: 48 empty_text: "Phone number (10+ digits)"}
+                                MonoLabel{text: "ADDRESS LINE 1" draw_text.color: theme_steel draw_text.text_style.font_size: 11.0}
                                 checkout_address_1_input := GlassTextInput{width: Fill height: 48 empty_text: "Address line 1"}
+                                MonoLabel{text: "ADDRESS LINE 2 (OPTIONAL)" draw_text.color: theme_steel draw_text.text_style.font_size: 11.0}
                                 checkout_address_2_input := GlassTextInput{width: Fill height: 48 empty_text: "Address line 2 (optional)"}
                                 View{
                                     width: Fill
-                                    height: 48
+                                    height: Fit
                                     flow: Right
                                     spacing: 8
-                                    checkout_city_input := GlassTextInput{width: Fill height: 48 empty_text: "City"}
-                                    checkout_state_input := GlassTextInput{width: Fill height: 48 empty_text: "State"}
+                                    View{
+                                        width: Fill
+                                        height: Fit
+                                        flow: Down
+                                        spacing: 4
+                                        MonoLabel{text: "CITY" draw_text.color: theme_steel draw_text.text_style.font_size: 11.0}
+                                        checkout_city_input := GlassTextInput{width: Fill height: 48 empty_text: "City"}
+                                    }
+                                    View{
+                                        width: Fill
+                                        height: Fit
+                                        flow: Down
+                                        spacing: 4
+                                        MonoLabel{text: "STATE" draw_text.color: theme_steel draw_text.text_style.font_size: 11.0}
+                                        checkout_state_input := GlassTextInput{width: Fill height: 48 empty_text: "State"}
+                                    }
                                 }
+                                MonoLabel{text: "PIN CODE" draw_text.color: theme_steel draw_text.text_style.font_size: 11.0}
                                 View{
                                     width: Fill
                                     height: 48
@@ -1647,6 +1667,7 @@ script_mod! {
                                     checkout_pincode_input := GlassTextInput{width: Fill height: 48 empty_text: "6-digit PIN code"}
                                     checkout_pincode_check_button := GhostButton{text: "Check PIN" width: 104 height: 48}
                                 }
+                                MonoLabel{text: "COUNTRY" draw_text.color: theme_steel draw_text.text_style.font_size: 11.0}
                                 checkout_country_input := GlassTextInput{width: Fill height: 48 empty_text: "Country (default India)"}
                                 checkout_serviceability_status := BodyLabel{
                                     text: "Enter a 6-digit PIN code to check delivery and COD."
@@ -1701,6 +1722,12 @@ script_mod! {
                                         flow: Right
                                         BodyLabel{text: "COD fee" width: Fill draw_text.color: theme_steel draw_text.text_style.font_size: 13.0}
                                         checkout_cod_fee_label := MonoFitLabel{text: "Enter PIN" width: Fit draw_text.color: theme_paper draw_text.text_style.font_size: 13.0}
+                                    }
+                                    View{
+                                        width: Fill
+                                        height: 0.5
+                                        show_bg: true
+                                        draw_bg.color: theme_glass_border_soft
                                     }
                                     View{
                                         width: Fill
@@ -1795,8 +1822,10 @@ script_mod! {
                                 width: Fill
                                 height: Fit
                                 flow: Down
-                                spacing: 10
+                                spacing: 8
+                                MonoLabel{text: "ORDER NUMBER" draw_text.color: theme_steel draw_text.text_style.font_size: 11.0}
                                 order_track_number_input := GlassTextInput{width: Fill height: 48 empty_text: "Order number (e.g. FS-...)"}
+                                MonoLabel{text: "ORDER EMAIL" draw_text.color: theme_steel draw_text.text_style.font_size: 11.0}
                                 order_track_email_input := GlassTextInput{width: Fill height: 48 empty_text: "Order email address"}
                                 order_track_submit_button := PrimaryButton{text: "Look up order" width: Fill height: 50}
                             }
@@ -1977,10 +2006,13 @@ script_mod! {
                                 width: Fill
                                 height: Fit
                                 flow: Down
-                                spacing: 12
+                                spacing: 8
                                 account_auth_title := DisplayLabel{text: "Welcome back" draw_text.color: theme_paper draw_text.text_style.font_size: 20.0}
+                                MonoLabel{text: "NAME" draw_text.color: theme_steel draw_text.text_style.font_size: 11.0}
                                 account_display_name_input := GlassTextInput{width: Fill height: 48 empty_text: "Your name"}
+                                MonoLabel{text: "EMAIL ADDRESS" draw_text.color: theme_steel draw_text.text_style.font_size: 11.0}
                                 account_email_input := GlassTextInput{width: Fill height: 48 empty_text: "Email address"}
+                                MonoLabel{text: "PASSWORD" draw_text.color: theme_steel draw_text.text_style.font_size: 11.0}
                                 account_password_input := GlassTextInput{width: Fill height: 48 empty_text: "Password" is_password: true}
                                 account_auth_status := BodyLabel{text: "Your FSOCIETY website login works here too." draw_text.color: theme_steel draw_text.text_style.font_size: 12.0}
                                 View{
@@ -2000,12 +2032,19 @@ script_mod! {
                                 spacing: 12
                                 account_signed_in_label := DisplayLabel{text: "Signed in" draw_text.color: theme_paper draw_text.text_style.font_size: 20.0}
                                 MonoLabel{text: "SHIPPING DETAILS" draw_text.color: theme_signal draw_text.text_style.font_size: 11.0}
+                                MonoLabel{text: "PHONE NUMBER" draw_text.color: theme_steel draw_text.text_style.font_size: 11.0}
                                 account_phone_input := GlassTextInput{width: Fill height: 48 empty_text: "Phone number"}
+                                MonoLabel{text: "ADDRESS LINE 1" draw_text.color: theme_steel draw_text.text_style.font_size: 11.0}
                                 account_address_1_input := GlassTextInput{width: Fill height: 48 empty_text: "Address line 1"}
+                                MonoLabel{text: "ADDRESS LINE 2 (OPTIONAL)" draw_text.color: theme_steel draw_text.text_style.font_size: 11.0}
                                 account_address_2_input := GlassTextInput{width: Fill height: 48 empty_text: "Address line 2 (optional)"}
+                                MonoLabel{text: "CITY" draw_text.color: theme_steel draw_text.text_style.font_size: 11.0}
                                 account_city_input := GlassTextInput{width: Fill height: 48 empty_text: "City"}
+                                MonoLabel{text: "STATE OR REGION" draw_text.color: theme_steel draw_text.text_style.font_size: 11.0}
                                 account_region_input := GlassTextInput{width: Fill height: 48 empty_text: "State or region"}
+                                MonoLabel{text: "POSTAL CODE" draw_text.color: theme_steel draw_text.text_style.font_size: 11.0}
                                 account_postal_input := GlassTextInput{width: Fill height: 48 empty_text: "Postal code"}
+                                MonoLabel{text: "COUNTRY" draw_text.color: theme_steel draw_text.text_style.font_size: 11.0}
                                 account_country_input := GlassTextInput{width: Fill height: 48 empty_text: "Country"}
                                 account_profile_status := BodyLabel{text: "Save your shipping details to your account." draw_text.color: theme_steel draw_text.text_style.font_size: 12.0}
                                 View{
@@ -2259,7 +2298,7 @@ script_mod! {
                             height: Fill
                             flow: Down
                             spacing: 12
-                            padding: Inset{top: 16 bottom: 16 left: 16 right: 16}
+                            padding: Inset{top: 16 bottom: 16 left: 12 right: 12}
                             draw_bg.color: theme_glass_surface
                             draw_bg.border_radius: 12.0
                             MonoLabel{text: "BAG / CHECKOUT" draw_text.color: theme_signal draw_text.text_style.font_size: 11.0}
@@ -2324,13 +2363,13 @@ script_mod! {
                             height: Fill
                             flow: Down
                             spacing: 12
-                            padding: Inset{top: 16 bottom: 16 left: 16 right: 16}
+                            padding: Inset{top: 16 bottom: 16 left: 12 right: 12}
                             draw_bg.color: theme_glass_surface
                             draw_bg.border_radius: 12.0
                             MonoLabel{text: "SAVED / WISHLIST" draw_text.color: theme_signal draw_text.text_style.font_size: 11.0}
                             wishlist_heading := DisplayLabel{text: "Your saved pieces." draw_text.color: theme_paper draw_text.text_style.font_size: 22.0}
                             wishlist_intro := BodyLabel{
-                                text: "Tap Open on any saved piece to view sizes and details, or tap X to remove it."
+                                text: "Tap Open on any saved piece to view details, or remove anytime."
                                 draw_text.color: theme_steel
                                 draw_text.text_style.font_size: 14.0
                             }
@@ -2619,15 +2658,15 @@ script_mod! {
                                 width: Fill
                                 height: 56
                                 flow: Right
-                                spacing: 6
+                                spacing: 4
                                 align: Align{y: 0.5}
-                                padding: Inset{left: 10 right: 8 top: 4 bottom: 4}
+                                padding: Inset{left: 8 right: 8 top: 4 bottom: 4}
                                 draw_bg.border_radius: 14.0
-                                MonoFitLabel{text: "DISCOVER" width: Fit draw_text.color: theme_signal draw_text.text_style.font_size: 11}
-                                search_trending_0 := SettingChip{text: "Dress" width: Fill height: 48 padding: Inset{left: 8 right: 8} draw_bg.border_radius: 10.0 draw_text.text_style.font_size: 11.0}
-                                search_trending_1 := SettingChip{text: "Footwear" width: Fill height: 48 padding: Inset{left: 8 right: 8} draw_bg.border_radius: 10.0 draw_text.text_style.font_size: 11.0}
-                                search_trending_2 := SettingChip{text: "Outerwear" width: Fill height: 48 padding: Inset{left: 8 right: 8} draw_bg.border_radius: 10.0 draw_text.text_style.font_size: 11.0}
-                                search_trending_3 := SettingChip{text: "New" width: Fill height: 48 padding: Inset{left: 8 right: 8} draw_bg.border_radius: 10.0 draw_text.text_style.font_size: 11.0}
+                                MonoFitLabel{text: "TOP" width: Fit draw_text.color: theme_signal draw_text.text_style.font_size: 11.0}
+                                search_trending_0 := SettingChip{text: "Dress" width: Fill height: 48 padding: Inset{left: 4 right: 4} draw_bg.border_radius: 10.0 draw_text.text_style.font_size: 11.0}
+                                search_trending_1 := SettingChip{text: "Footwear" width: Fill height: 48 padding: Inset{left: 4 right: 4} draw_bg.border_radius: 10.0 draw_text.text_style.font_size: 11.0}
+                                search_trending_2 := SettingChip{text: "Outerwear" width: Fill height: 48 padding: Inset{left: 4 right: 4} draw_bg.border_radius: 10.0 draw_text.text_style.font_size: 11.0}
+                                search_trending_3 := SettingChip{text: "New" width: Fill height: 48 padding: Inset{left: 4 right: 4} draw_bg.border_radius: 10.0 draw_text.text_style.font_size: 11.0}
                             }
                         }
                     }
