@@ -15,8 +15,8 @@ permissions:
   actions: read
 
 env:
-  SOURCE_RUN_ID: "52743084765"
-  SOURCE_COMMIT: "ce5288aff814588c7ff8f5ef45964d7634845cd6"
+  SOURCE_RUN_ID: "52869975405"
+  SOURCE_COMMIT: "f7d71a82b128e35590af5a574f115fac510bc8b2"
   EXPECTED_APK_SHA256: ""
 
 jobs:
@@ -50,7 +50,7 @@ jobs:
             echo "workflow_dispatch runs only verify the artifact; push a Fsociety-v* tag to publish."
             exit 0
           fi
-          NOTES="FSOCIETY Android \ - lag root-cause fix: 3D Kaiyo mascot removed (2D mascot identity kept), live backdrop glass capture eliminated for opaque chrome, idle animation loops stopped (settled screen zero frames), card/button/stage shaders simplified for Mali-G52, image cache tuned, perf budget invariants in CI. Built by CI run #149 from commit \. Release APK SHA-256: \. Install fsociety-release-arm64.apk (arm64)."
+          NOTES="FSOCIETY Android ${TAG} - ecommerce completeness: real COD checkout in-app (address form prefilled from account, PIN delivery check, promo validation, exact Decimal totals, idempotent order placement, order confirmation), order tracking, PDP fabric/care/length/blouse details, delivery check and out-of-stock Notify me, forgot password. Prepaid payment stays on the website. Built by CI run #155 from commit ${SOURCE_COMMIT}. Release APK SHA-256: ${APK_SHA256}. Install fsociety-release-arm64.apk (arm64)."
           if gh release view "${TAG}" --repo "${GITHUB_REPOSITORY}" >/dev/null 2>&1; then
             gh release upload "${TAG}" dist/fsociety-release-arm64.apk --repo "${GITHUB_REPOSITORY}" --clobber
             gh release edit "${TAG}" --repo "${GITHUB_REPOSITORY}" --notes "${NOTES}" --draft=false --latest
