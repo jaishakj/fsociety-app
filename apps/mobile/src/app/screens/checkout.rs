@@ -45,7 +45,6 @@ pub(in crate::app) struct ValidatedCheckout {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(in crate::app) struct CheckoutTotals {
-    pub subtotal: Decimal,
     pub discount: Decimal,
     pub shipping_fee: Option<Decimal>,
     pub cod_fee: Option<Decimal>,
@@ -88,10 +87,7 @@ pub(in crate::app) fn validate_checkout_form(
     }
     let phone_number = form.phone_number.trim();
     let phone_len = phone_number.chars().count();
-    let digit_count = phone_number
-        .chars()
-        .filter(|ch| ch.is_ascii_digit())
-        .count();
+    let digit_count = phone_number.chars().filter(char::is_ascii_digit).count();
     if !(10..=32).contains(&phone_len) || digit_count < 10 {
         return Err("Enter a valid phone number (at least 10 digits).".to_owned());
     }
@@ -171,7 +167,6 @@ pub(in crate::app) fn compute_checkout_totals(
 ) -> CheckoutTotals {
     if let Some(promo) = promo.filter(|p| p.valid) {
         return CheckoutTotals {
-            subtotal,
             discount: promo.discount_inr,
             shipping_fee: Some(promo.shipping_fee_inr),
             cod_fee: Some(promo.cod_fee_inr),
@@ -191,7 +186,6 @@ pub(in crate::app) fn compute_checkout_totals(
         let cod_fee = svc.cod_fee_inr.unwrap_or(Decimal::ZERO);
         let total = subtotal + shipping_fee + cod_fee;
         return CheckoutTotals {
-            subtotal,
             discount: Decimal::ZERO,
             shipping_fee: Some(shipping_fee),
             cod_fee: Some(cod_fee),
@@ -200,7 +194,6 @@ pub(in crate::app) fn compute_checkout_totals(
         };
     }
     CheckoutTotals {
-        subtotal,
         discount: Decimal::ZERO,
         shipping_fee: None,
         cod_fee: None,
