@@ -26,6 +26,7 @@ const _: () = assert!(GLASS_QUAD_BUDGET >= 2 && GLASS_QUAD_BUDGET <= 12);
 /// through via normal alpha blending while preserving readability of light
 /// `PAPER` / `GLASS_EDGE_LIGHT` dock labels over bright product photography.
 pub const GLASS_CENTRE_ALPHA: f32 = 0.72;
+#[allow(dead_code)]
 pub const GLASS_OPAQUE_ALPHA: f32 = 1.0;
 
 /// Edge-band thickness (dp), sourced from theme tokens (`26.0`).
@@ -36,13 +37,19 @@ pub const GLASS_COLOUR_SPLIT: f32 = fsociety_theme::GLASS_COLOUR_SPLIT;
 
 /// Subtle cool contrast/saturation-fake tint lift in the glass centre
 /// (derived from `GLASS_SATURATION = 1.16` without sampling the backdrop).
+#[allow(dead_code)]
 pub const GLASS_SATURATION_LIFT: f32 = 0.06;
 
 /// Specular rim and inner shadow strengths at rest (`press_lift = 0.0`).
+#[allow(dead_code)]
 pub const GLASS_SPECULAR_TOP_STRENGTH: f32 = 0.28;
+#[allow(dead_code)]
 pub const GLASS_SPECULAR_BOT_STRENGTH: f32 = 0.12;
+#[allow(dead_code)]
 pub const GLASS_INNER_SHADOW_STRENGTH: f32 = 0.30;
+#[allow(dead_code)]
 pub const GLASS_HAIRLINE_ALPHA: f32 = 0.22;
+#[allow(dead_code)]
 pub const GLASS_FRINGE_STRENGTH: f32 = 0.24;
 
 // Adaptive quality governor thresholds.
@@ -84,6 +91,7 @@ impl GlassQualityTier {
         }
     }
 
+    #[allow(dead_code)]
     pub const fn label(self) -> &'static str {
         match self {
             Self::Full => "analytic-full",
@@ -113,7 +121,7 @@ impl GlassQualityTier {
 /// Downgrades quickly when jank ratio is `>=15%`; upgrades slowly only after
 /// 4 consecutive stable windows (`<=3%` janky) and a cooldown period.
 /// Reduced-motion, reduced-transparency, or low-memory overrides force `Opaque`.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, Default)]
 pub struct GlassQualityGovernor {
     auto_tier: GlassQualityTier,
     reduced_motion: bool,
@@ -126,24 +134,6 @@ pub struct GlassQualityGovernor {
     last_jank_ratio: f64,
     stable_windows: u32,
     last_change_secs: Option<f64>,
-}
-
-impl Default for GlassQualityGovernor {
-    fn default() -> Self {
-        Self {
-            auto_tier: GlassQualityTier::Full,
-            reduced_motion: false,
-            reduced_transparency: false,
-            low_memory: false,
-            ema_ms: 0.0,
-            ema_initialized: false,
-            window_frames: 0,
-            window_janky: 0,
-            last_jank_ratio: 0.0,
-            stable_windows: 0,
-            last_change_secs: None,
-        }
-    }
 }
 
 impl GlassQualityGovernor {
