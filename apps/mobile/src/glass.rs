@@ -181,7 +181,7 @@ impl GlassQualityGovernor {
     /// Record one frame duration in milliseconds and the monotonic timestamp.
     /// Returns `Some(new_tier)` only when the effective quality tier changed.
     pub fn record_frame(&mut self, ms: f64, now_secs: f64) -> Option<GlassQualityTier> {
-        if !ms.is_finite() || ms <= 0.0 || ms > 5_000.0 {
+        if !ms.is_finite() || !now_secs.is_finite() || ms <= 0.0 || ms > 5_000.0 {
             return None;
         }
         if !self.ema_initialized {
@@ -569,5 +569,26 @@ mod tests {
             gov.set_overrides(4.0, false, false, false),
             Some(GlassQualityTier::Full)
         );
+    }
+
+    #[test]
+    fn governor_ignores_nan_negative_inf_and_huge_frame_times() {
+        let mut gov = GlassQualityGovernor::default();
+        for bad_ms in [
+            f64::NAN,
+            -16.0,
+            0.0,
+            f64::INFINITY,
+            f64::NEG_INFINITY,
+            10_000.0,
+        ] {
+            for _ in 0..GOVERNOR_WINDOW_FRAMES {
+                assert_eq!(gov.record_frame(bad_ms, 1.0), None);
+            }
+        }
+        assert_eq!(gov.effective_tier(), GlassQualityTier::Full);
+        assert_eq!(gov.ema_ms(), 0.0);
+        assert_eq!(gov.record_frame(16.0, f64::NAN), None);
+        assert_eq!(gov.effective_tier(), GlassQualityTier::Full);
     }
 }

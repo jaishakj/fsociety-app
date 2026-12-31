@@ -544,6 +544,14 @@ pub struct AuthSession {
     refresh_gate: Mutex<()>,
 }
 
+const MAX_TOKEN_TTL_SECS: u64 = 365 * 24 * 3600;
+
+fn compute_token_expiry(now: DateTime<Utc>, expires_in: u64) -> DateTime<Utc> {
+    let clamped = expires_in.min(MAX_TOKEN_TTL_SECS) as i64;
+    let delta = chrono::Duration::try_seconds(clamped).unwrap_or_else(chrono::Duration::zero);
+    now.checked_add_signed(delta).unwrap_or(now)
+}
+
 impl AuthSession {
     pub fn new(api: ApiClient) -> Result<Self, ApiError> {
         let secure_store = SecureTokenStore;
@@ -560,8 +568,7 @@ impl AuthSession {
     }
 
     fn persist(&self, tokens: TokenPair) -> Result<(), ApiError> {
-        let expires_at =
-            Utc::now() + chrono::Duration::seconds(tokens.expires_in.min(i64::MAX as u64) as i64);
+        let expires_at = compute_token_expiry(Utc::now(), tokens.expires_in);
         let session = StoredSession { tokens, expires_at };
         self.secure_store.save(&session)?;
         self.api
@@ -633,8 +640,7 @@ impl AuthSession {
                 return Ok(None);
             }
         };
-        let expires_at = Utc::now()
-            + chrono::Duration::seconds(refreshed.expires_in.min(i64::MAX as u64) as i64);
+        let expires_at = compute_token_expiry(Utc::now(), refreshed.expires_in);
         let next = StoredSession {
             tokens: refreshed,
             expires_at,
@@ -1466,5 +1472,111 @@ mod tests {
         for bad in ["", "   ", ".", "..", "FS/1", "FS?a=1", "FS..1", "a b"] {
             assert!(validate_order_number(bad).is_err(), "accepted {bad:?}");
         }
+    }
+
+    #[test]
+    fn compute_token_expiry_handles_extreme_expires_in_without_panic() {
+        let now = Utc::now();
+        assert_eq!(compute_token_expiry(now, 0), now);
+        assert!(compute_token_expiry(now, 900) > now);
+        let max_clamped = compute_token_expiry(now, u64::MAX);
+        assert!(max_clamped > now);
+        assert_eq!((max_clamped - now).num_seconds(), MAX_TOKEN_TTL_SECS as i64);
+        let i64_max = compute_token_expiry(now, i64::MAX as u64);
+        assert_eq!((i64_max - now).num_seconds(), MAX_TOKEN_TTL_SECS as i64);
+    }
+
+    #[test]
+    fn malformed_order_promo_serviceability_and_concept_json_degrade_safely() {
+        // Missing/wrong-type required fields must fail decode cleanly (no panic).
+        for bad in [
+            r#"{}"#,
+            r#"{"valid":"yes","discount_inr":"0","shipping_fee_inr":"0","cod_fee_inr":"0","total_inr":"0"}"#,
+            r#"{"valid":true,"discount_inr":null,"shipping_fee_inr":"0","cod_fee_inr":"0","total_inr":"0"}"#,
+        ] {
+            assert!(
+                serde_json::from_str::<PromoValidateResponse>(bad).is_err(),
+                "expected promo decode error for {bad:?}"
+            );
+        }
+
+        for bad in [
+            r#"{}"#,
+            r#"{"pincode":560001,"serviceable":true,"cod_available":true}"#,
+            r#"{"pincode":"560001","serviceable":"true","cod_available":true}"#,
+        ] {
+            assert!(
+                serde_json::from_str::<ServiceabilityResponse>(bad).is_err(),
+                "expected serviceability decode error for {bad:?}"
+            );
+        }
+
+        // Valid shapes with empty arrays, unicode/emoji/RTL, extremely long strings,
+        // duplicate IDs, invalid dates/URLs, zero/negative prices must decode without panic.
+        let long_name = "أزياء ✨ ".repeat(200);
+        let raw = serde_json::json!({
+            "items": [
+                {
+                    "id": "dup-1",
+                    "name": long_name,
+                    "slug": "rtl-piece",
+                    "description": null,
+                    "price": "0.00",
+                    "currency": "INR",
+                    "stock": 0,
+                    "status": "published",
+                    "category": {"id": "c1", "name": "Dresses", "slug": "dress"},
+                    "images": []
+                },
+                {
+                    "id": "dup-1",
+                    "name": "Negative Price Fixture",
+                    "slug": "neg-price",
+                    "description": "",
+                    "price": "-10.00",
+                    "currency": "INR",
+                    "stock": u32::MAX,
+                    "status": "published",
+                    "category": {"id": "c1", "name": "Dresses", "slug": "dress"},
+                    "images": [{"id": "img-1", "url": "not-a-valid-url", "alt": null, "position": -5}]
+                }
+            ],
+            "total": 2,
+            "page": 1,
+            "page_size": 16
+        })
+        .to_string();
+        let parsed: ProductListResponse = serde_json::from_str(&raw).unwrap();
+        assert_eq!(parsed.items.len(), 2);
+        assert_eq!(parsed.items[0].price, Decimal::ZERO);
+        assert_eq!(parsed.items[1].price, Decimal::from(-10));
+        assert_eq!(parsed.items[1].stock, u32::MAX);
+
+        // Order with invalid date string and empty items still decodes.
+        let order: OrderOut = serde_json::from_str(
+            r#"{
+                "id": "o1",
+                "order_number": "FS-BAD-DATE",
+                "payment_method": "cod",
+                "payment_status": "pending",
+                "order_status": "created",
+                "subtotal_inr": "0.00",
+                "discount_inr": "0.00",
+                "shipping_fee_inr": "0.00",
+                "cod_fee_inr": "0.00",
+                "total_inr": "0.00",
+                "currency": "INR",
+                "created_at": "not-a-date",
+                "items": []
+            }"#,
+        )
+        .unwrap();
+        assert_eq!(order.created_at.as_deref(), Some("not-a-date"));
+        assert!(order.items.is_empty());
+
+        // Empty concepts page decodes cleanly.
+        let concepts: ConceptListResponse =
+            serde_json::from_str(r#"{"items":[],"total":0,"page":1,"page_size":16}"#).unwrap();
+        assert!(concepts.items.is_empty());
     }
 }

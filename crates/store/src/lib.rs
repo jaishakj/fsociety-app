@@ -76,6 +76,17 @@ impl Cart {
         if product.apparel && size.is_none() {
             return Err(CartError::SizeRequired);
         }
+        let existing = self
+            .items
+            .iter()
+            .find(|item| item.product_id == product.id && item.size.as_ref() == size.as_ref())
+            .map(|item| item.quantity)
+            .unwrap_or(0);
+        let new_total = existing
+            .checked_add(quantity)
+            .filter(|total| *total <= 99)
+            .ok_or(CartError::InvalidQuantity)?;
+
         if let Some(size) = &size {
             if !product.variants.is_empty() {
                 let Some(variant) = product
@@ -88,13 +99,7 @@ impl Cart {
                 if !variant.active {
                     return Err(CartError::VariantUnavailable);
                 }
-                let existing = self
-                    .items
-                    .iter()
-                    .find(|item| item.product_id == product.id && item.size.as_ref() == Some(size))
-                    .map(|item| item.quantity)
-                    .unwrap_or(0);
-                if existing + quantity > variant.stock {
+                if new_total > variant.stock {
                     return Err(CartError::InsufficientStock);
                 }
             }
@@ -105,7 +110,7 @@ impl Cart {
             .map(|s| format!("{}:{}", product.id, size_key(s)))
             .unwrap_or_else(|| product.id.to_owned());
         if let Some(item) = self.items.iter_mut().find(|item| item.id == line_id) {
-            item.quantity += quantity;
+            item.quantity = new_total;
             if item.slug.is_none() {
                 item.slug = product.slug.map(str::to_owned);
             }
@@ -140,7 +145,9 @@ impl Cart {
     }
 
     pub fn total_count(&self) -> u32 {
-        self.items.iter().map(|item| item.quantity).sum()
+        self.items
+            .iter()
+            .fold(0u32, |acc, item| acc.saturating_add(item.quantity))
     }
 }
 
@@ -293,7 +300,9 @@ impl PersistentState {
         let explored = self.explored_products.len();
         let saved = self.wishlist.items.len();
         let bag = self.cart.total_count() as usize;
-        let score = explored + saved * 2 + bag * 2;
+        let score = explored
+            .saturating_add(saved.saturating_mul(2))
+            .saturating_add(bag.saturating_mul(2));
         if score >= 25 {
             ("Archivist", explored, score, 25)
         } else if score >= 12 {
@@ -664,5 +673,55 @@ mod tests {
         let _ = std::fs::remove_file(&path);
         let _ = std::fs::remove_file(&corrupt_path);
         let _ = std::fs::remove_file(&tmp_path);
+    }
+
+    #[test]
+    fn cart_add_enforces_99_limit_across_repeated_adds_and_total_count_saturates() {
+        let mut cart = Cart::default();
+        cart.add(product(&[]), 50, Some(ProductSize::M)).unwrap();
+        assert_eq!(
+            cart.add(product(&[]), 50, Some(ProductSize::M)),
+            Err(CartError::InvalidQuantity)
+        );
+        assert_eq!(cart.total_count(), 50);
+
+        cart.items.push(CartItem {
+            id: "overflow-test".into(),
+            product_id: "overflow-test".into(),
+            slug: None,
+            name: "Huge".into(),
+            price: "1.00".into(),
+            currency: "INR".into(),
+            image: None,
+            quantity: u32::MAX,
+            category_slug: "dress".into(),
+            category_name: "Dress".into(),
+            size: None,
+        });
+        assert_eq!(cart.total_count(), u32::MAX);
+    }
+
+    #[test]
+    fn load_json_handles_empty_null_and_wrong_type_payloads() {
+        let path = std::env::temp_dir().join(format!(
+            "fsociety-store-edge-{}-{}.json",
+            std::process::id(),
+            TEMP_FILE_ID.fetch_add(1, Ordering::Relaxed)
+        ));
+        for (payload, expect_quarantine) in [
+            (b"".as_slice(), true),
+            (b"null".as_slice(), true),
+            (b"{\"cart\":123}".as_slice(), true),
+            // serde_json allows an empty array for structs with #[serde(default)],
+            // so it still safely decodes to Default without crashing.
+            (b"[]".as_slice(), false),
+        ] {
+            std::fs::write(&path, payload).unwrap();
+            let (state, quarantined): (PersistentState, bool) = load_json_with_status(&path);
+            assert_eq!(quarantined, expect_quarantine, "payload={payload:?}");
+            assert_eq!(state, PersistentState::default());
+        }
+        let _ = std::fs::remove_file(&path);
+        let _ = std::fs::remove_file(path.with_extension("json.corrupt"));
     }
 }

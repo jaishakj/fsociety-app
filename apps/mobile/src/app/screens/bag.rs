@@ -207,7 +207,11 @@ impl App {
             }
             return;
         }
-        let next_qty = (item.quantity as i32 + delta).clamp(1, max_qty as i32) as u32;
+        let next_qty = if delta > 0 {
+            item.quantity.saturating_add(delta as u32).min(max_qty)
+        } else {
+            item.quantity.saturating_sub(delta.unsigned_abs()).max(1)
+        };
         self.persistent_state.cart.set_quantity(&item.id, next_qty);
         self.checkout_promo = None;
         self.checkout_promo_applied_code = None;

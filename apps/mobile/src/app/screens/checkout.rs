@@ -150,10 +150,13 @@ pub(in crate::app) fn bag_subtotal_decimal(items: &[CartItem]) -> Option<Decimal
     let mut sum = Decimal::ZERO;
     let first_currency = items[0].currency.as_str();
     for item in items {
-        if item.currency != first_currency {
+        if item.currency != first_currency || item.quantity == 0 {
             return None;
         }
         let unit = Decimal::from_str(&item.price).ok()?;
+        if unit < Decimal::ZERO {
+            return None;
+        }
         let line = unit.checked_mul(Decimal::from(item.quantity))?;
         sum = sum.checked_add(line)?;
     }
@@ -184,7 +187,10 @@ pub(in crate::app) fn compute_checkout_totals(
             svc.standard_shipping_fee_inr.unwrap_or(Decimal::ZERO)
         };
         let cod_fee = svc.cod_fee_inr.unwrap_or(Decimal::ZERO);
-        let total = subtotal + shipping_fee + cod_fee;
+        let total = subtotal
+            .checked_add(shipping_fee)
+            .and_then(|v| v.checked_add(cod_fee))
+            .unwrap_or(subtotal);
         return CheckoutTotals {
             discount: Decimal::ZERO,
             shipping_fee: Some(shipping_fee),
@@ -842,5 +848,58 @@ mod tests {
         let mut b = a.clone();
         b[0].quantity = 2;
         assert_ne!(cart_fingerprint(&a), cart_fingerprint(&b));
+    }
+
+    #[test]
+    fn checkout_totals_and_subtotal_guard_overflow_negative_and_zero_qty() {
+        let neg_item = vec![CartItem {
+            id: "p1".into(),
+            product_id: "p1".into(),
+            slug: None,
+            name: "Bad".into(),
+            price: "-50.00".into(),
+            currency: "INR".into(),
+            image: None,
+            quantity: 1,
+            category_slug: "dress".into(),
+            category_name: "Dress".into(),
+            size: None,
+        }];
+        assert_eq!(bag_subtotal_decimal(&neg_item), None);
+
+        let zero_qty_item = vec![CartItem {
+            price: "50.00".into(),
+            quantity: 0,
+            ..neg_item[0].clone()
+        }];
+        assert_eq!(bag_subtotal_decimal(&zero_qty_item), None);
+
+        let svc = ServiceabilityResponse {
+            pincode: "560001".into(),
+            serviceable: true,
+            cod_available: true,
+            estimated_days_min: Some(2),
+            estimated_days_max: Some(4),
+            free_shipping_threshold_inr: None,
+            standard_shipping_fee_inr: Some(Decimal::from(100)),
+            cod_fee_inr: Some(Decimal::from(50)),
+        };
+        let huge = compute_checkout_totals(Decimal::MAX, Some(&svc), None);
+        assert_eq!(huge.total, Decimal::MAX);
+
+        let invalid_promo = PromoValidateResponse {
+            valid: false,
+            code: Some("EXPIRED".into()),
+            discount_inr: Decimal::from(500),
+            shipping_fee_inr: Decimal::ZERO,
+            cod_fee_inr: Decimal::ZERO,
+            total_inr: Decimal::ZERO,
+            message: "Expired".into(),
+        };
+        let ignored =
+            compute_checkout_totals(Decimal::from(1000), Some(&svc), Some(&invalid_promo));
+        assert!(!ignored.from_promo_server);
+        assert_eq!(ignored.discount, Decimal::ZERO);
+        assert_eq!(ignored.total, Decimal::from(1150));
     }
 }

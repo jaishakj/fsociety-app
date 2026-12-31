@@ -427,4 +427,15 @@ mod tests {
         assert!(idle_budget_satisfied(0));
         assert!(!idle_budget_satisfied(1));
     }
+
+    #[test]
+    fn frame_tracker_ignores_nan_negative_zero_and_huge_samples() {
+        let mut tracker = FrameTracker::default();
+        for bad in [f64::NAN, -5.0, 0.0, f64::INFINITY, 9_999.0] {
+            tracker.record_ms(bad);
+        }
+        assert_eq!(tracker.summary().samples, 0);
+        tracker.record_ms(16.0);
+        assert_eq!(tracker.summary().samples, 1);
+    }
 }

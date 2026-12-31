@@ -11,7 +11,11 @@ pub use motion::{
 };
 
 pub fn clamp01(value: f32) -> f32 {
-    value.clamp(0.0, 1.0)
+    if value.is_finite() {
+        value.clamp(0.0, 1.0)
+    } else {
+        0.0
+    }
 }
 
 pub fn power3_out(progress: f32) -> f32 {
@@ -134,6 +138,7 @@ impl FireflySpec {
     /// Sample the CSS 0/48/100% keyframes and alternate direction. Pass a
     /// frozen `elapsed` value while paused to resume without a time jump.
     pub fn sample(self, elapsed: f32) -> FireflyFrame {
+        let elapsed = if elapsed.is_finite() { elapsed } else { 0.0 };
         let duration = self.duration.max(0.001);
         let local = (elapsed - self.delay).max(0.0);
         let iteration = (local / duration).floor() as u64;
@@ -280,7 +285,7 @@ pub struct ShowreelFrame {
 /// Source-timed 15-second IntroShowreel choreography. Rendering remains the
 /// caller's responsibility, so the same sampled values can drive any widget.
 pub fn intro_showreel(time: f32, skipped: bool) -> ShowreelFrame {
-    let t = time.max(0.0);
+    let t = if time.is_finite() { time.max(0.0) } else { 0.0 };
     let scene_starts = [1.2, 5.1, 9.1];
     let mut scenes = [ShowreelScene::default(); 3];
     for (index, start) in scene_starts.into_iter().enumerate() {
@@ -373,7 +378,11 @@ pub struct Spring {
 impl Spring {
     /// One semi-implicit Euler step, with elapsed time capped to avoid a resume jump.
     pub fn step(self, position: f32, velocity: f32, target: f32, dt: f32) -> (f32, f32) {
-        let dt = dt.clamp(0.0, 1.0 / 30.0);
+        let dt = if dt.is_finite() {
+            dt.clamp(0.0, 1.0 / 30.0)
+        } else {
+            0.0
+        };
         let mass = self.mass.max(0.001);
         let acceleration = (self.stiffness.max(0.0) * (target - position)
             - self.damping.max(0.0) * velocity)
@@ -518,5 +527,26 @@ mod tests {
             }
         );
         assert!(diwali_countdown("not a date", now).is_none());
+    }
+
+    #[test]
+    fn fx_primitives_handle_nan_and_infinity_without_corrupting_output() {
+        assert_eq!(clamp01(f32::NAN), 0.0);
+        assert_eq!(clamp01(f32::INFINITY), 0.0);
+        assert_eq!(clamp01(f32::NEG_INFINITY), 0.0);
+        let firefly = FireflySpec::at(0).sample(f32::NAN);
+        assert!(firefly.opacity.is_finite());
+        assert!(firefly.scale.is_finite());
+        let reel = intro_showreel(f32::NAN, false);
+        assert!(reel.progress.is_finite());
+        assert!(reel.overlay_opacity.is_finite());
+        let spring = Spring {
+            stiffness: 380.0,
+            damping: 30.0,
+            mass: 0.5,
+        };
+        let (x, v) = spring.step(1.0, 2.0, 3.0, f32::NAN);
+        assert!(x.is_finite());
+        assert!(v.is_finite());
     }
 }

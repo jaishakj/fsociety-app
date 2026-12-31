@@ -124,6 +124,9 @@ pub(in crate::app) fn product_sizes_for_category(
 
 fn checked_line_total(item: &fsociety_store::CartItem) -> Option<Decimal> {
     let unit = Decimal::from_str(&item.price).ok()?;
+    if unit < Decimal::ZERO {
+        return None;
+    }
     unit.checked_mul(Decimal::from(item.quantity))
 }
 

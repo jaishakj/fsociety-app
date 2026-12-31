@@ -51,7 +51,11 @@ impl SpringSpec {
 
     /// Integrate one clamped frame delta using substeps of at most `1/240 s`.
     pub fn step(self, mut value: f32, mut velocity: f32, target: f32, dt: f32) -> (f32, f32) {
-        let clamped_dt = dt.clamp(0.0, MAX_FRAME_DT);
+        let clamped_dt = if dt.is_finite() {
+            dt.clamp(0.0, MAX_FRAME_DT)
+        } else {
+            0.0
+        };
         if clamped_dt <= 0.0 {
             return (value, velocity);
         }
@@ -276,7 +280,11 @@ impl MotionValue {
             self.snap();
             return false;
         }
-        let clamped_dt = dt.clamp(0.0, MAX_FRAME_DT);
+        let clamped_dt = if dt.is_finite() {
+            dt.clamp(0.0, MAX_FRAME_DT)
+        } else {
+            0.0
+        };
         match self.spec {
             MotionSpec::Spring(spec) => {
                 let (next_val, next_vel) =
@@ -581,5 +589,16 @@ mod tests {
         assert_eq!(fast_out_slow_in(0.0), 0.0);
         assert_eq!(fast_out_slow_in(1.0), 1.0);
         assert!(fast_out_slow_in(0.5) > 0.7);
+    }
+
+    #[test]
+    fn spring_and_motion_value_ignore_nan_and_negative_dt() {
+        let mut mv = MotionValue::spring(5.0, SPRING_SELECT);
+        mv.set_target(10.0);
+        assert!(mv.step(f32::NAN, false));
+        assert!(mv.value().is_finite());
+        assert!(mv.velocity().is_finite());
+        assert!(mv.step(-1.0, false));
+        assert_eq!(mv.value(), 5.0);
     }
 }

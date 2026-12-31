@@ -2266,50 +2266,56 @@ impl App {
                         }
                     }
                 },
-                data::DataEvent::PromoValidated(result) => match result {
-                    Ok(resp) => {
-                        let message = if resp.message.trim().is_empty() {
-                            if resp.valid {
-                                "Promo code applied.".to_owned()
+                data::DataEvent::PromoValidated(result) => {
+                    if self.persistent_state.cart.items.is_empty() {
+                        continue;
+                    }
+                    match result {
+                        Ok(resp) => {
+                            let message = if resp.message.trim().is_empty() {
+                                if resp.valid {
+                                    "Promo code applied.".to_owned()
+                                } else {
+                                    "Promo code is not valid for this order.".to_owned()
+                                }
                             } else {
-                                "Promo code is not valid for this order.".to_owned()
+                                resp.message.clone()
+                            };
+                            if resp.valid {
+                                self.checkout_promo_applied_code =
+                                    resp.code.clone().or_else(|| {
+                                        let raw = self
+                                            .ui
+                                            .text_input(cx, ids!(checkout_promo_input))
+                                            .text()
+                                            .trim()
+                                            .to_owned();
+                                        (!raw.is_empty()).then_some(raw)
+                                    });
+                                self.checkout_promo = Some(resp);
+                            } else {
+                                self.checkout_promo = None;
+                                self.checkout_promo_applied_code = None;
                             }
-                        } else {
-                            resp.message.clone()
-                        };
-                        if resp.valid {
-                            self.checkout_promo_applied_code = resp.code.clone().or_else(|| {
-                                let raw = self
-                                    .ui
-                                    .text_input(cx, ids!(checkout_promo_input))
-                                    .text()
-                                    .trim()
-                                    .to_owned();
-                                (!raw.is_empty()).then_some(raw)
-                            });
-                            self.checkout_promo = Some(resp);
-                        } else {
+                            self.set_label_if_changed(cx, ids!(checkout_promo_status), &message);
+                            if matches!(&self.route, Some(routes::Route::Payment)) {
+                                self.render_payment(cx);
+                            }
+                        }
+                        Err(error) => {
                             self.checkout_promo = None;
                             self.checkout_promo_applied_code = None;
-                        }
-                        self.set_label_if_changed(cx, ids!(checkout_promo_status), &message);
-                        if matches!(&self.route, Some(routes::Route::Payment)) {
-                            self.render_payment(cx);
-                        }
-                    }
-                    Err(error) => {
-                        self.checkout_promo = None;
-                        self.checkout_promo_applied_code = None;
-                        self.set_label_if_changed(
-                            cx,
-                            ids!(checkout_promo_status),
-                            &format!("Promo check failed: {error}"),
-                        );
-                        if matches!(&self.route, Some(routes::Route::Payment)) {
-                            self.render_payment(cx);
+                            self.set_label_if_changed(
+                                cx,
+                                ids!(checkout_promo_status),
+                                &format!("Promo check failed: {error}"),
+                            );
+                            if matches!(&self.route, Some(routes::Route::Payment)) {
+                                self.render_payment(cx);
+                            }
                         }
                     }
-                },
+                }
                 data::DataEvent::OrderCreated(result) => {
                     self.checkout_submitting = false;
                     match result {
