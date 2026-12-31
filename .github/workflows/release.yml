@@ -15,8 +15,8 @@ permissions:
   actions: read
 
 env:
-  SOURCE_RUN_ID: "52869975405"
-  SOURCE_COMMIT: "f7d71a82b128e35590af5a574f115fac510bc8b2"
+  SOURCE_RUN_ID: "52885874909"
+  SOURCE_COMMIT: "374504620e26e570be7d90e0f436cf36cdd3af87"
   EXPECTED_APK_SHA256: ""
 
 jobs:
@@ -50,7 +50,7 @@ jobs:
             echo "workflow_dispatch runs only verify the artifact; push a Fsociety-v* tag to publish."
             exit 0
           fi
-          NOTES="FSOCIETY Android ${TAG} - ecommerce completeness: real COD checkout in-app (address form prefilled from account, PIN delivery check, promo validation, exact Decimal totals, idempotent order placement, order confirmation), order tracking, PDP fabric/care/length/blouse details, delivery check and out-of-stock Notify me, forgot password. Prepaid payment stays on the website. Built by CI run #155 from commit ${SOURCE_COMMIT}. Release APK SHA-256: ${APK_SHA256}. Install fsociety-release-arm64.apk (arm64)."
+          NOTES="FSOCIETY Android ${TAG} - cheap Liquid Glass restored analytically (SDF glass chrome on dock, search, sticky buy bar and sheet edge, alpha see-through centre, specular rim and chromatic fringe, zero backdrop capture) with an adaptive quality governor that steps glass down automatically if frames jank; professional UI pass on every screen including 360dp bag/wishlist overflow fixes and labelled checkout/auth forms; error-hunt hardening (malformed API data, Decimal overflow, token expiry, cart limits, NaN guards) with new tests. Built by CI run #160 from commit ${SOURCE_COMMIT}. Release APK SHA-256: ${APK_SHA256}. Install fsociety-release-arm64.apk (arm64)."
           if gh release view "${TAG}" --repo "${GITHUB_REPOSITORY}" >/dev/null 2>&1; then
             gh release upload "${TAG}" dist/fsociety-release-arm64.apk --repo "${GITHUB_REPOSITORY}" --clobber
             gh release edit "${TAG}" --repo "${GITHUB_REPOSITORY}" --notes "${NOTES}" --draft=false --latest
