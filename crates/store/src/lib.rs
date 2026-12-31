@@ -2,6 +2,34 @@
 
 use serde::{Deserialize, Serialize};
 
+/// Monotonic token guard for discarding stale or out-of-order async completions.
+///
+/// Call [`RequestSeq::advance`] at dispatch (or [`RequestSeq::invalidate`] when
+/// cancelling or resetting state such as sign-out or switching items), then
+/// check completions with [`RequestSeq::is_current`] before applying results,
+/// errors, or loading-state updates.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct RequestSeq(u64);
+
+impl RequestSeq {
+    /// Advance to a new non-zero token and return it for the dispatched request.
+    pub fn advance(&mut self) -> u64 {
+        self.0 = self.0.wrapping_add(1).max(1);
+        self.0
+    }
+
+    /// Invalidate any previously issued in-flight token without starting a request.
+    pub fn invalidate(&mut self) {
+        let _ = self.advance();
+    }
+
+    /// Return `true` only if `token` matches the most recently issued request.
+    /// Token `0` is never considered current.
+    pub fn is_current(&self, token: u64) -> bool {
+        token != 0 && self.0 == token
+    }
+}
+
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "UPPERCASE")]
 pub enum ProductSize {
@@ -723,5 +751,46 @@ mod tests {
         }
         let _ = std::fs::remove_file(&path);
         let _ = std::fs::remove_file(path.with_extension("json.corrupt"));
+    }
+
+    #[test]
+    fn request_seq_rejects_zero_and_stale_tokens() {
+        let mut seq = RequestSeq::default();
+        assert!(!seq.is_current(0));
+        assert!(!seq.is_current(1));
+
+        let first = seq.advance();
+        assert_eq!(first, 1);
+        assert!(seq.is_current(first));
+        assert!(!seq.is_current(0));
+
+        let second = seq.advance();
+        assert_eq!(second, 2);
+        assert!(!seq.is_current(first));
+        assert!(seq.is_current(second));
+    }
+
+    #[test]
+    fn request_seq_invalidate_discards_in_flight_token() {
+        let mut seq = RequestSeq::default();
+        let in_flight = seq.advance();
+        assert!(seq.is_current(in_flight));
+
+        seq.invalidate();
+        assert!(!seq.is_current(in_flight));
+
+        let next = seq.advance();
+        assert!(next > in_flight);
+        assert!(seq.is_current(next));
+    }
+
+    #[test]
+    fn request_seq_wraps_skipping_zero() {
+        let mut seq = RequestSeq(u64::MAX);
+        let wrapped = seq.advance();
+        assert_eq!(wrapped, 1);
+        assert!(seq.is_current(1));
+        assert!(!seq.is_current(0));
+        assert!(!seq.is_current(u64::MAX));
     }
 }

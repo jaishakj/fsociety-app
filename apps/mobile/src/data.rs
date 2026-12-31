@@ -20,18 +20,48 @@ enum Request {
     Concepts(ConceptFilters),
     Concept(String),
     Related(String),
-    SignIn { email: String, password: String },
-    SignUp(RegisterRequest),
-    Account,
-    Profile,
-    SaveProfile(ShippingProfile),
-    SignOut,
+    SignIn {
+        seq: u64,
+        email: String,
+        password: String,
+    },
+    SignUp {
+        seq: u64,
+        input: RegisterRequest,
+    },
+    Account {
+        seq: u64,
+    },
+    Profile {
+        seq: u64,
+    },
+    SaveProfile {
+        seq: u64,
+        profile: ShippingProfile,
+    },
+    SignOut {
+        seq: u64,
+    },
     Serviceability(String),
-    ValidatePromo(PromoValidateRequest),
+    ValidatePromo {
+        seq: u64,
+        input: PromoValidateRequest,
+    },
     CreateOrder(OrderCreateRequest),
-    GetOrder { order_number: String, email: String },
-    NotifyMe { slug: String, email: String },
-    ForgotPassword { email: String },
+    GetOrder {
+        seq: u64,
+        order_number: String,
+        email: String,
+    },
+    NotifyMe {
+        seq: u64,
+        slug: String,
+        email: String,
+    },
+    ForgotPassword {
+        seq: u64,
+        email: String,
+    },
 }
 
 impl Request {
@@ -78,12 +108,12 @@ impl Request {
                 Duration::from_secs(5 * 60),
             ),
             Self::SignIn { .. }
-            | Self::SignUp(_)
-            | Self::Account
-            | Self::Profile
-            | Self::SaveProfile(_)
-            | Self::SignOut
-            | Self::ValidatePromo(_)
+            | Self::SignUp { .. }
+            | Self::Account { .. }
+            | Self::Profile { .. }
+            | Self::SaveProfile { .. }
+            | Self::SignOut { .. }
+            | Self::ValidatePromo { .. }
             | Self::CreateOrder(_)
             | Self::GetOrder { .. }
             | Self::NotifyMe { .. }
@@ -118,27 +148,53 @@ pub enum DataEvent {
         result: Result<Concept, String>,
     },
     Related(Result<Vec<ConceptRelation>, String>),
-    SignedIn(Result<User, String>),
-    SignedUp(Result<User, String>),
-    Account(Result<User, String>),
-    Profile(Result<ShippingProfile, String>),
-    ProfileSaved(Result<ShippingProfile, String>),
-    SignedOut(Result<(), String>),
+    SignedIn {
+        seq: u64,
+        result: Result<User, String>,
+    },
+    SignedUp {
+        seq: u64,
+        result: Result<User, String>,
+    },
+    Account {
+        seq: u64,
+        result: Result<User, String>,
+    },
+    Profile {
+        seq: u64,
+        result: Result<ShippingProfile, String>,
+    },
+    ProfileSaved {
+        seq: u64,
+        result: Result<ShippingProfile, String>,
+    },
+    SignedOut {
+        seq: u64,
+        result: Result<(), String>,
+    },
     Serviceability {
         pincode: String,
         result: Result<ServiceabilityResponse, String>,
     },
-    PromoValidated(Result<PromoValidateResponse, String>),
+    PromoValidated {
+        seq: u64,
+        result: Result<PromoValidateResponse, String>,
+    },
     OrderCreated(Result<OrderCreateResponse, String>),
     OrderLoaded {
+        seq: u64,
         order_number: String,
         result: Result<OrderOut, String>,
     },
     NotifyMeSubmitted {
+        seq: u64,
         slug: String,
         result: Result<MessageResponse, String>,
     },
-    ForgotPasswordSubmitted(Result<MessageResponse, String>),
+    ForgotPasswordSubmitted {
+        seq: u64,
+        result: Result<MessageResponse, String>,
+    },
     WorkerError(String),
 }
 
@@ -383,44 +439,49 @@ impl DataWorker {
     pub fn related(&self, slug: impl Into<String>) -> Result<(), String> {
         self.submit(Request::Related(slug.into()))
     }
-    pub fn sign_in(&self, email: String, password: String) -> Result<(), String> {
-        self.submit(Request::SignIn { email, password })
+    pub fn sign_in(&self, seq: u64, email: String, password: String) -> Result<(), String> {
+        self.submit(Request::SignIn {
+            seq,
+            email,
+            password,
+        })
     }
-    pub fn sign_up(&self, input: RegisterRequest) -> Result<(), String> {
-        self.submit(Request::SignUp(input))
+    pub fn sign_up(&self, seq: u64, input: RegisterRequest) -> Result<(), String> {
+        self.submit(Request::SignUp { seq, input })
     }
-    pub fn account(&self) -> Result<(), String> {
-        self.submit(Request::Account)
+    pub fn account(&self, seq: u64) -> Result<(), String> {
+        self.submit(Request::Account { seq })
     }
-    pub fn profile(&self) -> Result<(), String> {
-        self.submit(Request::Profile)
+    pub fn profile(&self, seq: u64) -> Result<(), String> {
+        self.submit(Request::Profile { seq })
     }
-    pub fn save_profile(&self, profile: ShippingProfile) -> Result<(), String> {
-        self.submit(Request::SaveProfile(profile))
+    pub fn save_profile(&self, seq: u64, profile: ShippingProfile) -> Result<(), String> {
+        self.submit(Request::SaveProfile { seq, profile })
     }
-    pub fn sign_out(&self) -> Result<(), String> {
-        self.submit(Request::SignOut)
+    pub fn sign_out(&self, seq: u64) -> Result<(), String> {
+        self.submit(Request::SignOut { seq })
     }
     pub fn serviceability(&self, pincode: impl Into<String>) -> Result<(), String> {
         self.submit(Request::Serviceability(pincode.into()))
     }
-    pub fn validate_promo(&self, input: PromoValidateRequest) -> Result<(), String> {
-        self.submit(Request::ValidatePromo(input))
+    pub fn validate_promo(&self, seq: u64, input: PromoValidateRequest) -> Result<(), String> {
+        self.submit(Request::ValidatePromo { seq, input })
     }
     pub fn create_order(&self, input: OrderCreateRequest) -> Result<(), String> {
         self.submit(Request::CreateOrder(input))
     }
-    pub fn get_order(&self, order_number: String, email: String) -> Result<(), String> {
+    pub fn get_order(&self, seq: u64, order_number: String, email: String) -> Result<(), String> {
         self.submit(Request::GetOrder {
+            seq,
             order_number,
             email,
         })
     }
-    pub fn notify_me(&self, slug: String, email: String) -> Result<(), String> {
-        self.submit(Request::NotifyMe { slug, email })
+    pub fn notify_me(&self, seq: u64, slug: String, email: String) -> Result<(), String> {
+        self.submit(Request::NotifyMe { seq, slug, email })
     }
-    pub fn forgot_password(&self, email: String) -> Result<(), String> {
-        self.submit(Request::ForgotPassword { email })
+    pub fn forgot_password(&self, seq: u64, email: String) -> Result<(), String> {
+        self.submit(Request::ForgotPassword { seq, email })
     }
 }
 
@@ -563,49 +624,66 @@ fn process_request(
             slug,
         },
         Request::Related(slug) => DataEvent::Related(api.related_concepts(&slug).map_err(err)),
-        Request::SignIn { email, password } => {
-            DataEvent::SignedIn(auth_request(auth, api, |session| {
+        Request::SignIn {
+            seq,
+            email,
+            password,
+        } => DataEvent::SignedIn {
+            seq,
+            result: auth_request(auth, api, |session| {
                 session.sign_in(&email, &password).map_err(err)
-            }))
-        }
-        Request::SignUp(input) => DataEvent::SignedUp(auth_request(auth, api, |session| {
-            session
-                .sign_up(&input.email, &input.password, input.display_name)
-                .map_err(err)
-        })),
-        Request::Account => DataEvent::Account(auth_request(auth, api, |session| {
-            session
-                .get_token()
-                .map_err(err)?
-                .ok_or_else(|| "Please sign in to continue.".to_owned())?;
-            api.me().map_err(err)
-        })),
-        Request::Profile => DataEvent::Profile(auth_request(auth, api, |session| {
-            session
-                .get_token()
-                .map_err(err)?
-                .ok_or_else(|| "Please sign in to continue.".to_owned())?;
-            api.shipping_profile().map_err(err)
-        })),
-        Request::SaveProfile(profile) => {
-            DataEvent::ProfileSaved(auth_request(auth, api, |session| {
+            }),
+        },
+        Request::SignUp { seq, input } => DataEvent::SignedUp {
+            seq,
+            result: auth_request(auth, api, |session| {
+                session
+                    .sign_up(&input.email, &input.password, input.display_name)
+                    .map_err(err)
+            }),
+        },
+        Request::Account { seq } => DataEvent::Account {
+            seq,
+            result: auth_request(auth, api, |session| {
+                session
+                    .get_token()
+                    .map_err(err)?
+                    .ok_or_else(|| "Please sign in to continue.".to_owned())?;
+                api.me().map_err(err)
+            }),
+        },
+        Request::Profile { seq } => DataEvent::Profile {
+            seq,
+            result: auth_request(auth, api, |session| {
+                session
+                    .get_token()
+                    .map_err(err)?
+                    .ok_or_else(|| "Please sign in to continue.".to_owned())?;
+                api.shipping_profile().map_err(err)
+            }),
+        },
+        Request::SaveProfile { seq, profile } => DataEvent::ProfileSaved {
+            seq,
+            result: auth_request(auth, api, |session| {
                 session
                     .get_token()
                     .map_err(err)?
                     .ok_or_else(|| "Please sign in to continue.".to_owned())?;
                 api.save_shipping_profile(&profile).map_err(err)
-            }))
-        }
-        Request::SignOut => DataEvent::SignedOut(auth_request(auth, api, |session| {
-            session.sign_out().map_err(err)
-        })),
+            }),
+        },
+        Request::SignOut { seq } => DataEvent::SignedOut {
+            seq,
+            result: auth_request(auth, api, |session| session.sign_out().map_err(err)),
+        },
         Request::Serviceability(pincode) => DataEvent::Serviceability {
             result: api.serviceability(&pincode).map_err(err),
             pincode,
         },
-        Request::ValidatePromo(input) => {
-            DataEvent::PromoValidated(api.validate_promo(&input).map_err(err))
-        }
+        Request::ValidatePromo { seq, input } => DataEvent::PromoValidated {
+            seq,
+            result: api.validate_promo(&input).map_err(err),
+        },
         Request::CreateOrder(input) => {
             DataEvent::OrderCreated(auth_request(auth, api, |session| {
                 session
@@ -616,9 +694,11 @@ fn process_request(
             }))
         }
         Request::GetOrder {
+            seq,
             order_number,
             email,
         } => DataEvent::OrderLoaded {
+            seq,
             result: auth_request(auth, api, |session| {
                 session
                     .get_token()
@@ -628,13 +708,15 @@ fn process_request(
             }),
             order_number,
         },
-        Request::NotifyMe { slug, email } => DataEvent::NotifyMeSubmitted {
+        Request::NotifyMe { seq, slug, email } => DataEvent::NotifyMeSubmitted {
+            seq,
             result: api.notify_me(&slug, &email).map_err(err),
             slug,
         },
-        Request::ForgotPassword { email } => {
-            DataEvent::ForgotPasswordSubmitted(api.forgot_password(&email).map_err(err))
-        }
+        Request::ForgotPassword { seq, email } => DataEvent::ForgotPasswordSubmitted {
+            seq,
+            result: api.forgot_password(&email).map_err(err),
+        },
     }
 }
 
@@ -706,27 +788,55 @@ fn failed_request(request: Request, message: String) -> DataEvent {
             result: Err(message),
         },
         Request::Related(_) => DataEvent::Related(Err(message)),
-        Request::SignIn { .. } => DataEvent::SignedIn(Err(message)),
-        Request::SignUp(_) => DataEvent::SignedUp(Err(message)),
-        Request::Account => DataEvent::Account(Err(message)),
-        Request::Profile => DataEvent::Profile(Err(message)),
-        Request::SaveProfile(_) => DataEvent::ProfileSaved(Err(message)),
-        Request::SignOut => DataEvent::SignedOut(Err(message)),
+        Request::SignIn { seq, .. } => DataEvent::SignedIn {
+            seq,
+            result: Err(message),
+        },
+        Request::SignUp { seq, .. } => DataEvent::SignedUp {
+            seq,
+            result: Err(message),
+        },
+        Request::Account { seq } => DataEvent::Account {
+            seq,
+            result: Err(message),
+        },
+        Request::Profile { seq } => DataEvent::Profile {
+            seq,
+            result: Err(message),
+        },
+        Request::SaveProfile { seq, .. } => DataEvent::ProfileSaved {
+            seq,
+            result: Err(message),
+        },
+        Request::SignOut { seq } => DataEvent::SignedOut {
+            seq,
+            result: Err(message),
+        },
         Request::Serviceability(pincode) => DataEvent::Serviceability {
             pincode,
             result: Err(message),
         },
-        Request::ValidatePromo(_) => DataEvent::PromoValidated(Err(message)),
+        Request::ValidatePromo { seq, .. } => DataEvent::PromoValidated {
+            seq,
+            result: Err(message),
+        },
         Request::CreateOrder(_) => DataEvent::OrderCreated(Err(message)),
-        Request::GetOrder { order_number, .. } => DataEvent::OrderLoaded {
+        Request::GetOrder {
+            seq, order_number, ..
+        } => DataEvent::OrderLoaded {
+            seq,
             order_number,
             result: Err(message),
         },
-        Request::NotifyMe { slug, .. } => DataEvent::NotifyMeSubmitted {
+        Request::NotifyMe { seq, slug, .. } => DataEvent::NotifyMeSubmitted {
+            seq,
             slug,
             result: Err(message),
         },
-        Request::ForgotPassword { .. } => DataEvent::ForgotPasswordSubmitted(Err(message)),
+        Request::ForgotPassword { seq, .. } => DataEvent::ForgotPasswordSubmitted {
+            seq,
+            result: Err(message),
+        },
     }
 }
 
@@ -761,7 +871,7 @@ mod tests {
             Request::Topics.policy().unwrap().ttl,
             Duration::from_secs(600)
         );
-        assert!(Request::Account.policy().is_none());
+        assert!(Request::Account { seq: 1 }.policy().is_none());
     }
 
     #[test]

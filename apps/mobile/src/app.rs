@@ -318,6 +318,18 @@ pub struct App {
     #[rust]
     pdp_last_pincode: String,
     #[rust]
+    order_lookup_seq: fsociety_store::RequestSeq,
+    #[rust]
+    promo_seq: fsociety_store::RequestSeq,
+    #[rust]
+    notify_me_seq: fsociety_store::RequestSeq,
+    #[rust]
+    forgot_password_seq: fsociety_store::RequestSeq,
+    #[rust]
+    auth_seq: fsociety_store::RequestSeq,
+    #[rust]
+    profile_seq: fsociety_store::RequestSeq,
+    #[rust]
     wordmark_taps: u8,
     #[rust]
     wordmark_egg_active: bool,
@@ -1931,6 +1943,8 @@ impl App {
                         self.product_quantity = 1;
                         self.product_fit_open = false;
                         self.product_auth_open = false;
+                        self.pdp_last_pincode.clear();
+                        self.notify_me_seq.invalidate();
                         self.ui
                             .label(cx, ids!(product_action_status))
                             .set_text(cx, "");
@@ -2095,7 +2109,17 @@ impl App {
                         .label(cx, ids!(concept_detail_text))
                         .set_text(cx, &format!("Concept unavailable: {error}"));
                 }
-                data::DataEvent::SignedIn(Ok(user)) | data::DataEvent::SignedUp(Ok(user)) => {
+                data::DataEvent::SignedIn {
+                    seq,
+                    result: Ok(user),
+                }
+                | data::DataEvent::SignedUp {
+                    seq,
+                    result: Ok(user),
+                } => {
+                    if !self.auth_seq.is_current(seq) {
+                        continue;
+                    }
                     self.account_user = Some(user.clone());
                     self.ui
                         .view(cx, ids!(account_auth_panel))
@@ -2113,11 +2137,22 @@ impl App {
                     self.ui
                         .label(cx, ids!(account_profile_status))
                         .set_text(cx, "Signed in. Loading your saved shipping details…");
+                    let profile_seq = self.profile_seq.advance();
                     if let Some(worker) = self.data.as_ref() {
-                        let _ = worker.profile();
+                        let _ = worker.profile(profile_seq);
                     }
                 }
-                data::DataEvent::SignedIn(Err(error)) | data::DataEvent::SignedUp(Err(error)) => {
+                data::DataEvent::SignedIn {
+                    seq,
+                    result: Err(error),
+                }
+                | data::DataEvent::SignedUp {
+                    seq,
+                    result: Err(error),
+                } => {
+                    if !self.auth_seq.is_current(seq) {
+                        continue;
+                    }
                     self.ui
                         .view(cx, ids!(account_auth_panel))
                         .set_visible(cx, true);
@@ -2125,7 +2160,13 @@ impl App {
                         .label(cx, ids!(account_auth_status))
                         .set_text(cx, &error);
                 }
-                data::DataEvent::Account(Ok(user)) => {
+                data::DataEvent::Account {
+                    seq,
+                    result: Ok(user),
+                } => {
+                    if !self.auth_seq.is_current(seq) {
+                        continue;
+                    }
                     self.account_user = Some(user.clone());
                     self.ui
                         .view(cx, ids!(account_auth_panel))
@@ -2140,11 +2181,18 @@ impl App {
                             user.display_name.as_deref().unwrap_or(&user.email)
                         ),
                     );
+                    let profile_seq = self.profile_seq.advance();
                     if let Some(worker) = self.data.as_ref() {
-                        let _ = worker.profile();
+                        let _ = worker.profile(profile_seq);
                     }
                 }
-                data::DataEvent::Account(Err(error)) => {
+                data::DataEvent::Account {
+                    seq,
+                    result: Err(error),
+                } => {
+                    if !self.auth_seq.is_current(seq) {
+                        continue;
+                    }
                     self.account_user = None;
                     self.account_profile_ready = false;
                     self.ui
@@ -2164,7 +2212,13 @@ impl App {
                         },
                     );
                 }
-                data::DataEvent::Profile(Ok(profile)) => {
+                data::DataEvent::Profile {
+                    seq,
+                    result: Ok(profile),
+                } => {
+                    if !self.profile_seq.is_current(seq) {
+                        continue;
+                    }
                     self.account_profile_ready = !profile.address_line_1.trim().is_empty();
                     self.saved_profile = Some(profile.clone());
                     self.ui
@@ -2193,11 +2247,24 @@ impl App {
                         "Your shipping details are synced to your FSOCIETY account.",
                     );
                 }
-                data::DataEvent::Profile(Err(error)) => self
-                    .ui
-                    .label(cx, ids!(account_profile_status))
-                    .set_text(cx, &format!("Address not loaded: {error}")),
-                data::DataEvent::ProfileSaved(Ok(profile)) => {
+                data::DataEvent::Profile {
+                    seq,
+                    result: Err(error),
+                } => {
+                    if !self.profile_seq.is_current(seq) {
+                        continue;
+                    }
+                    self.ui
+                        .label(cx, ids!(account_profile_status))
+                        .set_text(cx, &format!("Address not loaded: {error}"));
+                }
+                data::DataEvent::ProfileSaved {
+                    seq,
+                    result: Ok(profile),
+                } => {
+                    if !self.profile_seq.is_current(seq) {
+                        continue;
+                    }
                     self.account_profile_ready = !profile.address_line_1.trim().is_empty();
                     self.saved_profile = Some(profile);
                     self.checkout_prefilled = false;
@@ -2205,11 +2272,27 @@ impl App {
                         .label(cx, ids!(account_profile_status))
                         .set_text(cx, "Address saved to your FSOCIETY account.");
                 }
-                data::DataEvent::ProfileSaved(Err(error)) => self
-                    .ui
-                    .label(cx, ids!(account_profile_status))
-                    .set_text(cx, &format!("Address could not be saved: {error}")),
-                data::DataEvent::SignedOut(Ok(())) => {
+                data::DataEvent::ProfileSaved {
+                    seq,
+                    result: Err(error),
+                } => {
+                    if !self.profile_seq.is_current(seq) {
+                        continue;
+                    }
+                    self.ui
+                        .label(cx, ids!(account_profile_status))
+                        .set_text(cx, &format!("Address could not be saved: {error}"));
+                }
+                data::DataEvent::SignedOut {
+                    seq,
+                    result: Ok(()),
+                } => {
+                    if !self.auth_seq.is_current(seq) {
+                        continue;
+                    }
+                    self.order_lookup_seq.invalidate();
+                    self.profile_seq.invalidate();
+                    self.forgot_password_seq.invalidate();
                     self.account_user = None;
                     self.saved_profile = None;
                     self.account_profile_ready = false;
@@ -2225,10 +2308,17 @@ impl App {
                         .label(cx, ids!(account_auth_status))
                         .set_text(cx, "You are signed out.");
                 }
-                data::DataEvent::SignedOut(Err(error)) => self
-                    .ui
-                    .label(cx, ids!(account_profile_status))
-                    .set_text(cx, &format!("Could not sign out: {error}")),
+                data::DataEvent::SignedOut {
+                    seq,
+                    result: Err(error),
+                } => {
+                    if !self.auth_seq.is_current(seq) {
+                        continue;
+                    }
+                    self.ui
+                        .label(cx, ids!(account_profile_status))
+                        .set_text(cx, &format!("Could not sign out: {error}"));
+                }
                 data::DataEvent::Serviceability { pincode, result } => match result {
                     Ok(info) => {
                         let summary =
@@ -2244,7 +2334,9 @@ impl App {
                                 self.render_payment(cx);
                             }
                         }
-                        if pincode == self.pdp_last_pincode {
+                        if pincode == self.pdp_last_pincode
+                            && matches!(&self.route, Some(routes::Route::Product(_)))
+                        {
                             self.set_label_if_changed(cx, ids!(product_delivery_status), &summary);
                         }
                     }
@@ -2261,13 +2353,17 @@ impl App {
                                 self.render_payment(cx);
                             }
                         }
-                        if pincode == self.pdp_last_pincode {
+                        if pincode == self.pdp_last_pincode
+                            && matches!(&self.route, Some(routes::Route::Product(_)))
+                        {
                             self.set_label_if_changed(cx, ids!(product_delivery_status), &msg);
                         }
                     }
                 },
-                data::DataEvent::PromoValidated(result) => {
-                    if self.persistent_state.cart.items.is_empty() {
+                data::DataEvent::PromoValidated { seq, result } => {
+                    if !self.promo_seq.is_current(seq)
+                        || self.persistent_state.cart.items.is_empty()
+                    {
                         continue;
                     }
                     match result {
@@ -2350,26 +2446,37 @@ impl App {
                     }
                 }
                 data::DataEvent::OrderLoaded {
+                    seq,
                     order_number,
                     result,
-                } => match result {
-                    Ok(order) => {
-                        self.tracked_order = Some(order);
-                        self.set_label_if_changed(cx, ids!(order_track_status), "");
-                        self.render_order_track(cx);
+                } => {
+                    if !self.order_lookup_seq.is_current(seq) {
+                        continue;
                     }
-                    Err(error) => {
-                        self.tracked_order = None;
-                        let msg = if error.contains("404") {
-                            format!("Order {order_number} was not found for that email address.")
-                        } else {
-                            format!("Could not load order: {error}")
-                        };
-                        self.set_label_if_changed(cx, ids!(order_track_status), &msg);
-                        self.render_order_track(cx);
+                    match result {
+                        Ok(order) => {
+                            self.tracked_order = Some(order);
+                            self.set_label_if_changed(cx, ids!(order_track_status), "");
+                            self.render_order_track(cx);
+                        }
+                        Err(error) => {
+                            self.tracked_order = None;
+                            let msg = if error.contains("404") {
+                                format!(
+                                    "Order {order_number} was not found for that email address."
+                                )
+                            } else {
+                                format!("Could not load order: {error}")
+                            };
+                            self.set_label_if_changed(cx, ids!(order_track_status), &msg);
+                            self.render_order_track(cx);
+                        }
                     }
-                },
-                data::DataEvent::NotifyMeSubmitted { slug, result } => {
+                }
+                data::DataEvent::NotifyMeSubmitted { seq, slug, result } => {
+                    if !self.notify_me_seq.is_current(seq) {
+                        continue;
+                    }
                     let is_current = self
                         .current_product
                         .as_ref()
@@ -2385,7 +2492,10 @@ impl App {
                         self.set_label_if_changed(cx, ids!(product_notify_status), &msg);
                     }
                 }
-                data::DataEvent::ForgotPasswordSubmitted(result) => {
+                data::DataEvent::ForgotPasswordSubmitted { seq, result } => {
+                    if !self.forgot_password_seq.is_current(seq) {
+                        continue;
+                    }
                     let msg = match result {
                         Ok(resp) if !resp.message.trim().is_empty() => resp.message,
                         _ => "If an account exists for this email, reset instructions have been sent."

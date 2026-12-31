@@ -696,6 +696,14 @@ impl App {
                 }
             }
             routes::Route::Product(slug) => {
+                if !self
+                    .current_product
+                    .as_ref()
+                    .is_some_and(|product| product.slug == slug)
+                {
+                    self.pdp_last_pincode.clear();
+                    self.notify_me_seq.invalidate();
+                }
                 if let Some(mut cached) = self.find_cached_product(&slug) {
                     cached.images.sort_by_key(|image| image.position);
                     self.selected_product_size = self.default_size_for_product(&cached);

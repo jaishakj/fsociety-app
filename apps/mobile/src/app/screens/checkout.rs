@@ -341,6 +341,7 @@ impl App {
     pub(in crate::app) fn reset_checkout_attempt(&mut self) {
         self.checkout_idempotency_key = None;
         self.checkout_idempotency_fp.clear();
+        self.promo_seq.invalidate();
         self.checkout_promo = None;
         self.checkout_promo_applied_code = None;
         self.checkout_submitting = false;
@@ -474,6 +475,7 @@ impl App {
             .trim()
             .to_owned();
         if code.is_empty() {
+            self.promo_seq.invalidate();
             self.checkout_promo = None;
             self.checkout_promo_applied_code = None;
             self.set_label_if_changed(cx, ids!(checkout_promo_status), "Enter a promo code first.");
@@ -497,12 +499,16 @@ impl App {
             return;
         };
         self.set_label_if_changed(cx, ids!(checkout_promo_status), "Checking promo code…");
+        let seq = self.promo_seq.advance();
         if let Some(worker) = self.data.as_ref() {
-            if let Err(error) = worker.validate_promo(PromoValidateRequest {
-                code,
-                subtotal_inr: subtotal,
-                payment_method: Some(PaymentMethod::Cod),
-            }) {
+            if let Err(error) = worker.validate_promo(
+                seq,
+                PromoValidateRequest {
+                    code,
+                    subtotal_inr: subtotal,
+                    payment_method: Some(PaymentMethod::Cod),
+                },
+            ) {
                 self.set_label_if_changed(cx, ids!(checkout_promo_status), &error);
             }
         }
@@ -701,8 +707,9 @@ impl App {
             .view(cx, ids!(order_track_result_panel))
             .set_visible(cx, false);
         self.set_label_if_changed(cx, ids!(order_track_status), "Looking up order…");
+        let seq = self.order_lookup_seq.advance();
         if let Some(worker) = self.data.as_ref() {
-            if let Err(error) = worker.get_order(order_number, email) {
+            if let Err(error) = worker.get_order(seq, order_number, email) {
                 self.set_label_if_changed(cx, ids!(order_track_status), &error);
             }
         }

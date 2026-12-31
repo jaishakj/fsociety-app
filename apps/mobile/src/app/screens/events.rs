@@ -61,11 +61,12 @@ impl MatchEvent for App {
                 .view(cx, ids!(debug_perf_hud_wrap))
                 .set_visible(cx, true);
         }
+        let auth_seq = self.auth_seq.advance();
         if let Some(worker) = self.data.as_ref() {
             let _ = worker.categories();
             // Load an existing Android Keystore session so the account and
             // shipping address are available again after app restarts.
-            let _ = worker.account();
+            let _ = worker.account(auth_seq);
         }
         let previous_crash = self
             .crash_log_path
@@ -757,10 +758,11 @@ impl MatchEvent for App {
                     ids!(account_auth_status),
                     "Sending password reset request…",
                 );
+                let seq = self.forgot_password_seq.advance();
                 let result = self
                     .data
                     .as_ref()
-                    .map(|worker| worker.forgot_password(email));
+                    .map(|worker| worker.forgot_password(seq, email));
                 if let Some(Err(error)) = result {
                     self.set_label_if_changed(cx, ids!(account_auth_status), &error);
                 }
@@ -830,8 +832,9 @@ impl MatchEvent for App {
             } else if let Some(product) = self.current_product.as_ref() {
                 let slug = product.slug.clone();
                 self.set_label_if_changed(cx, ids!(product_notify_status), "Submitting request…");
+                let seq = self.notify_me_seq.advance();
                 if let Some(worker) = self.data.as_ref() {
-                    if let Err(error) = worker.notify_me(slug, email) {
+                    if let Err(error) = worker.notify_me(seq, slug, email) {
                         self.set_label_if_changed(cx, ids!(product_notify_status), &error);
                     }
                 }
@@ -875,19 +878,24 @@ impl MatchEvent for App {
                         "Signing you in…"
                     },
                 );
+                let auth_seq = self.auth_seq.advance();
+                self.forgot_password_seq.invalidate();
                 let result = if self.account_mode_signup {
                     let display_name = self
                         .ui
                         .text_input(cx, ids!(account_display_name_input))
                         .text();
-                    worker.sign_up(fsociety_api::RegisterRequest {
-                        email,
-                        password,
-                        display_name: (!display_name.trim().is_empty())
-                            .then(|| display_name.trim().to_owned()),
-                    })
+                    worker.sign_up(
+                        auth_seq,
+                        fsociety_api::RegisterRequest {
+                            email,
+                            password,
+                            display_name: (!display_name.trim().is_empty())
+                                .then(|| display_name.trim().to_owned()),
+                        },
+                    )
                 } else {
-                    worker.sign_in(email, password)
+                    worker.sign_in(auth_seq, email, password)
                 };
                 if let Err(error) = result {
                     self.ui
@@ -914,11 +922,12 @@ impl MatchEvent for App {
                 postal_code: value(ids!(account_postal_input)),
                 country: value(ids!(account_country_input)),
             };
+            let seq = self.profile_seq.advance();
             if let Some(worker) = self.data.as_ref() {
                 self.ui
                     .label(cx, ids!(account_profile_status))
                     .set_text(cx, "Saving your shipping address…");
-                if let Err(error) = worker.save_profile(profile) {
+                if let Err(error) = worker.save_profile(seq, profile) {
                     self.ui
                         .label(cx, ids!(account_profile_status))
                         .set_text(cx, &error);
@@ -930,8 +939,10 @@ impl MatchEvent for App {
             .button(cx, ids!(account_sign_out_button))
             .clicked(actions)
         {
+            let auth_seq = self.auth_seq.advance();
+            self.forgot_password_seq.invalidate();
             if let Some(worker) = self.data.as_ref() {
-                if let Err(error) = worker.sign_out() {
+                if let Err(error) = worker.sign_out(auth_seq) {
                     self.ui
                         .label(cx, ids!(account_profile_status))
                         .set_text(cx, &error);
