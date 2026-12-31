@@ -89,9 +89,9 @@ script_mod! {
     let MonoLabel = Label{width: Fill draw_text +: {color: theme_paper text_style: theme.font_code{font_size: 11.0}}}
     let MonoFitLabel = Label{width: Fit draw_text +: {color: theme_paper text_style: theme.font_code{font_size: 11.0}}}
 
-    // Opaque chrome bar with identical geometry to WaterDropGlass (zero
-    // GaussStack capture pass on Mali-G52, never frosted). Live refraction is
-    // reserved strictly for the dock pill and search droplet.
+    // Opaque chrome bar used for header/search surfaces. Analytic SDF Liquid
+    // Glass (alpha see-through centre, no backdrop capture) is applied via
+    // `WaterDropGlass` on the dock shell, search bubble, and sticky buy bar.
     let OpaqueChromeBar = RoundedView{
         width: Fill
         height: Fit
@@ -2643,17 +2643,21 @@ script_mod! {
                         product_sticky_buy_bar := View{
                             visible: false
                             width: Fill
-                            height: Fit
+                            height: 60
                             new_batch: true
-                            product_sticky_buy_glass := OpaqueChromeBar{
+                            flow: Overlay
+                            product_sticky_buy_glass := WaterDropGlass{
+                                width: Fill
+                                height: 60
+                                draw_bg.border_radius: 12.0
+                            }
+                            View{
                                 width: Fill
                                 height: 60
                                 flow: Right
                                 spacing: 12
                                 align: Align{y: 0.5}
                                 padding: Inset{left: 16 right: 8 top: 6 bottom: 6}
-                                draw_bg.color: theme_panel_raised
-                                draw_bg.border_radius: 12.0
                                 product_sticky_price := MonoLabel{text: "—" draw_text.color: theme_paper draw_text.text_style.font_size: 16.0}
                                 product_sticky_add_button := PrimaryButton{text: "Add to bag" width: 148 height: 48 draw_bg.border_radius: 10.0}
                             }
@@ -2666,10 +2670,15 @@ script_mod! {
                             spacing: 10
                             align: Align{y: 0.5}
 
-                            dock_glass_shell := WaterDropGlass{
+                            dock_glass_wrap := View{
                                 width: Fill
                                 height: 62
-                                draw_bg.border_radius: 15.5
+                                flow: Overlay
+                                dock_glass_shell := WaterDropGlass{
+                                    width: Fill
+                                    height: 62
+                                    draw_bg.border_radius: 31.0
+                                }
                                 floating_navbar_bar := FloatingDock{
                                     width: Fill
                                     height: 62
@@ -2699,7 +2708,7 @@ script_mod! {
                                 search_glass_shell := WaterDropGlass{
                                     width: 62
                                     height: 62
-                                    draw_bg.border_radius: 15.5
+                                    draw_bg.border_radius: 31.0
                                 }
                                 search_button := SearchGlassBubble{
                                     width: 62
@@ -2774,7 +2783,7 @@ script_mod! {
                                         border_radius: 26.0
                                     }
                                 }
-                                SheetSurface{
+                                bottom_sheet_surface := SheetSurface{
                                     width: Fill
                                     height: Fill
                                     draw_bg.color: theme_glass_tab_idle

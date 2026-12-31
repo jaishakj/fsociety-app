@@ -103,6 +103,32 @@ def main() -> int:
                 for match in re.finditer(pattern, line):
                     fixed_slot_hits.append(f"{rel}:{line_number}: {label} ({match.group(0)})")
 
+    # Guard against permanent ban regression: full-screen backdrop capture
+    # symbols must never appear in non-comment code under apps/mobile/src.
+    forbidden_backdrop_patterns = [
+        (r"\bGaussRoundedView\b", "banned GaussRoundedView backdrop capture"),
+        (r"\bGaussStack\b", "banned GaussStack backdrop capture"),
+        (r"\bscene_texture\b", "banned scene_texture sampling"),
+    ]
+    backdrop_hits = []
+    for path in source_files:
+        rel = path.relative_to(ROOT)
+        text = path.read_text(encoding="utf-8")
+        # Strip block comments while preserving line numbers.
+        stripped_text = re.sub(
+            r"/\*.*?\*/",
+            lambda m: "\n" * m.group(0).count("\n"),
+            text,
+            flags=re.DOTALL,
+        )
+        for line_number, line in enumerate(stripped_text.splitlines(), start=1):
+            code = line.split("//", 1)[0]
+            if not code.strip():
+                continue
+            for pattern, label in forbidden_backdrop_patterns:
+                for match in re.finditer(pattern, code):
+                    backdrop_hits.append(f"{rel}:{line_number}: {label} ({match.group(0)})")
+
     if stale:
         print("Use crate_resource(\"self:resources/…\") for bundled Makepad images:", file=sys.stderr)
         for name in stale:
@@ -139,6 +165,10 @@ def main() -> int:
         print("Forbidden fixed-slot caps detected in apps/mobile/src:", file=sys.stderr)
         for hit in fixed_slot_hits:
             print(f"  {hit}", file=sys.stderr)
+    if backdrop_hits:
+        print("Forbidden backdrop-capture symbols detected in apps/mobile/src:", file=sys.stderr)
+        for hit in backdrop_hits:
+            print(f"  {hit}", file=sys.stderr)
     if (
         stale
         or raw_colors
@@ -148,12 +178,14 @@ def main() -> int:
         or missing_widget_imports
         or workspace_inheritance
         or fixed_slot_hits
+        or backdrop_hits
     ):
         return 1
 
     print(
         f"Validated {len(references)} Makepad resources, {len(ids)} unique live UI ids, "
-        "no inline colors, no fixed-slot caps, and no workspace-inherited mobile manifest fields:"
+        "no inline colors, no fixed-slot caps, no backdrop-capture symbols, "
+        "and no workspace-inherited mobile manifest fields:"
     )
     for name in references:
         print(f"  apps/mobile/resources/{name}")

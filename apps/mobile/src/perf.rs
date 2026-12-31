@@ -18,11 +18,18 @@ pub(crate) const BUDGET_SETTLED_LOOPS: u32 = 0;
 pub(crate) const BUDGET_BACKDROP_CAPTURE: bool = false;
 pub(crate) const BUDGET_3D_MASCOT_ENABLED: bool = false;
 pub(crate) const BUDGET_IMAGE_RAM_MIB: usize = 24;
+pub(crate) const BUDGET_GLASS_QUAD_MAX: u32 = 8;
 
 const _: () = assert!(BUDGET_SETTLED_LOOPS == 0);
 const _: () = assert!(!BUDGET_BACKDROP_CAPTURE);
 const _: () = assert!(!BUDGET_3D_MASCOT_ENABLED);
 const _: () = assert!(!crate::glass::BACKDROP_CAPTURE_ENABLED);
+const _: () = assert!(crate::glass::GLASS_QUAD_BUDGET <= BUDGET_GLASS_QUAD_MAX);
+const _: () = assert!(crate::glass::GOVERNOR_WINDOW_FRAMES == 60);
+const _: () = assert!(crate::glass::GOVERNOR_JANK_MS == 20.0);
+const _: () = assert!(crate::glass::GOVERNOR_DOWNGRADE_JANK_RATIO == 0.15);
+const _: () = assert!(crate::glass::GOVERNOR_UPGRADE_JANK_RATIO == 0.03);
+const _: () = assert!(crate::glass::GOVERNOR_UPGRADE_STABLE_WINDOWS == 4);
 const _: () = assert!(crate::images::MEMORY_CACHE_BUDGET == BUDGET_IMAGE_RAM_MIB * 1024 * 1024);
 
 #[cfg(test)]

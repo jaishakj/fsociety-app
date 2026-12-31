@@ -201,15 +201,37 @@ script_mod! {
         border_color: uniform(vec4(0.96, 0.96, 0.97, 0.34))
         border_size: uniform(0.75)
         border_radius: uniform(26.0)
+        quality_tier: uniform(0.0)
+        press_lift: uniform(0.0)
 
         pixel: fn() {
-            let sdf = Sdf2d.viewport(self.pos * self.rect_size)
+            let size = max(self.rect_size, vec2(1.0, 1.0))
+            let p_px = self.pos * size
+            let sdf = Sdf2d.viewport(p_px)
             let inset = self.border_size
-            let w = max(self.rect_size.x - inset * 2.0, 1.0)
-            let h = max(self.rect_size.y - inset * 2.0, 1.0)
+            let w = max(size.x - inset * 2.0, 1.0)
+            let h = max(size.y - inset * 2.0, 1.0)
             let r = min(self.border_radius, min(w, h) * 0.5)
             sdf.box_all(inset, inset, w, h, r, r, r, r)
-            sdf.fill_keep(self.color)
+
+            let half = size * 0.5
+            let q = abs(p_px - half) - (half - vec2(r + inset, r + inset))
+            let sd = length(max(q, vec2(0.0, 0.0))) + min(max(q.x, q.y), 0.0) - r
+            let depth = max(-sd, 0.0)
+            let is_opaque = step(1.5, self.quality_tier)
+            let lift = clamp(self.press_lift, 0.0, 1.0)
+
+            var fill = self.color
+            if is_opaque < 0.5 {
+                let edge_t = clamp(depth / 18.0, 0.0, 1.0)
+                let top_rim = (1.0 - smoothstep(0.0, 0.42, edge_t)) * (1.0 - smoothstep(0.0, 0.55, self.pos.y))
+                let boost = 0.16 * (1.0 + 0.65 * lift)
+                fill = vec4(
+                    clamp(fill.xyz + self.border_color.xyz * (top_rim * boost), vec3(0.0, 0.0, 0.0), vec3(1.0, 1.0, 1.0)),
+                    clamp(fill.a + top_rim * 0.08 * (1.0 + 0.5 * lift), 0.0, 1.0),
+                )
+            }
+            sdf.fill_keep(fill)
             sdf.stroke(self.border_color, self.border_size)
             return sdf.result
         }
@@ -271,6 +293,10 @@ pub struct DrawDockPill {
     border_size: f32,
     #[live]
     border_radius: f32,
+    #[live]
+    quality_tier: f32,
+    #[live]
+    press_lift: f32,
 }
 
 #[derive(Script, ScriptHook)]
@@ -321,9 +347,18 @@ pub struct FloatingDockWidget {
     account_badge_count: u32,
     #[rust(1.0)]
     account_badge_scale: f32,
+    #[rust]
+    glass_quality_tier: crate::glass::GlassQualityTier,
 }
 
 impl FloatingDockWidget {
+    fn set_quality_tier(&mut self, cx: &mut Cx, tier: crate::glass::GlassQualityTier) {
+        if self.glass_quality_tier != tier {
+            self.glass_quality_tier = tier;
+            self.area.redraw(cx);
+        }
+    }
+
     fn sync_state(
         &mut self,
         cx: &mut Cx,
@@ -365,9 +400,16 @@ impl Widget for FloatingDockWidget {
         cx.begin_turtle(walk, self.layout);
         let rect = cx.turtle().rect();
         if rect.size.x > 10.0 && rect.size.y > 10.0 {
-            // Clear rim shell over the parent `WaterDropGlass` live backdrop.
-            self.draw_bg.color = theme_vec4(fsociety_theme::GLASS_TINT, 0.06);
-            self.draw_bg.border_color = theme_vec4(fsociety_theme::GLASS_EDGE_LIGHT, 0.22);
+            // Subtle inner shell layered over the analytic `WaterDropGlass` quad
+            // (no backdrop capture; alpha-blended chrome only).
+            let tier_u = self.glass_quality_tier.as_uniform();
+            let shell_a = if self.glass_quality_tier == crate::glass::GlassQualityTier::Opaque {
+                0.0
+            } else {
+                0.04
+            };
+            self.draw_bg.color = theme_vec4(fsociety_theme::GLASS_TINT, shell_a);
+            self.draw_bg.border_color = theme_vec4(fsociety_theme::GLASS_EDGE_LIGHT, 0.14);
             self.draw_bg.border_size = 0.5;
             self.draw_bg.border_radius = (rect.size.y * 0.5) as f32;
             self.draw_bg.draw_abs(cx, rect);
@@ -385,18 +427,20 @@ impl Widget for FloatingDockWidget {
                 size: dvec2(pill_w, pill_h),
             };
             let kicks_mix = tab_proximity(self.animated_pos, 2);
-            // Clear droplet highlight (zero milky wash); stronger rim when lifted.
+            // Analytic droplet highlight; specular rim and border rise with lift.
             let lift_norm = (lift / 5.0) as f32;
             let pill_fill_default =
-                theme_vec4(fsociety_theme::GLASS_EDGE_LIGHT, 0.07 + 0.05 * lift_norm);
-            let pill_fill_kicks = theme_vec4(fsociety_theme::KICKS_VOLT, 0.09 + 0.06 * lift_norm);
+                theme_vec4(fsociety_theme::GLASS_EDGE_LIGHT, 0.08 + 0.05 * lift_norm);
+            let pill_fill_kicks = theme_vec4(fsociety_theme::KICKS_VOLT, 0.10 + 0.06 * lift_norm);
             let pill_edge_default =
-                theme_vec4(fsociety_theme::GLASS_EDGE_LIGHT, 0.32 + 0.20 * lift_norm);
-            let pill_edge_kicks = theme_vec4(fsociety_theme::KICKS_VOLT, 0.48 + 0.22 * lift_norm);
+                theme_vec4(fsociety_theme::GLASS_EDGE_LIGHT, 0.30 + 0.20 * lift_norm);
+            let pill_edge_kicks = theme_vec4(fsociety_theme::KICKS_VOLT, 0.46 + 0.22 * lift_norm);
             self.draw_pill.color = lerp_vec4(pill_fill_default, pill_fill_kicks, kicks_mix);
             self.draw_pill.border_color = lerp_vec4(pill_edge_default, pill_edge_kicks, kicks_mix);
             self.draw_pill.border_size = 0.5 + 0.25 * lift_norm;
             self.draw_pill.border_radius = (pill_h * 0.5) as f32;
+            self.draw_pill.quality_tier = tier_u;
+            self.draw_pill.press_lift = lift_norm;
             self.draw_pill.draw_abs(cx, pill_rect);
 
             let idle_tint = theme_vec4(fsociety_theme::GLASS_TAB_INACTIVE, 0.72);
@@ -465,6 +509,16 @@ impl Widget for FloatingDockWidget {
         }
         cx.end_turtle_with_area(&mut self.area);
         DrawStep::done()
+    }
+}
+
+pub(crate) fn set_dock_quality_tier(
+    cx: &mut Cx,
+    widget: &WidgetRef,
+    tier: crate::glass::GlassQualityTier,
+) {
+    if let Some(mut dock) = widget.borrow_mut::<FloatingDockWidget>() {
+        dock.set_quality_tier(cx, tier);
     }
 }
 

@@ -100,23 +100,33 @@ script_mod! {
     set_type_default() do #(DrawSheetChrome::script_shader(vm)){
         ..mod.draw.DrawQuad
         color: uniform(vec4(0.11, 0.11, 0.13, 0.98))
-        border_color: uniform(vec4(0.96, 0.96, 0.97, 0.12))
+        border_color: uniform(vec4(0.96, 0.96, 0.97, 0.16))
         handle_color: uniform(vec4(0.96, 0.96, 0.97, 0.25))
         border_radius: uniform(26.0)
+        quality_tier: uniform(0.0)
 
         pixel: fn() {
-            let sdf = Sdf2d.viewport(self.pos * self.rect_size)
-            let w = max(self.rect_size.x, 1.0)
-            let h = max(self.rect_size.y, 1.0)
+            let size = max(self.rect_size, vec2(1.0, 1.0))
+            let p_px = self.pos * size
+            let sdf = Sdf2d.viewport(p_px)
+            let w = size.x
+            let h = size.y
             let r = min(self.border_radius, min(w, h) * 0.45)
             sdf.box_all(0.5, 0.5, max(w - 1.0, 1.0), h + r, r, r, 0.0, 0.0)
-            sdf.fill_keep(self.color)
-            sdf.stroke(self.border_color, 0.75)
+
+            let is_opaque = step(1.5, self.quality_tier)
+            let top_edge = (1.0 - smoothstep(0.0, 26.0, p_px.y)) * (1.0 - is_opaque)
+            let fill = vec4(
+                clamp(self.color.xyz + self.border_color.xyz * (top_edge * 0.10), vec3(0.0, 0.0, 0.0), vec3(1.0, 1.0, 1.0)),
+                self.color.a,
+            )
+            sdf.fill_keep(fill)
+            sdf.stroke(self.border_color, 0.5)
 
             // Grab handle: 36x4 dp pill centered near the top edge at 25% alpha.
             let hx = (w - 36.0) * 0.5
             let hy = 10.0
-            let handle_sdf = Sdf2d.viewport(self.pos * self.rect_size)
+            let handle_sdf = Sdf2d.viewport(p_px)
             handle_sdf.box_all(hx, hy, 36.0, 4.0, 2.0, 2.0, 2.0, 2.0)
             handle_sdf.fill(self.handle_color)
             return handle_sdf.result + sdf.result * (1.0 - handle_sdf.result.a)
@@ -201,6 +211,8 @@ pub struct DrawSheetChrome {
     handle_color: Vec4f,
     #[live]
     border_radius: f32,
+    #[live]
+    quality_tier: f32,
 }
 
 #[derive(Script, ScriptHook, Widget)]
@@ -227,6 +239,20 @@ impl Widget for SheetSurfaceWidget {
         }
         cx.end_turtle_with_area(&mut self.area);
         DrawStep::done()
+    }
+}
+
+pub(crate) fn set_sheet_quality_tier(
+    cx: &mut Cx,
+    widget: &WidgetRef,
+    tier: crate::glass::GlassQualityTier,
+) {
+    if let Some(mut sheet) = widget.borrow_mut::<SheetSurfaceWidget>() {
+        let next = tier.as_uniform();
+        if (sheet.draw_bg.quality_tier - next).abs() > 0.01 {
+            sheet.draw_bg.quality_tier = next;
+            sheet.area.redraw(cx);
+        }
     }
 }
 

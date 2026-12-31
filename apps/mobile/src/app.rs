@@ -142,6 +142,8 @@ pub struct App {
     #[rust]
     perf_last_frame_at: Option<f64>,
     #[rust]
+    glass_governor: crate::glass::GlassQualityGovernor,
+    #[rust]
     load_watchdog: crate::perf::LoadWatchdog,
     #[rust]
     wake_scheduler: Option<crate::perf::WakeScheduler>,
@@ -744,10 +746,33 @@ impl App {
         }
     }
 
-    pub(in crate::app) fn sync_glass_surface_mode(&self, _cx: &mut Cx) {
-        // WaterDropGlass is opaque chrome (RoundedView) with zero GaussStack
-        // capture pass so Mali-G52 never pays full-screen backdrop bandwidth.
+    pub(in crate::app) fn sync_glass_surface_mode(&mut self, cx: &mut Cx) {
+        // Full-screen backdrop capture is permanently banned; analytic SDF
+        // glass renders alpha see-through chrome without sampling the scene.
         crate::perf::set_backdrop_refract_active(false);
+        let now = Cx::monotonic_now();
+        // `reduced_transparency` has no OS/settings signal yet; pass `false`
+        // while wiring existing `reduced_motion` and `low_memory_mode`.
+        let _ = self.glass_governor.set_overrides(
+            now,
+            self.persistent_state.settings.reduced_motion,
+            false,
+            self.low_memory_mode,
+        );
+        self.apply_glass_quality_tier(cx, self.glass_governor.effective_tier());
+    }
+
+    fn apply_glass_quality_tier(&self, cx: &mut Cx, tier: crate::glass::GlassQualityTier) {
+        let dock_shell = self.ui.widget(cx, ids!(dock_glass_shell));
+        crate::glass::set_glass_quality_tier(cx, &dock_shell, tier);
+        let search_shell = self.ui.widget(cx, ids!(search_glass_shell));
+        crate::glass::set_glass_quality_tier(cx, &search_shell, tier);
+        let sticky_shell = self.ui.widget(cx, ids!(product_sticky_buy_glass));
+        crate::glass::set_glass_quality_tier(cx, &sticky_shell, tier);
+        let dock_bar = self.ui.widget(cx, ids!(floating_navbar_bar));
+        crate::dock::set_dock_quality_tier(cx, &dock_bar, tier);
+        let sheet_surface = self.ui.widget(cx, ids!(bottom_sheet_surface));
+        crate::transitions::set_sheet_quality_tier(cx, &sheet_surface, tier);
     }
 
     pub(in crate::app) fn maybe_reverse_product_flight(&mut self, cx: &mut Cx) -> bool {
@@ -2422,6 +2447,9 @@ impl AppMain for App {
                 let dt_ms = (next.time - prev) * 1000.0;
                 if dt_ms > 0.0 && dt_ms < 250.0 {
                     self.perf_frames.record_ms(dt_ms);
+                    if let Some(new_tier) = self.glass_governor.record_frame(dt_ms, next.time) {
+                        self.apply_glass_quality_tier(cx, new_tier);
+                    }
                 }
             }
             self.perf_last_frame_at = Some(next.time);
