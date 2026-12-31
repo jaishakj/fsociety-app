@@ -330,8 +330,8 @@ impl App {
             .cart
             .items
             .first()
-            .map(|i| i.currency.as_str())
-            .unwrap_or("INR");
+            .map(|i| i.currency.clone())
+            .unwrap_or_else(|| "INR".to_owned());
         let subtotal_str = if count == 0 {
             "—".to_owned()
         } else {

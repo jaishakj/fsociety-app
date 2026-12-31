@@ -34,32 +34,7 @@ jobs:
       - name: Check Rust formatting
         run: cargo fmt --all -- --check
       - name: Run Clippy
-        shell: bash
-        run: |
-          set +e
-          cargo clippy --workspace --all-targets --message-format=json -- -D warnings > /tmp/clippy.json 2>/tmp/clippy.err
-          code=$?
-          python3 - <<'PYEOF'
-          import json
-          seen=set()
-          for line in open('/tmp/clippy.json'):
-              try:
-                  d=json.loads(line)
-              except Exception:
-                  continue
-              m=d.get('message') or {}
-              if m.get('level') not in ('error','warning'):
-                  continue
-              spans=m.get('spans') or []
-              sp=next((x for x in spans if x.get('is_primary')), spans[0] if spans else {})
-              key=(sp.get('file_name'),sp.get('line_start'),m.get('message'))
-              if key in seen:
-                  continue
-              seen.add(key)
-              msg=(m.get('message') or '').replace(chr(10),' ')[:400]
-              print(f"::error file={sp.get('file_name')},line={sp.get('line_start')},title=clippy::{msg}")
-          PYEOF
-          exit $code
+        run: cargo clippy --workspace --all-targets -- -D warnings
       - name: Check Makepad resources and UI IDs
         run: python apps/mobile/scripts/check-assets.py
       - name: Run Rust unit tests

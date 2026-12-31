@@ -751,13 +751,17 @@ impl MatchEvent for App {
                     ids!(account_auth_status),
                     "Enter your email above, then tap Reset password.",
                 );
-            } else if let Some(worker) = self.data.as_ref() {
+            } else if self.data.is_some() {
                 self.set_label_if_changed(
                     cx,
                     ids!(account_auth_status),
                     "Sending password reset request…",
                 );
-                if let Err(error) = worker.forgot_password(email) {
+                let result = self
+                    .data
+                    .as_ref()
+                    .map(|worker| worker.forgot_password(email));
+                if let Some(Err(error)) = result {
                     self.set_label_if_changed(cx, ids!(account_auth_status), &error);
                 }
             }
