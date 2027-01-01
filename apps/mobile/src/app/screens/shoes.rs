@@ -109,7 +109,11 @@ impl App {
         let Some(category_slug) = resolve_footwear_category_slug(&self.catalogue_categories) else {
             if self.catalogue_categories.is_empty() {
                 if let Some(worker) = self.data.as_ref() {
-                    let _ = worker.categories();
+                    if let Err(error) = worker.categories() {
+                        self.shoes_error = Some(error);
+                        self.render_shoes(cx);
+                        return;
+                    }
                 }
                 self.shoes_error = None;
                 self.render_shoes_with_status(cx, "Connecting to Footwear Vault…");

@@ -467,6 +467,7 @@ impl ShopGridPortalWidget {
         if items.is_empty() {
             self.failed_urls.clear();
             self.requested_urls.clear();
+            self.arrived_urls.clear();
         }
         self.items = items;
         self.saved_ids = saved_ids;
@@ -480,11 +481,13 @@ impl ShopGridPortalWidget {
     }
 
     pub fn on_image_result(&mut self, url: &str, ok: bool) {
-        self.requested_urls.remove(url);
+        let was_requested = self.requested_urls.remove(url);
         if ok {
             self.failed_urls.remove(url);
-            self.arrived_urls.insert(url.to_owned());
-        } else {
+            if was_requested {
+                self.arrived_urls.insert(url.to_owned());
+            }
+        } else if was_requested {
             self.failed_urls.insert(url.to_owned());
         }
     }

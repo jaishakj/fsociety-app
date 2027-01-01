@@ -1721,15 +1721,16 @@ impl App {
                     self.shoes_error = None;
                     self.shoes_page = response.page.max(1);
                     self.shoes_total = response.total;
+                    let incoming_empty = response.items.is_empty();
                     let added = crate::app::screens::catalogue::append_unique_products(
                         &mut self.shoes_items,
                         None,
                         response.items,
                         false,
                     );
-                    let fetched_up_to = response.page.max(1) as u64
-                        * crate::app::screens::shoes::SHOES_PAGE_SIZE as u64;
-                    if added == 0 && fetched_up_to < self.shoes_total {
+                    let fetched_up_to = u64::from(response.page.max(1))
+                        .saturating_mul(u64::from(crate::app::screens::shoes::SHOES_PAGE_SIZE));
+                    if !incoming_empty && added == 0 && fetched_up_to < self.shoes_total {
                         self.request_shoes_page(cx, self.shoes_page.saturating_add(1));
                         continue;
                     }
@@ -1846,6 +1847,7 @@ impl App {
                     self.catalogue_page = response.page.max(1);
                     self.catalogue_total = response.total;
                     let hide_sold_out = self.persistent_state.settings.hide_out_of_stock;
+                    let incoming_empty = response.items.is_empty();
                     let added = crate::app::screens::catalogue::append_unique_products(
                         &mut self.catalogue_items,
                         Some(&mut self.catalogue_products),
@@ -1853,9 +1855,10 @@ impl App {
                         hide_sold_out,
                     );
                     let total = self.catalogue_total as usize;
-                    let fetched_up_to = response.page.max(1) as usize
-                        * crate::app::screens::catalogue::CATALOGUE_PAGE_SIZE as usize;
-                    if added == 0 && fetched_up_to < total {
+                    let fetched_up_to = u64::from(response.page.max(1)).saturating_mul(u64::from(
+                        crate::app::screens::catalogue::CATALOGUE_PAGE_SIZE,
+                    ));
+                    if !incoming_empty && added == 0 && fetched_up_to < self.catalogue_total {
                         self.request_catalogue_page(cx, self.catalogue_page.saturating_add(1));
                         continue;
                     }
@@ -1875,7 +1878,7 @@ impl App {
                         }
                     } else if let Some(query) = active_search.as_deref() {
                         format!("Showing {loaded} of {total} results for \"{query}\".")
-                    } else if loaded >= total || fetched_up_to >= total {
+                    } else if loaded >= total || fetched_up_to >= self.catalogue_total {
                         if hide_sold_out && loaded < total {
                             format!("Showing {loaded} in-stock pieces (of {total} in catalogue).")
                         } else {
@@ -2033,6 +2036,10 @@ impl App {
                         ids!(shop_portal_status),
                         &format!("Category filters unavailable: {error}"),
                     );
+                    if !self.shoes_loaded && self.catalogue_categories.is_empty() {
+                        self.shoes_error = Some(error);
+                        self.render_shoes(cx);
+                    }
                 }
                 data::DataEvent::Topics(Ok(topics)) => {
                     self.load_watchdog.reality_topics = None;
@@ -2064,13 +2071,15 @@ impl App {
                     self.reality_concepts_loading_page = None;
                     self.reality_concept_page = response.page.max(1);
                     self.reality_concept_total = response.total;
+                    let incoming_empty = response.items.is_empty();
                     let added = crate::app::screens::reality::append_unique_concepts(
                         &mut self.reality_concepts,
                         response.items,
                     );
-                    let fetched_up_to = response.page.max(1) as u64
-                        * crate::app::screens::reality::CONCEPTS_PAGE_SIZE as u64;
-                    if added == 0 && fetched_up_to < self.reality_concept_total {
+                    let fetched_up_to = u64::from(response.page.max(1)).saturating_mul(u64::from(
+                        crate::app::screens::reality::CONCEPTS_PAGE_SIZE,
+                    ));
+                    if !incoming_empty && added == 0 && fetched_up_to < self.reality_concept_total {
                         self.request_concept_page(cx, self.reality_concept_page.saturating_add(1));
                         continue;
                     }
